@@ -13,7 +13,7 @@ body ul li{
 	transition: transform .2s ease;
 }
 
-body ul li:hover,aside ul a:hover{
+body ul li:hover, ul a:hover{
 	color: #eb5959;
 	text-decoration:none;
 	transform: scale(1.05);

@@ -1,11 +1,10 @@
 from django.conf import settings
-from django.conf.urls.static import static
+
 from django.urls import path, include
 from . import views
 
-urlpatterns = [
-    path('', views.report_viewer_home, name='report_viewer_home'),
-]
+app_name = 'report_viewer' #namespasing to use :home in htmls
 
-if settings.DEBUG:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+urlpatterns = [
+    path('', views.report_viewer_home, name='home'),
+]

@@ -3,8 +3,10 @@ from django.conf.urls.static import static
 from django.urls import path, include
 from . import views
 
+app_name = 'device_manager' #namespasing to use :home in htmls
+
 urlpatterns = [
-    path('', views.device_manager_home, name='device_manager_home'),
+    path('', views.device_manager_home, name='home'),
 ]
 
 if settings.DEBUG:

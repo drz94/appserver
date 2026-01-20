@@ -1,0 +1,16 @@
+{% extends 'main/layout.html'%}
+{% block title %}
+	{{title}}
+{% endblock %}
+
+{% block body %}
+<ul>
+	<a href="{% url 'file_browser:home'   %}"><li></i>Открыть файл</li></a>
+	<a href="{% url 'calculate_file:home' %}"><li></i>Рассчитать файл</li></a>
+	<a href="{% url 'report_viewer:home'  %}"><li></i>Обозреватель отчётов</li></a>
+	<a href="{% url 'device_manager:home' %}"><li></i>Менеджер приборов</li></a>
+</ul>
+{% endblock %}
+
+{% block content %}
+{% endblock %}

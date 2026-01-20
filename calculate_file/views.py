@@ -1,8 +1,8 @@
 from django.shortcuts import render
 from django.http import HttpResponse
 
-def device_manager_home(request):
+def calculate_file_home(request):
     data = {
-        'title': 'AppServer|Report Viewer',
+        'title': 'AppServer|Calculate File',
     }
-    return render(request, 'device_manager/device_manager_home.html', data)
+    return render(request, 'calculate_file/calculate_file_home.html', data)

@@ -1,0 +1,21 @@
+body {
+	background: #2c2c2c;
+}
+
+body ul{
+	list-style: none;
+}
+
+body ul li{
+	color: #fff;
+	display: block;
+	margin-top: 20px;
+	transition: transform .2s ease;
+}
+
+body ul li:hover,aside ul a:hover{
+	color: #eb5959;
+	text-decoration:none;
+	transform: scale(1.05);
+	
+}

@@ -2,7 +2,7 @@ DEVICE_FIELDS = {
     'DevType': {
         'label': 'Тип устройства',
         'field_type': 'CharField',
-        'max_length': 50,
+        'initial': '000',
         'required': True,
     },
     'GyroScale': {

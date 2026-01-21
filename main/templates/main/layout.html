@@ -9,14 +9,19 @@
 	{% endblock %}
 	</title>
 	<link rel="stylesheet" href="{% static 'main/css/main.css'%}?v=1">
+    {% block extra_css %}
+    {% endblock %}
+    <link rel="icon" href="{% static 'main/img/circle.png'%}">
 </head>
 <body>
-{% block body %}
-{% endblock %}
-<main>
-{% block content %}
-{% endblock %}
-</main>
+    {% block body %}
+    {% endblock %}
+    {% block extra_js %}
+    {% endblock %}
+    <main>
+        {% block content %}
+        {% endblock %}
+    </main>
 
 </body>
 </html>

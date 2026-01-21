@@ -1,5 +1,5 @@
 body {
-    background: #2c2c2c;
+    background: #052038;
     font-family: Arial, sans-serif;
     margin: 0;
     padding: 0;
@@ -9,17 +9,21 @@ body {
     justify-content: center;
     align-items: center;
 }
-
-/* Add this wrapper to maintain button width */
+.page-title {
+    color: white;
+    margin-bottom: 40px;
+    text-align: center;
+    font-size: 52px;
+}
 .menu-container {
-    width: 400px; /* Fixed width for buttons */
+    width: 400px;
 }
 
 .menu-list {
     list-style: none;
     padding: 0;
     margin: 0;
-    width: 100%; /* Take full width of container */
+    width: 100%;
 }
 
 .menu-item {
@@ -34,8 +38,9 @@ body {
     transition: all 0.3s ease;
     text-align: center;
     display: block;
-    width: 100%; /* Make button fill the container */
-    box-sizing: border-box; /* Include padding in width */
+    width: 100%;
+    box-sizing: border-box;
+    text-decoration: none;
 }
 
 .menu-item a {
@@ -46,13 +51,8 @@ body {
 
 .menu-item:hover {
     border-color: #4fc3f7;
-    background: rgba(79, 195, 247, 0.1);
-    box-shadow: 0 5px 15px rgba(79, 195, 247, 0.2);
+    background: #083154;
+    box-shadow: 0 5px 15px #78b9f2;
+    text-decoration: none;
 }
 
-.page-title {
-    color: white;
-    margin-bottom: 40px;
-    text-align: center;
-    font-size: 24px;
-}

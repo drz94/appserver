@@ -3,11 +3,9 @@ from django.conf.urls.static import static
 from django.urls import path, include
 from . import views
 
-app_name = 'device_manager' #namespasing to use :home in htmls
+app_name = 'device_manager'
 
 urlpatterns = [
+    # Main page with optional device selection
     path('', views.device_manager_home, name='home'),
 ]
-
-if settings.DEBUG:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

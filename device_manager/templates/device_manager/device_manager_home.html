@@ -1,0 +1,57 @@
+{% extends 'main/layout.html' %}
+{% load static %}
+{% block title %} {{title}} {% endblock %}
+{% block extra_css %}
+    <link rel="stylesheet" href="{% static 'device_manager/css/device_manager.css' %}?v=1">
+{% endblock %}
+{% block body %}
+    <div class="container">
+        <!-- First row: Title and buttons -->
+        <header class="header-row">
+            <h1 class="page-title">{{title}}</h1>
+            <button class="btn btn-primary">Добавить конфигурацию прибора
+            </button>
+            <a href="{% url 'main:home' %}" class="btn btn-secondary">На главную </a>
+        </header>
+        
+        <!-- Second row: Two panels -->
+        <main class="panel-row">
+            <!-- Left panel: Devices list (100px min width) -->
+            <section class="panel devices-panel">
+                <h2 class="panel-header">Список приборов</h2>
+                <ul class="devices-list">
+                    {% for device_name, device_data in devices.items %}
+                     <li class="device-item {% if forloop.first %}active{% endif %}"
+                        data-device-key="{{ device_name }}">  <!-- Only ONE > here -->
+                        <span class="device-name">{{ device_name }}</span>
+                    </li>
+                    {% empty %}
+                    <li class="device-item">
+                        Тут пусто
+                    </li>
+                {% endfor %}
+                </ul>
+            </section>
+            
+            <!-- Right panel: Form placeholder (200px min width) -->
+            <section class="panel form-panel">
+                <h2 class="panel-header">Форма</h2>
+                <div class="form-placeholder">
+                    <div class="placeholder-text">Форма</div>
+                    <div class="placeholder-subtext">
+                        Здесь будет отображаться форма для настройки выбранного прибора.
+                        Выберите прибор из списка слева для начала работы.
+                    </div>
+                </div>
+            </section>
+        </main>
+        
+        <footer class="footer">
+            <p>Система управления приборами • Версия 1.0</p>
+        </footer>
+    </div>
+    
+{% block extra_js %}
+    <script src="{% static 'device_manager/js/device_manager.js' %}"></script>
+{% endblock %}
+{% endblock %}

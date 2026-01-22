@@ -1,26 +1,21 @@
-// Simple form revert functionality
-function revertForm() {
-    if (confirm('Вернуть исходные значения?')) {
-        // Reload the page without saving
-        window.location.reload();
-    }
-}
-
-// Optional: Add some simple interactivity
 document.addEventListener('DOMContentLoaded', function() {
-    // Auto-focus first input in form
-    const firstInput = document.querySelector('.device-form input');
-    if (firstInput) {
-        firstInput.focus();
-    }
+    const deviceItems = document.querySelectorAll('.device-item'); //собираем device itemы
+    const welcomeMessage = document.getElementById('welcomeMessage');
+    const deviceForm = document.getElementById('deviceForm');
+    const formTitle = document.getElementById('device-config-form-title');
 
-    // Show confirm dialog for delete links
-    const deleteLinks = document.querySelectorAll('.btn-delete');
-    deleteLinks.forEach(link => {
-        link.addEventListener('click', function(e) {
-            if (!confirm('Вы уверены, что хотите удалить это устройство?')) {
-                e.preventDefault();
-            }
+    deviceItems.forEach(item => { // для каждого
+        item.addEventListener('click', function() {
+            deviceItems.forEach(device => {
+                device.classList.remove('active'); // очищаем свойство элемента
+            });
+            this.classList.add('active'); // делаем выбранный элемент active
+            const deviceName = this.getAttribute('data-device-key');
+            console.log('Selected device:', deviceName);
+            welcomeMessage.style.display = 'none';//скрыть приветствие
+            deviceForm.style.display = 'block';
+            formTitle.textContent = "Конфигурация прибора " + deviceName;
+
         });
     });
 });

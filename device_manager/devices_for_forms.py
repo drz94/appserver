@@ -6,27 +6,21 @@ DEVICE_FIELDS = {
         'required': True,
     },
     'GyroScale': {
-        'label': 'Gyro Scale',
+        'label': 'МК ВОГ',
         'field_type': 'CharField',
         'initial': '0.0',
         'required': True,
     },
     'AccScale': {
-        'label': 'Acc Scale',
+        'label': 'МК Акс',
         'field_type': 'CharField',
         'initial': '0.0',
         'required': True,
     },
-    'TemperatureScale': {  # Add new field here
-        'label': 'Temperature Scale',
-        'field_type': 'CharField',
+    'Description': {
+        'label': 'Описание',
+        'field_type': 'TextArea',
         'initial': '0.0',
         'required': False,
     },
-}
-
-FIELD_GROUPS = {
-    'Основные параметры': ['dev_type', 'serial_number'],
-    'Коэффициенты датчиков': ['gyro_scale', 'acc_scale', 'temperature_scale'],
-    'Дополнительно': ['description'],
 }

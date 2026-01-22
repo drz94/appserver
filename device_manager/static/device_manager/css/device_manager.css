@@ -6,7 +6,7 @@
         }
 
         .container {
-            max-width: 1200px;
+            width: 1200px;
             margin: 0 auto;
         }
 
@@ -66,8 +66,7 @@
             box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
         }
 
-        /* Main content row with panels */
-        .panel-row {
+        .panels {
             display: flex;
             gap: 20px;
             min-height: 500px;
@@ -86,7 +85,7 @@
             min-width: 100px;
         }
 
-        .form-panel {
+        .config-panel {
             flex: 2;
             min-width: 200px;
         }
@@ -115,6 +114,7 @@
             display: flex;
             align-items: center;
             gap: 10px;
+            color: white
         }
 
         .device-item:hover {
@@ -132,8 +132,7 @@
             font-size: 18px;
         }
 
-        /* Form panel placeholder styling */
-        .form-placeholder {
+        .config-panel-content {
             display: flex;
             flex-direction: column;
             justify-content: center;
@@ -144,26 +143,11 @@
             padding: 40px 20px;
         }
 
-        .placeholder-icon {
-            font-size: 64px;
-            margin-bottom: 20px;
-            opacity: 0.7;
-        }
-
-        .placeholder-text {
-            font-size: 22px;
-            font-weight: 600;
-            margin-bottom: 10px;
-        }
-
-        .placeholder-subtext {
+        .config-welcome-message {
             font-size: 16px;
             opacity: 0.8;
-            max-width: 300px;
             line-height: 1.5;
         }
-
-        /* Footer styling */
         .footer {
             text-align: center;
             margin-top: 40px;
@@ -173,18 +157,11 @@
             opacity: 0.7;
         }
 
-        /* Responsive adjustments */
-        @media (max-width: 768px) {
-            .header-row {
-                flex-direction: column;
-                gap: 15px;
-            }
-
-            .panel-row {
-                flex-direction: column;
-            }
-
-            .devices-panel, .form-panel {
-                width: 100%;
-            }
+        .config-welcome-message {
+            padding: 40px 20px;
+            text-align: center;
+            color: #78b9f2;
+            font-size: 18px;
+            line-height: 1.6;
         }
+

@@ -24,7 +24,7 @@ DEVICE_FIELDS = {
     },
     'Description': {
         'label': 'Описание',
-        'field_type': forms.Textarea,
+        'field_type': 'CharField',
         'initial': '0.0',
         'max_length': 1000,
         'required': False,

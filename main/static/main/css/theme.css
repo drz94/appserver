@@ -1,7 +1,7 @@
 :root {
     --primary-color: #052038;
     --secondary-lighter-color: #083154;
-    --secondary-darker-color: #041d32;
+    --secondary-darker-color: rgba(0, 0, 0, 0.2);
     --background-color: #052038;
     --text-color: #ffffff;
     --btn-border-color: #ffffff;

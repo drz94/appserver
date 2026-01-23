@@ -6,5 +6,6 @@ def device_manager_home(request):
     data = {
         'title': 'Менеджер приборов',
         'devices': devices,
+        'version': '1.0'
     }
     return render(request, 'device_manager/device_manager_home.html', data)

@@ -11,7 +11,6 @@ body {
 }
 .page-title {
     color: var(--text-color);
-    margin-bottom: 40px;
     text-align: center;
     font-size: 52px;
 }

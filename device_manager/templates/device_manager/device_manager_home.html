@@ -6,14 +6,16 @@
 {% endblock %}
 {% block body %}
     <div class="container">
-        <header class="header-row">
+        <header class="header">
             <h1 class="page-title">{{title}}</h1>
-            <button class="btn btn-primary">Добавить конфигурацию прибора
-            </button>
-            <a href="{% url 'main:home' %}" class="btn btn-secondary">На главную </a>
-        </header>
+                <div class = "btn-group">
+                    <button class="btn btn">Добавить конфигурацию</button>
+                    <a href="{% url 'main:home' %}" class="btn btn">На главную</a>
+                </div>
 
-        <main class="panels">
+        </header>
+{% block main %}
+        <div class="panels">
             <section class="panel devices-panel">
                 <h2 class="panel-header">Список приборов</h2>
                 <ul class="devices-list">
@@ -40,14 +42,14 @@
                     <div class="device-config-form" id="deviceForm" style="display: none;"></div>
                 </div>
             </section>
-        </main>
+        </div>
         
         <footer class="footer">
-            <p>Система управления приборами • Версия 1.0</p>
+            <p>{{ title }} • Оптолинк • Версия {{version}}</p>
         </footer>
     </div>
-    
-{% block extra_js %}
-    <script src="{% static 'device_manager/js/device_manager.js' %}"></script>
 {% endblock %}
+    {% block extra_js %}
+        <script src="{% static 'device_manager/js/device_manager.js' %}"></script>
+    {% endblock %}
 {% endblock %}

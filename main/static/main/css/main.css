@@ -50,7 +50,6 @@ body {
 
 .menu-item:hover {
     border-color: var(--btn-border-color);
-    background: var(--secondary-lighter-color);
     box-shadow: 0 5px 15px var(--accent-color);
     text-decoration: none;
 }

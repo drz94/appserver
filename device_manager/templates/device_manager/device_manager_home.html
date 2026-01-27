@@ -4,52 +4,61 @@
 {% block extra_css %}
     <link rel="stylesheet" href="{% static 'device_manager/css/device_manager.css' %}?v=1">
 {% endblock %}
-{% block body %}
-    <div class="container">
-        <header class="header">
-            <h1 class="page-title">{{title}}</h1>
-                <div class = "btn-group">
-                    <button class="btn btn">Добавить конфигурацию</button>
-                    <a href="{% url 'main:home' %}" class="btn btn">На главную</a>
-                </div>
-
-        </header>
-{% block main %}
-        <div class="panels">
-            <section class="panel devices-panel">
-                <h2 class="panel-header">Список приборов</h2>
-                <ul class="devices-list">
-                    {% for device_name, device_data in devices.items %}
-                     <li class="device-item {% if forloop.first %}active{% endif %}"
-                        data-device-key="{{ device_name }}">  <!-- Only ONE > here -->
-                        {{ device_name }}
-                    </li>
-                    {% empty %}
-                    <li class="device-item">
-                        Тут пусто
-                    </li>
-                {% endfor %}
-                </ul>
-            </section>
-
-            <section class="panel config-panel">
-                <h2 class="panel-header" id="device-config-form-title">Начало работы</h2>
-                <div class="config-panel-content">
-                    <div class="config-welcome-message" id="welcomeMessage">
-                        Здесь будет отображаться форма для настройки выбранного прибора.
-                        Выберите прибор из списка слева для начала работы.
+    {% block body %}
+        <div class="container">
+            <header class="header">
+                <h1 class="page-title">{{title}}</h1>
+                    <div class = "btn-group">
+                        <button class="btn btn">Добавить конфигурацию</button>
+                        <a href="{% url 'main:home' %}" class="btn btn">На главную</a>
                     </div>
-                    <div class="device-config-form" id="deviceForm" style="display: none;"></div>
-                </div>
-            </section>
+
+            </header>
+    {% block main %}
+            <div class="panels">
+                <section class="panel devices-panel">
+                    <h2 class="panel-header">Список приборов</h2>
+                    <ul class="devices-list">
+                        {% for device_name, device_data in devices.items %}
+                         <li class="device-item {% if forloop.first %}active{% endif %}"
+                            data-device-key="{{ device_name }}">  <!-- Only ONE > here -->
+                            {{ device_name }}
+                        </li>
+                        {% empty %}
+                        <li class="device-item">
+                            Тут пусто
+                        </li>
+                    {% endfor %}
+                    </ul>
+                </section>
+
+                <section class="panel config-panel">
+                    <h2 class="panel-header" id="device-config-form-title">Начало работы</h2>
+                    <div class="config-panel-content">
+                        <div class="config-welcome-message" id="welcomeMessage">
+                            Здесь будет отображаться форма для настройки выбранного прибора.
+                            Выберите прибор из списка слева для начала работы.
+                        </div>
+                        <div class="device-config-form" id="deviceForm" style="display: none;">
+                            {% for field_name, field_value in devices_schema.items %}
+                            <div class="field-group">
+                                <label>{{ field_value.title }}</label>
+                                <input type="text" data-field-key="{{ field_name }}" class="device-input">
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <footer class="footer">
+                <p>{{ title }} • Оптолинк • Версия {{version}}</p>
+            </footer>
         </div>
-        
-        <footer class="footer">
-            <p>{{ title }} • Оптолинк • Версия {{version}}</p>
-        </footer>
-    </div>
-{% endblock %}
+    {% endblock %}
     {% block extra_js %}
+        {{ devices|json_script:"devices-data" }}
+        {{ devices_schema|json_script:"devices-schema" }}
         <script src="{% static 'device_manager/js/device_manager.js' %}"></script>
     {% endblock %}
 {% endblock %}

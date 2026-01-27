@@ -8,11 +8,7 @@
     "ПНСК40-027-10": {
         "DevType": "027-10",
         "GyroScale": "1.234E-5",
-        "AccScale": "2.123E-5"
-    },
-    "ПНСК40-067-01": {
-        "DevType": "067-01",
-        "GyroScale": "3.234E-5",
-        "AccScale": "4.123E-5"
+        "AccScale": "2.123E-5",
+        "Description": "Тест"
     }
 }

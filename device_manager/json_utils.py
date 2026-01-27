@@ -2,12 +2,21 @@ import json
 import os
 from django.conf import settings
 #путь к json файлу
-JSON_FILE_PATH = os.path.join(os.path.dirname(__file__), 'data', 'device_templates.json')
+JSON_DEVICES_FILE_PATH = os.path.join(os.path.dirname(__file__), 'data', 'devices.json')
+JSON_SCHEMA_FILE_PATH = os.path.join(os.path.dirname(__file__), 'data', 'schema.json')
+def read_schema():
+    """считываем содержимое файла data/schema.json как json string"""
+    try:
+        with open(JSON_SCHEMA_FILE_PATH, 'r', encoding='utf-8') as f:
+            return json.load(f)
+    except (FileNotFoundError, json.JSONDecodeError):
+        # Не нашли файл - возвращаем пустой словарь
+        return {}
 
 def read_devices():
-    """считываем все приборы (заголовки) с json файлв"""
+    """считываем содержимое файла data/devices.json как словарь"""
     try:
-        with open(JSON_FILE_PATH, 'r', encoding='utf-8') as f:
+        with open(JSON_DEVICES_FILE_PATH, 'r', encoding='utf-8') as f:
             return json.load(f)
     except (FileNotFoundError, json.JSONDecodeError):
         #Не нашли файл - возвращаем пустой словарь
@@ -15,7 +24,7 @@ def read_devices():
 
 def write_devices(devices):
     """Создание новой конфигурации прибора"""
-    with open(JSON_FILE_PATH, 'w', encoding='utf-8') as f:
+    with open(JSON_DEVICES_FILE_PATH, 'w', encoding='utf-8') as f:
         json.dump(devices, f, ensure_ascii=False, indent=4)
 
 def get_device(device_name):

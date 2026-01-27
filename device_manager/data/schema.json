@@ -1,0 +1,21 @@
+{
+  "type": "object",
+  "properties": {
+    "DevType": {
+        "title": "Тип устройства",
+        "type": "string"
+    },
+    "GyroScale": {
+        "title": "МК угловой скорости",
+        "type": "string"
+    },
+    "AccScale": {
+        "title": "МК ускорения",
+        "type": "string"
+    },
+    "Description": {
+        "title": "Описание",
+        "type": "string"
+    }
+  }
+}

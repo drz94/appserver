@@ -15,49 +15,52 @@
 
             </header>
     {% block main %}
-            <div class="panels">
-                <section class="panel devices-panel">
-                    <h2 class="panel-header">Список приборов</h2>
-                    <ul class="devices-list">
-                        {% for device_name, device_data in devices.items %}
-                         <li class="device-item" data-device-key="{{ device_name }}">
-                            <span class="device-name">{{ device_name }}</span>
-                            <div class="device-actions">
-                                <button class="action-btn"><img src="{% static 'device_manager/img/edit.svg' %}" alt="И"></button>
-                                <button class="action-btn"><img src="{% static 'device_manager/img/save.svg' %}" alt="С"></button>
-                                <button class="action-btn"><img src="{% static 'device_manager/img/delete.svg' %}" alt="У"></button>
-                            </div>
-                        </li>
-                        {% empty %}
-                        <li class="device-item">
-                            Тут пусто
-                        </li>
-                    {% endfor %}
-                    </ul>
-                </section>
+        {% csrf_token %} <!-- тег form нет, но как-то данные надо для fetch передавать-->
+        <div class="panels">
+            <section class="panel devices-panel">
+                <div class="panel-header">Список приборов</div>
+                <ul class="devices-list">
+                    {% for device_name, device_data in devices.items %}
+                     <li class="device-item" data-device-key="{{ device_name }}">
+                        <span class="device-name">{{ device_name }}</span>
+                     </li>
+                    {% empty %}
+                    <li class="device-item">
+                        <span class="device-name">Тут пусто</span>
+                    </li>
+                {% endfor %}
+                </ul>
+            </section>
 
-                <section class="panel config-panel">
-                    <h2 class="panel-header" id="device-config-form-title">Начало работы</h2>
-                    <div class="config-panel-content">
-                        <div class="config-welcome-message" id="welcomeMessage">
-                            Здесь будет отображаться форма для настройки выбранного прибора.
-                            Выберите прибор из списка слева для начала работы.
-                        </div>
-                        <div class="device-config-form" id="deviceForm" style="display: none;">
-                            {% for field_name, field_value in devices_schema.items %}
-                            <div class="field-group">
-                                <label>{{ field_value.title }}</label>
-                                <input type="text" data-field-key="{{ field_name }}" class="device-input">
-                            </div>
-                            {% endfor %}
-                        </div>
+            <section class="panel config-panel">
+                <div class="panel-header" id="device-config-form-title">Начало работы
+                    <div class="device-actions">
+                        <button class="action-btn"><img src="{% static 'device_manager/img/edit.svg' %}" alt="И"></button>
+                        <button class="action-btn"><img src="{% static 'device_manager/img/save.svg' %}" alt="С"></button>
+                        <button class="action-btn"><img src="{% static 'device_manager/img/delete.svg' %}" alt="У"></button>
                     </div>
-                </section>
-            </div>
 
-            <footer class="footer">
-                <p>{{ title }} • Оптолинк • Версия {{version}}</p>
-            </footer>
+                </div>
+                <div class="config-panel-content">
+                    <div class="config-welcome-message" id="welcomeMessage">
+                        Здесь будет отображаться форма для настройки выбранного прибора.
+                        Выберите прибор из списка слева для начала работы.
+                    </div>
+                    <div class="device-config-form" id="deviceForm" style="display: none;">
+                        {% for field_name, field_value in devices_schema.items %}
+                        <div class="field-group">
+                            <label>{{ field_value.title }}</label>
+                            <input type="text" data-field-key="{{ field_name }}" class="device-input" disabled>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <footer class="footer">
+            <p>{{ title }} • Оптолинк • Версия {{version}}</p>
+        </footer>
         </div>
     {% endblock %}
     {% block extra_js %}

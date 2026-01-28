@@ -1,5 +1,5 @@
 from django.shortcuts import render
-from django.http import HttpResponse
+from django.http import HttpResponse, JsonResponse
 from . import json_utils
 
 def device_manager_home(request):
@@ -12,3 +12,15 @@ def device_manager_home(request):
         'version':  '1.0'
     }
     return render(request, 'device_manager/device_manager_home.html', context)
+
+
+def update_device(request):
+    if request.method == 'POST':
+        data = json_utils.read_from_url(request.body)
+        device_name = data.get('device_name')
+        new_device_data = data.get('device_data')
+        if not device_name or device_name == "null":
+            return JsonResponse({'status': 'error'}, status=400)
+        json_utils.save_device(device_name,new_device_data)
+        return JsonResponse({'status': 'ok'})
+    return JsonResponse({'status': 'error'}, status=400)

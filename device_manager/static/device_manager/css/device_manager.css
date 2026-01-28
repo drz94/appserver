@@ -83,23 +83,10 @@ body {
     color: var(--primary-color);
 }
 
-.device-item.active .device-actions {
-    display: flex;
-    gap: 5px;
-}
 
 .device-actions {
     display: none;
     gap: 5px;
-}
-
-.device-item.active .action-btn {
-    background: transparent;
-    border: none;
-    color: inherit;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
 }
 
 .action-btn {
@@ -142,6 +129,9 @@ body {
 }
 
 .panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
     font-size: 20px;
 	text-align: center;
     margin-bottom: 20px;
@@ -218,5 +208,11 @@ input {
 input:focus {
     outline: none;
     background: white;
+}
+input:disabled {
+    background-color: #f5f5f5;
+    color: #666;
+    cursor: not-allowed;
+    opacity: 0.7;
 }
 

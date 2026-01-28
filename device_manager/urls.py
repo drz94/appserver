@@ -6,6 +6,6 @@ from . import views
 app_name = 'device_manager'
 
 urlpatterns = [
-    # Main page with optional device selection
     path('', views.device_manager_home, name='home'),
+    path('update-device/', views.update_device, name='update_device'),
 ]

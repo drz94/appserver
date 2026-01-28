@@ -35,7 +35,6 @@ document.addEventListener('DOMContentLoaded', function() {
     document.getElementById('editDeviceBtn').addEventListener('click', unlockInputs);
 
     document.getElementById('saveDeviceBtn').addEventListener('click', function(e) {
-        e.stopPropagation();
         if (inputs[0].disabled) return;
         if (!currentDevice) return;
 
@@ -60,15 +59,6 @@ document.addEventListener('DOMContentLoaded', function() {
         .then(response => {
             if (response.ok) {
                 alert('Сохранено успешно!');
-                let listItem = document.querySelector(`.device-item[data-device-key="${currentDevice}"]`);
-
-                if (!listItem) {
-                    listItem = addDeviceToList(currentDevice, true);
-                } else {
-                    deviceItems.forEach(d => d.classList.remove('active'));
-                    listItem.classList.add('active');
-                }
-                devicesData[currentDevice] = updatedData;
                 lockInputs();
             }
         });

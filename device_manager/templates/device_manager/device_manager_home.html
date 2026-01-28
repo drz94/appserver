@@ -4,42 +4,41 @@
 {% block extra_css %}
     <link rel="stylesheet" href="{% static 'device_manager/css/device_manager.css' %}?v=1">
 {% endblock %}
-    {% block body %}
-        <div class="container">
-            <header class="header">
-                <h1 class="page-title">{{title}}</h1>
-                    <div class = "btn-group">
-                        <button class="btn btn">Добавить конфигурацию</button>
-                        <a href="{% url 'main:home' %}" class="btn btn">На главную</a>
-                    </div>
 
-            </header>
-    {% block main %}
+{% block body %}
+    <div class="container">
+        <header class="header">
+            <h1 class="page-title">{{title}}</h1>
+            <div class="btn-group">
+                <button id="addDeviceBtn" class="btn btn">Добавить конфигурацию</button>
+                <a id="homeBtn" href="{% url 'main:home' %}" class="btn btn">На главную</a>
+            </div>
+        </header>
+
         {% csrf_token %} <!-- тег form нет, но как-то данные надо для fetch передавать-->
         <div class="panels">
             <section class="panel devices-panel">
                 <div class="panel-header">Список приборов</div>
                 <ul class="devices-list">
                     {% for device_name, device_data in devices.items %}
-                     <li class="device-item" data-device-key="{{ device_name }}">
+                    <li class="device-item" data-device-key="{{ device_name }}">
                         <span class="device-name">{{ device_name }}</span>
-                     </li>
+                    </li>
                     {% empty %}
                     <li class="device-item">
                         <span class="device-name">Тут пусто</span>
                     </li>
-                {% endfor %}
+                    {% endfor %}
                 </ul>
             </section>
 
             <section class="panel config-panel">
                 <div class="panel-header" id="device-config-form-title">Начало работы
                     <div class="device-actions">
-                        <button class="action-btn"><img src="{% static 'device_manager/img/edit.svg' %}" alt="И"></button>
-                        <button class="action-btn"><img src="{% static 'device_manager/img/save.svg' %}" alt="С"></button>
-                        <button class="action-btn"><img src="{% static 'device_manager/img/delete.svg' %}" alt="У"></button>
+                        <button id="editDeviceBtn" class="action-btn"><img src="{% static 'device_manager/img/edit.svg' %}" alt="И"></button>
+                        <button id="saveDeviceBtn" class="action-btn"><img src="{% static 'device_manager/img/save.svg' %}" alt="С"></button>
+                        <button id="deleteDeviceBtn" class="action-btn"><img src="{% static 'device_manager/img/delete.svg' %}" alt="У"></button>
                     </div>
-
                 </div>
                 <div class="config-panel-content">
                     <div class="config-welcome-message" id="welcomeMessage">
@@ -61,11 +60,11 @@
         <footer class="footer">
             <p>{{ title }} • Оптолинк • Версия {{version}}</p>
         </footer>
-        </div>
-    {% endblock %}
-    {% block extra_js %}
-        {{ devices|json_script:"devices-data" }}
-        {{ devices_schema|json_script:"devices-schema" }}
-        <script src="{% static 'device_manager/js/device_manager.js' %}"></script>
-    {% endblock %}
+    </div>
+{% endblock %}
+
+{% block extra_js %}
+    {{ devices|json_script:"devices-data" }}
+    {{ devices_schema|json_script:"devices-schema" }}
+    <script src="{% static 'device_manager/js/device_manager.js' %}"></script>
 {% endblock %}

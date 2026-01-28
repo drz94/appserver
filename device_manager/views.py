@@ -14,13 +14,27 @@ def device_manager_home(request):
     return render(request, 'device_manager/device_manager_home.html', context)
 
 
-def update_device(request):
+def edit_device(request):
     if request.method == 'POST':
         data = json_utils.read_from_url(request.body)
         device_name = data.get('device_name')
         new_device_data = data.get('device_data')
-        if not device_name or device_name == "null":
+        if not new_device_data or new_device_data == "null":
             return JsonResponse({'status': 'error'}, status=400)
+        #if not device_name or device_name == "null":
+        #    return JsonResponse({'status': 'error'}, status=400)
         json_utils.save_device(device_name,new_device_data)
         return JsonResponse({'status': 'ok'})
+    return JsonResponse({'status': 'error'}, status=400)
+
+
+def delete_device(request):
+    if request.method == 'POST':
+        data = json_utils.read_from_url(request.body)
+        device_name = data.get('device_name')
+        #if not device_name or device_name == "null":
+        #    return JsonResponse({'status': 'error'}, status=400)
+        if json_utils.delete_device(device_name):
+            return JsonResponse({'status': 'ok'})
+
     return JsonResponse({'status': 'error'}, status=400)

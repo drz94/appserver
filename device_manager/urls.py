@@ -7,5 +7,6 @@ app_name = 'device_manager'
 
 urlpatterns = [
     path('', views.device_manager_home, name='home'),
-    path('update-device/', views.update_device, name='update_device'),
+    path('edit-device/', views.edit_device, name='edit_device'),
+    path('delete-device/', views.delete_device, name='delete_device'),
 ]

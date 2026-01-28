@@ -28,7 +28,6 @@ document.addEventListener('DOMContentLoaded', function() {
     document.querySelector('.action-btn img[alt="С"]').parentElement.addEventListener('click', function(e) {
         if (inputs[0].disabled) return; //Если не в режиме редактирования - выходим
         if (!currentDevice) return;
-        console.log("Нажали сохранить")
         const updatedData = {};
         inputs.forEach(input => {
             updatedData[input.getAttribute('data-field-key')] = input.value;
@@ -36,7 +35,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
         const csrftoken = document.querySelector('[name=csrfmiddlewaretoken]').value;
 
-        fetch('update-device/', {
+        fetch('edit-device/', {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -46,14 +45,46 @@ document.addEventListener('DOMContentLoaded', function() {
                 device_name: currentDevice,
                 device_data: updatedData
             })
-        })
+        })//fetch
         .then(response => {
             if (response.ok) {
                 alert('Сохранено успешно!');
                 devicesData[currentDevice] = updatedData;
                 lockInputs();
             }
+        });//response
+    });//click
+    document.querySelector('.action-btn img[alt="У"]').parentElement.addEventListener('click', function() {
+        if (!currentDevice) return;
+        if (!confirm(`Вы уверены, что хотите удалить ${currentDevice}?`)) return;
+            const csrftoken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+
+        fetch('delete-device/', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrftoken,
+            },
+            body: JSON.stringify({
+                device_name: currentDevice
+            })
+        })
+        .then(response => {
+            if (response.ok) {
+                const listItem = document.querySelector(`.device-item[data-device-key="${currentDevice}"]`);
+                if (listItem) listItem.remove();
+                delete devicesData[currentDevice];
+                deviceForm.style.display = 'none';
+                deviceActions.style.display = 'none';
+                welcomeMessage.style.display = 'block';
+                formTitle.firstChild.textContent = "Начало работы";
+                currentDevice = null;
+                alert('Удалено');
+            } else {
+                alert('Ошибка сервера при удалении');
+            }
         });
+
     });
     function showDeviceData(deviceName) {
         const data = devicesData[deviceName];

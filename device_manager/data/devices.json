@@ -10,11 +10,5 @@
         "GyroScale": "1.234E-5",
         "AccScale": "2.123E-5",
         "Description": "Тест"
-    },
-    "null": {
-        "DevType": "001",
-        "GyroScale": "25E-5",
-        "AccScale": "10E-5",
-        "Description": "Тест"
     }
 }

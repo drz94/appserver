@@ -20,9 +20,13 @@
                     <h2 class="panel-header">Список приборов</h2>
                     <ul class="devices-list">
                         {% for device_name, device_data in devices.items %}
-                         <li class="device-item {% if forloop.first %}active{% endif %}"
-                            data-device-key="{{ device_name }}">  <!-- Only ONE > here -->
-                            {{ device_name }}
+                         <li class="device-item" data-device-key="{{ device_name }}">
+                            <span class="device-name">{{ device_name }}</span>
+                            <div class="device-actions">
+                                <button class="action-btn"><img src="{% static 'device_manager/img/edit.svg' %}" alt="И"></button>
+                                <button class="action-btn"><img src="{% static 'device_manager/img/save.svg' %}" alt="С"></button>
+                                <button class="action-btn"><img src="{% static 'device_manager/img/delete.svg' %}" alt="У"></button>
+                            </div>
                         </li>
                         {% empty %}
                         <li class="device-item">

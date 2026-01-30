@@ -1,187 +1,130 @@
 document.addEventListener('DOMContentLoaded', function() {
-    let deviceItems = document.querySelectorAll('.device-item');
-    const welcomeMessage = document.getElementById('welcomeMessage');
-    const deviceForm = document.getElementById('deviceForm');
-    const formTitle = document.getElementById('device-config-form-title');
-    const inputs = document.querySelectorAll('.device-input');
-    const deviceActions = document.querySelector('.device-actions');
-    const devicesData = JSON.parse(document.getElementById('devices-data').textContent);
 
+    const nodes = {
+        list: document.querySelector('.devices-list'),
+        welcome: document.getElementById('welcomeMessage'),
+        form: document.getElementById('deviceForm'),
+        title: document.getElementById('device-config-form-title'),
+        actions: document.querySelector('.device-actions'),
+        inputs: document.querySelectorAll('.device-input'),
+        csrf: document.querySelector('[name=csrfmiddlewaretoken]')
+    };
+
+    let devicesData = JSON.parse(document.getElementById('devices-data').textContent);
     let currentDevice = null;
 
-    if (!window.deviceManagerLoaded) {
-        window.deviceManagerLoaded = 1;
-    } else {
-        window.deviceManagerLoaded++;
-        console.warn('Device manager script loaded multiple times:', window.deviceManagerLoaded);
+    async function apiRequest(url, data) {
+        try {
+            const response = await fetch(url, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': nodes.csrf.value,
+                },
+                body: JSON.stringify(data)
+            });
+            if (!response.ok) throw new Error('Ошибка сервера');
+            return true;
+        } catch (err) {
+            alert(err.message);
+            return false;
+        }
     }
 
-    deviceItems.forEach(item => {
-        item.addEventListener('click', function() {
-            if (this.classList.contains('active')) return;
+    function toggleInputs(disabled) {
+        nodes.inputs.forEach(i => i.disabled = disabled);
+    }
 
-            deviceItems.forEach(d => d.classList.remove('active'));
-            this.classList.add('active');
-            currentDevice = this.getAttribute('data-device-key');
-            welcomeMessage.style.display = 'none';
-            deviceForm.style.display = 'block';
-            deviceActions.style.display = 'flex';
-            formTitle.firstChild.textContent = "Прибор: " + currentDevice;
-            lockInputs();
-            showDeviceData(currentDevice);
-        });
-    });
+    function resetInterface() {
+        currentDevice = null;
+        nodes.form.style.display = 'none';
+        nodes.actions.style.display = 'none';
+        nodes.welcome.style.display = 'block';
+        nodes.title.firstChild.textContent = "Начало работы";
+        nodes.list.querySelectorAll('.device-item').forEach(d => d.classList.remove('active'));
+    }
 
-    document.getElementById('editDeviceBtn').addEventListener('click', unlockInputs);
+    function selectDevice(item) {
+        if (!item || item.classList.contains('active')) return;
 
-    document.getElementById('saveDeviceBtn').addEventListener('click', function(e) {
-        if (inputs[0].disabled) return;
-        if (!currentDevice) return;
+        nodes.list.querySelectorAll('.device-item').forEach(d => d.classList.remove('active'));
+        item.classList.add('active');
 
-        const updatedData = {};
-        inputs.forEach(input => {
-            updatedData[input.getAttribute('data-field-key')] = input.value;
-        });
+        currentDevice = item.getAttribute('data-device-key');
+        nodes.welcome.style.display = 'none';
+        nodes.form.style.display = 'block';
+        nodes.actions.style.display = 'flex';
+        nodes.title.firstChild.textContent = "Прибор: " + currentDevice;
 
-        const csrftoken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+        toggleInputs(true);
 
-        fetch('edit-device/', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-CSRFToken': csrftoken,
-            },
-            body: JSON.stringify({
-                device_name: currentDevice,
-                device_data: updatedData
-            })
-        })
-        .then(response => {
-            if (response.ok) {
-                alert('Сохранено успешно!');
-                lockInputs();
-            }
-        });
-    });
-
-    document.getElementById('deleteDeviceBtn').addEventListener('click', function() {
-        if (!currentDevice) return;
-        if (!confirm(`Вы уверены, что хотите удалить ${currentDevice}?`)) return;
-
-        const csrftoken = document.querySelector('[name=csrfmiddlewaretoken]').value;
-
-        fetch('delete-device/', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-CSRFToken': csrftoken,
-            },
-            body: JSON.stringify({
-                device_name: currentDevice
-            })
-        })
-        .then(response => {
-            if (response.ok) {
-                const listItem = document.querySelector(`.device-item[data-device-key="${currentDevice}"]`);
-                if (listItem) listItem.remove();
-                delete devicesData[currentDevice];
-                deviceForm.style.display = 'none';
-                deviceActions.style.display = 'none';
-                welcomeMessage.style.display = 'block';
-                formTitle.firstChild.textContent = "Начало работы";
-                currentDevice = null;
-                alert('Удалено');
-            } else {
-                alert('Ошибка при удалении');
-            }
-        });
-    });
-
-    function showDeviceData(deviceName) {
-        const data = devicesData[deviceName];
-        if (!data) return;
-        inputs.forEach(input => {
+        // Заполнение данных
+        const data = devicesData[currentDevice] || {};
+        nodes.inputs.forEach(input => {
             input.value = data[input.getAttribute('data-field-key')] || '';
         });
     }
 
-    // Use the ID instead of the complex selector
-    const addDeviceBtn = document.getElementById('addDeviceBtn');
+    // --- ОБРАБОТЧИКИ СОБЫТИЙ ---
 
-    addDeviceBtn.addEventListener('click', function() {
-        const newName = prompt("Введите название нового прибора:");
-
-        if (!newName || newName.trim() === "") {
-            alert("Имя не может быть пустым");
-            return;
-        }
-
-        if (devicesData[newName]) {
-            alert("Прибор с таким именем уже существует!");
-            return;
-        }
-
-        currentDevice = newName;
-        deviceItems.forEach(d => d.classList.remove('active'));
-        addDeviceToList(newName, true);
-        devicesData[newName] = {};
-        welcomeMessage.style.display = 'none';
-        deviceForm.style.display = 'block';
-        deviceActions.style.display = 'flex';
-        formTitle.firstChild.textContent = "Новый прибор: " + newName;
-        inputs.forEach(input => {
-            input.value = "";
-            input.disabled = false;
-        });
+    // Делегирование клика (один обработчик на весь список)
+    nodes.list.addEventListener('click', (e) => {
+        const item = e.target.closest('.device-item');
+        if (item) selectDevice(item);
     });
 
-    function unlockInputs() {
-        inputs.forEach(i => i.disabled = false);
-    }
+    document.getElementById('editDeviceBtn').addEventListener('click', () => toggleInputs(false));
 
-    function lockInputs() {
-        inputs.forEach(i => i.disabled = true);
-    }
+    document.getElementById('saveDeviceBtn').addEventListener('click', async () => {
+        if (nodes.inputs[0].disabled || !currentDevice) return;
 
-    function selectDevice(item) {
-        if (item.classList.contains('active')) return;
-        deviceItems.forEach(d => d.classList.remove('active'));
-        document.querySelectorAll('.device-item').forEach(d => d.classList.remove('active'));
-
-        item.classList.add('active');
-        currentDevice = item.getAttribute('data-device-key');
-
-        welcomeMessage.style.display = 'none';
-        deviceForm.style.display = 'block';
-        deviceActions.style.display = 'flex';
-        formTitle.firstChild.textContent = "Прибор: " + currentDevice;
-
-        lockInputs();
-        showDeviceData(currentDevice);
-    }
-
-    function addDeviceToList(deviceName, isActive = false) {
-        const devicesList = document.querySelector('.devices-list');
-        const listItem = document.createElement('li');
-        listItem.className = 'device-item';
-        listItem.setAttribute('data-device-key', deviceName);
-
-        if (isActive) {
-            listItem.classList.add('active');
-        }
-
-        const span = document.createElement('span');
-        span.className = 'device-name';
-        span.textContent = deviceName;
-
-        listItem.appendChild(span);
-        devicesList.appendChild(listItem);
-        listItem.addEventListener('click', function() {
-            selectDevice(this);
+        const updatedData = {};
+        nodes.inputs.forEach(input => {
+            updatedData[input.getAttribute('data-field-key')] = input.value;
         });
 
-        deviceItems = document.querySelectorAll('.device-item');
-        return listItem;
-    }
+        const success = await apiRequest('edit-device/', {
+            device_name: currentDevice,
+            device_data: updatedData
+        });
 
+        if (success) {
+            devicesData[currentDevice] = updatedData;
+            alert('Сохранено успешно!');
+            toggleInputs(true);
+        }
+    });
+
+    document.getElementById('deleteDeviceBtn').addEventListener('click', async () => {
+        if (!currentDevice || !confirm(`Удалить ${currentDevice}?`)) return;
+
+        const success = await apiRequest('delete-device/', { device_name: currentDevice });
+
+        if (success) {
+            document.querySelector(`.device-item[data-device-key="${currentDevice}"]`)?.remove();
+            delete devicesData[currentDevice];
+
+            const nextDevice = nodes.list.querySelector('.device-item');
+            nextDevice ? selectDevice(nextDevice) : resetInterface();
+        }
+    });
+
+    document.getElementById('addDeviceBtn').addEventListener('click', () => {
+        const name = prompt("Введите наименование нового прибора:", "ПНСК40-");
+        if (!name || !name.trim() || devicesData[name]) {
+            if (devicesData[name]) alert("Уже существует");
+            return;
+        }
+
+        devicesData[name] = {};
+        const listItem = document.createElement('li');
+        listItem.className = 'device-item';
+        listItem.setAttribute('data-device-key', name);
+        listItem.innerHTML = `<span class="device-name">${name}</span>`;
+        nodes.list.appendChild(listItem);
+
+        selectDevice(listItem);
+        nodes.title.firstChild.textContent = "Новый прибор: " + name;
+        toggleInputs(false);
+    });
 });

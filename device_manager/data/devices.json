@@ -1,26 +1,8 @@
 {
-    "ПНСК40-000": {
-        "DevType": "001",
-        "GyroScale": "25E-5",
-        "AccScale": "10E-5",
-        "Description": "Тест"
-    },
-    "ПНСК40-027-10": {
-        "DevType": "027-10",
-        "GyroScale": "0.001",
-        "AccScale": "1122",
-        "Description": "tst027-10"
-    },
-    "ПНСК40-044": {
-        "DevType": "1",
-        "GyroScale": "2",
-        "AccScale": "34",
-        "Description": "54"
-    },
     "ПНСК40-001": {
         "DevType": "1",
         "GyroScale": "2",
         "AccScale": "3",
-        "Description": "7"
+        "Description": "4"
     }
 }

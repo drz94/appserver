@@ -197,9 +197,7 @@ input:disabled {
 
 .radio-group {
     display: flex;
-    gap: 15px;
     flex: 1;
-    padding-left: 10px;
 }
 
 .radio-label {
@@ -208,6 +206,7 @@ input:disabled {
     gap: 5px;
     cursor: pointer;
     width: auto;
+    margin-right: 10px;
 }
 
 .device-input-radio {

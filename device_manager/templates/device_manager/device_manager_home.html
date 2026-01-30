@@ -24,12 +24,11 @@
                     <li class="device-item" data-device-key="{{ device_name }}">
                         <span class="device-name">{{ device_name }}</span>
                     </li>
-                    {% empty %}
-                    <li class="device-item">
-                        <span class="device-name">Тут пусто</span>
-                    </li>
                     {% endfor %}
                 </ul>
+                <div id="empty-list-msg" style="display: {% if devices %}none{% else %}block{% endif %}; padding: 10px; color: gray;">
+                    Тут пусто
+                </div>
             </section>
 
             <section class="panel config-panel">

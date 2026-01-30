@@ -7,7 +7,8 @@ document.addEventListener('DOMContentLoaded', function() {
         title: document.getElementById('device-config-form-title'),
         actions: document.querySelector('.device-actions'),
         inputs: document.querySelectorAll('.device-input'),
-        csrf: document.querySelector('[name=csrfmiddlewaretoken]')
+        csrf: document.querySelector('[name=csrfmiddlewaretoken]'),
+        emptyMsg: document.getElementById('empty-list-msg')
     };
 
     let devicesData = JSON.parse(document.getElementById('devices-data').textContent);
@@ -122,9 +123,15 @@ document.addEventListener('DOMContentLoaded', function() {
         if (success) {
             document.querySelector(`.device-item[data-device-key="${currentDevice}"]`)?.remove();
             delete devicesData[currentDevice];
+            const remainingItems = nodes.list.querySelectorAll('.device-item');
 
-            const nextDevice = nodes.list.querySelector('.device-item');
-            nextDevice ? selectDevice(nextDevice) : resetInterface();
+            if (remainingItems.length === 0) {
+                if (nodes.emptyMsg) nodes.emptyMsg.style.display = 'block';
+                resetInterface();
+            } else {
+                const nextDevice = nodes.list.querySelector('.device-item');
+                selectDevice(nextDevice);
+            }
         }
     });
 // -------------NEW DEVICE
@@ -141,8 +148,20 @@ document.addEventListener('DOMContentLoaded', function() {
         listItem.setAttribute('data-device-key', name);
         listItem.innerHTML = `<span class="device-name">${name}</span>`;
         nodes.list.appendChild(listItem);
+        //sorting on the go
+        Array.from(nodes.list.querySelectorAll('.device-item'))
+        .sort((a, b) => a.textContent.trim().localeCompare(b.textContent.trim()))
+        .forEach(item => nodes.list.appendChild(item));
         selectDevice(listItem);
         nodes.title.firstChild.textContent = "Новый прибор: " + name;
         toggleInputs(false);
+        nodes.inputs.forEach(input => input.value = "");
+        nodes.form.querySelectorAll('.radio-group').forEach(group => {
+            const firstRadio = group.querySelector('input[type="radio"]');
+            if (firstRadio) {
+                firstRadio.checked = true;
+            }
+        });
+        if (nodes.emptyMsg) nodes.emptyMsg.style.display = 'none';
     });
 });

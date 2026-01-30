@@ -6,4 +6,9 @@
     --text-color: #ffffff;
     --btn-border-color: #ffffff;
     --accent-color: #78b9f2;
+
+    --item-height: 46px;
+    --item-radius: 10px;
+    --common-shadow: 0 4px 12px var(--secondary-darker-color);
+    --common-border: 1px solid rgba(255, 255, 255, 0.1);
 }

@@ -28,7 +28,7 @@ def read_devices():
 def write_devices(devices):
     """Создание новой конфигурации прибора"""
     with open(JSON_DEVICES_FILE_PATH, 'w', encoding='utf-8') as f:
-        json.dump(devices, f, ensure_ascii=False, indent=4)
+        json.dump(devices, f, ensure_ascii=False, indent=4, sort_keys=True)
 
 def get_device(device_name):
     """Забрать конфигурацтю по имени"""

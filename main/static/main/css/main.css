@@ -13,6 +13,7 @@ body {
     color: var(--text-color);
     text-align: center;
     font-size: 52px;
+    margin-bottom: 20px;
 }
 .menu-container {
     width: 400px;

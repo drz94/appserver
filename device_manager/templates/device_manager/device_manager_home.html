@@ -49,7 +49,19 @@
                         {% for field_name, field_value in devices_schema.items %}
                         <div class="field-group">
                             <label>{{ field_value.title }}</label>
-                            <input type="text" data-field-key="{{ field_name }}" class="device-input" disabled>
+
+                            {% if field_value.enum %}
+                                <div class="radio-group" data-field-key="{{ field_name }}">
+                                    {% for option in field_value.enum %}
+                                    <label class="radio-label">
+                                        <input type="radio" name="{{ field_name }}" value="{{ option }}" class="device-input-radio" disabled>
+                                        <span>{{ option }}</span>
+                                    </label>
+                                    {% endfor %}
+                                </div>
+                            {% else %}
+                                <input type="text" data-field-key="{{ field_name }}" class="device-input" disabled>
+                            {% endif %}
                         </div>
                         {% endfor %}
                     </div>

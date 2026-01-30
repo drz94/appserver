@@ -4,10 +4,11 @@ from . import json_utils
 
 def device_manager_home(request):
     devices = json_utils.read_devices()
+    sorted_devices = dict(sorted(devices.items()))
     devices_schema = json_utils.read_schema()
     context = {
         'title':    'Менеджер приборов',
-        'devices':  devices,
+        'devices':  sorted_devices,
         'devices_schema':   devices_schema["properties"],
         'version':  '1.0'
     }

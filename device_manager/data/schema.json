@@ -5,6 +5,11 @@
         "title": "Тип устройства",
         "type": "string"
     },
+      "GyroAxesCount": {
+        "title": "Количество осей ВОГ",
+        "type": "integer",
+        "enum": [1, 3, 4]
+    },
     "GyroScale": {
         "title": "МК угловой скорости",
         "type": "string"

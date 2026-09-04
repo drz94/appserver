@@ -4,10 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>
-	{% block title %}
-	{% endblock %}
-	</title>
+    <title>AppServer | {% block title %}{{ title }}{% endblock %}</title>
 	<link rel="stylesheet" href="{% static 'main/css/main.css'%}?v=1">
     <link rel="stylesheet" href="{% static 'main/css/theme.css'%}?v=1">
     {% block extra_css %}
@@ -15,8 +12,28 @@
     <link rel="icon" href="{% static 'main/img/favicon.png'%}">
 </head>
 <body>
-    {% block body %}
-    {% endblock %}
+
+    <div class="container">
+        <header class="header">
+            <h1 class="page-title">{% block page_header %}{{ header|default:title }}{% endblock %}</h1>
+            <div class="btn-group">
+                {% block header_buttons %}{% endblock %}
+                    {% if request.path != '/' %}
+                    <a id="homeBtn" href="{% url 'main:home' %}" class="btn">На главную</a>
+                    {% endif %}
+            </div>
+        </header>
+        <main class="content">
+            {% block body %}
+            {% endblock %}
+        </main>
+        {% block footer %}
+            <footer class="footer">
+                <p>{{ header }} • Оптолинк • Версия {{version}}</p>
+            </footer>
+        {% endblock %}
+    </div>
+
     {% block extra_js %}
     {% endblock %}
 </body>

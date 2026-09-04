@@ -28,6 +28,8 @@ urlpatterns = [
     path('report_viewer/',   include('report_viewer.urls')),
     path('calculate_file/',  include('calculate_file.urls')),
     path('file_browser/',    include('file_browser.urls')),
+    path('production/',    include('production.urls')),
+    path('passport_manager/',    include('passport_manager.urls')),
 ] 
 if settings.DEBUG:
     urlpatterns += static(settings.STATIC_URL, document_root=settings.STATIC_ROOT)

@@ -3,7 +3,8 @@ from django.http import HttpResponse
 
 def index(request):
     data = {
-        'title': 'AppServer|home',
-        'header': 'Главная'
+        'title': 'Главная',
+        'header': 'Главная',
+        'version': '2.0'
     }
     return render(request, 'main/index.html', data)

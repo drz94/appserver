@@ -4,87 +4,76 @@
 {% block extra_css %}
     <link rel="stylesheet" href="{% static 'configuration_manager/css/configuration_manager.css' %}?v=1">
 {% endblock %}
-
+{% block header_buttons %}
+    <button id="addDeviceBtn" class="btn">Добавить конфигурацию</button>
+{% endblock %}
 {% block body %}
-    <div class="container">
-        <header class="header">
-            <h1 class="page-title">{{title}}</h1>
-            <div class="btn-group">
-                <button id="addDeviceBtn" class="btn btn">Добавить конфигурацию</button>
-                <a id="homeBtn" href="{% url 'main:home' %}" class="btn btn">На главную</a>
-            </div>
-        </header>
-
-        {% csrf_token %} <!-- тег form нет, но как-то данные надо для fetch передавать-->
-        <div class="panels">
-            <section class="panel devices-panel">
-                <div class="panel-header">Список приборов</div>
-                <ul class="devices-list">
-                    {% for device_name, device_data in devices.items %}
-                    <li class="device-item" data-device-key="{{ device_name }}">
-                        <span class="device-name">{{ device_name }}</span>
-                    </li>
-                    {% endfor %}
-                </ul>
-                <div id="empty-list-msg" style="display: {% if devices %}none{% else %}block{% endif %}; padding: 10px; color: gray;">
-                    Тут пусто
-                </div>
-            </section>
-
-            <section class="panel config-panel">
-                <div class="panel-header" id="device-config-form-title">Начало работы
-                    <div class="device-actions">
-                        <button id="editDeviceBtn" class="action-btn"><img src="{% static 'configuration_manager/img/edit.svg' %}" alt="И"></button>
-                        <button id="saveDeviceBtn" class="action-btn"><img src="{% static 'configuration_manager/img/save.svg' %}" alt="С"></button>
-                        <button id="deleteDeviceBtn" class="action-btn"><img src="{% static 'configuration_manager/img/delete.svg' %}" alt="У"></button>
-                    </div>
-                </div>
-                <div class="config-panel-content">
-                    <div class="config-welcome-message" id="welcomeMessage">
-                        Здесь будет отображаться форма для настройки выбранного прибора.
-                        Выберите прибор из списка слева для начала работы.
-                    </div>
-                    <div class="device-config-form" id="deviceForm" style="display: none;">
-                        {% for field_name, field_value in devices_schema.items %}
-                        <div class="field-group">
-                            <label>{{ field_value.title }}</label>
-
-                            {% if field_value.enum %}
-                                <div class="radio-group" 
-                                    id="{{ field_value.id|default:field_name }}" 
-                                    data-field-key="{{ field_name }}">
-                                    {% for option in field_value.enum %}
-                                        <label class="radio-label">
-                                            <input type="radio" 
-                                                   name="{{ field_name }}" 
-                                                   value="{{ option }}" 
-                                                   class="axis-input-radio" 
-                                                   data-label="{{ option }}" 
-                                                   disabled>
-                                        </label>
-                                    {% endfor %}
-                                </div>
-                            {% elif field_value.type == "array" %}
-                                <div class="dynamic-array-container" 
-                                     data-field-key="{{ field_name }}" 
-                                     data-controlled-by="{{ field_value.controlled_by }}"> <!--кто контролирует количество элементов из schema.json-->
-                                </div>
-
-                            {% else %}
-                                <!-- Обычная строка -->
-                                <input type="text" data-field-key="{{ field_name }}" class="device-input" disabled>
-                            {% endif %}
-                        </div>
-                        {% endfor %}
-                    </div>
-                </div>
-            </section>
+<div class="panels">
+{% csrf_token %} <!-- тег form нет, но как-то данные надо для fetch передавать-->
+    <section class="panel devices-panel">
+        <div class="panel-header">Список приборов</div>
+        <ul class="devices-list">
+            {% for device_name, device_data in devices.items %}
+            <li class="device-item" data-device-key="{{ device_name }}">
+                <span class="device-name">{{ device_name }}</span>
+            </li>
+            {% endfor %}
+        </ul>
+        <div id="empty-list-msg" style="display: {% if devices %}none{% else %}block{% endif %}; padding: 10px; color: gray;">
+            Тут пусто
         </div>
+    </section>
 
-        <footer class="footer">
-            <p>{{ title }} • Оптолинк • Версия {{version}}</p>
-        </footer>
-    </div>
+    <section class="panel config-panel">
+        <div class="panel-header" id="device-config-form-title">Начало работы
+            <div class="device-actions">
+                <button id="editDeviceBtn" class="action-btn"><img src="{% static 'configuration_manager/img/edit.svg' %}" alt="И"></button>
+                <button id="saveDeviceBtn" class="action-btn"><img src="{% static 'configuration_manager/img/save.svg' %}" alt="С"></button>
+                <button id="deleteDeviceBtn" class="action-btn"><img src="{% static 'configuration_manager/img/delete.svg' %}" alt="У"></button>
+            </div>
+        </div>
+        <div class="config-panel-content">
+            <div class="config-welcome-message" id="welcomeMessage">
+                Здесь будет отображаться форма для настройки выбранного прибора.
+                Выберите прибор из списка слева для начала работы.
+            </div>
+            <div class="device-config-form" id="deviceForm" style="display: none;">
+                {% for field_name, field_value in devices_schema.items %}
+                <div class="field-group">
+                    <label>{{ field_value.title }}</label>
+
+                    {% if field_value.enum %}
+                        <div class="radio-group"
+                            id="{{ field_value.id|default:field_name }}"
+                            data-field-key="{{ field_name }}">
+                            {% for option in field_value.enum %}
+                                <label class="radio-label">
+                                    <input type="radio"
+                                           name="{{ field_name }}"
+                                           value="{{ option }}"
+                                           class="axis-input-radio"
+                                           data-label="{{ option }}"
+                                           disabled>
+                                </label>
+                            {% endfor %}
+                        </div>
+                    {% elif field_value.type == "array" %}
+                        <div class="dynamic-array-container"
+                             data-field-key="{{ field_name }}"
+                             data-controlled-by="{{ field_value.controlled_by }}"> <!--кто контролирует количество элементов из schema.json-->
+                        </div>
+
+                    {% else %}
+                        <!-- Обычная строка -->
+                        <input type="text" data-field-key="{{ field_name }}" class="device-input" disabled>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </section>
+</div>
+
 {% endblock %}
 
 {% block extra_js %}

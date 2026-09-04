@@ -3,19 +3,15 @@
     {{ title }}
 {% endblock %}
 
+{% block header_buttons %}
+    <a href="{% url 'configuration_manager:home' %}" class="btn">+</a>
+    <a href="{% url 'production:home' %}" class="btn">Журнал приборов</a>
+    <a href="{% url 'configuration_manager:home' %}" class="btn">Редактор конфигураций</a>
+    <a href="{% url 'passport_manager:home' %}" class="btn">Редактор паспортов</a>
+    <a href="{% url 'configuration_manager:home' %}" class="btn">Произвести расчёт с локального ПК</a>
+
+{% endblock %}
+
 {% block body %}
-<h1 class = "page-title">{{header}}</h1>
-<div class = "menu-container">
-	<ul class="menu-list">
-		<li>
-			<a href="{% url 'file_browser:home' %}" class="menu-item">Открыть файл</a>
-		</li>
-		<li >
-			<a href="{% url 'report_viewer:home' %}" class="menu-item">Обозреватель отчётов</a>
-		</li>
-		<li>
-			<a href="{% url 'configuration_manager:home' %}" class="menu-item">Менеджер приборов</a>
-		</li>
-	</ul>
-</div>
+
 {% endblock %}

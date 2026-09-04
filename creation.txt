@@ -1,0 +1,58 @@
+создаю апп
+python manage.py startap myapp
+
+в templates создаю
+
+templates/myapp/myapp_home.html
+
+{% extends 'main/layout.html' %}
+{% load static %}
+{% block title %} {{title}} {% endblock %}
+{% block extra_css %}
+{% endblock %}
+{% block body %}
+{% endblock %}
+
+в static создаю 
+
+static/myapp/css/
+static/myapp/img/
+static/myapp/js/
+
+в data jsons
+
+from django.urls import path, include
+from . import views
+
+создать urls.py
+
+app_name = 'myapp' #namespasing to use :home in htmls
+
+urlpatterns = [
+    path('', views.index, name='home'),
+]
+
+во views.py
+
+in settings.py
+
+INSTALLED_APPS = [
+    'main',
+    'myapp',
+
+in header urls.py
+def passport_manage_home(request):
+    data = {
+        'title': 'Паспорта',
+        'header': 'Редактор паспортов',
+        'version': '1.0'
+    }
+    return render(request, 'passport_manage/passport_manage_home.html', data)
+urlpatterns = [
+    path('admin/', admin.site.urls),
+    path('',                 include('main.urls')),
+    path('configuration_manager/',  include('configuration_manager.urls')),
+    path('report_viewer/',   include('report_viewer.urls')),
+    path('calculate_file/',  include('calculate_file.urls')),
+    path('file_browser/',    include('file_browser.urls')),
+] 

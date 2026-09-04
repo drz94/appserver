@@ -37,6 +37,7 @@ INSTALLED_APPS = [
     'calculate_file',
     'file_browser',
     'production',
+    'passport_manager',
 
     'django.contrib.admin',
     'django.contrib.auth',

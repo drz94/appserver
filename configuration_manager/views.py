@@ -8,10 +8,11 @@ def configuration_manager_home(request):
     devices_schema = json_utils.read_schema()
     print (devices_schema)
     context = {
-        'title':    'Менеджер приборов',
-        'devices':  sorted_devices,
-        'devices_schema':   devices_schema["properties"],
-        'version':  '1.0'
+        'title': 'Конфигурации',
+        'header': 'Менеджер конфигураций приборов',
+        'devices': sorted_devices,
+        'devices_schema': devices_schema["properties"],
+        'version': '2.0'
     }
     
     return render(request, 'configuration_manager/device_manager_home.html', context)

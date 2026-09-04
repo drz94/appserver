@@ -2,7 +2,7 @@
 {% load static %}
 {% block title %} {{title}} {% endblock %}
 {% block extra_css %}
-    <link rel="stylesheet" href="{% static 'device_manager/css/device_manager.css' %}?v=1">
+    <link rel="stylesheet" href="{% static 'configuration_manager/css/configuration_manager.css' %}?v=1">
 {% endblock %}
 
 {% block body %}
@@ -34,9 +34,9 @@
             <section class="panel config-panel">
                 <div class="panel-header" id="device-config-form-title">Начало работы
                     <div class="device-actions">
-                        <button id="editDeviceBtn" class="action-btn"><img src="{% static 'device_manager/img/edit.svg' %}" alt="И"></button>
-                        <button id="saveDeviceBtn" class="action-btn"><img src="{% static 'device_manager/img/save.svg' %}" alt="С"></button>
-                        <button id="deleteDeviceBtn" class="action-btn"><img src="{% static 'device_manager/img/delete.svg' %}" alt="У"></button>
+                        <button id="editDeviceBtn" class="action-btn"><img src="{% static 'configuration_manager/img/edit.svg' %}" alt="И"></button>
+                        <button id="saveDeviceBtn" class="action-btn"><img src="{% static 'configuration_manager/img/save.svg' %}" alt="С"></button>
+                        <button id="deleteDeviceBtn" class="action-btn"><img src="{% static 'configuration_manager/img/delete.svg' %}" alt="У"></button>
                     </div>
                 </div>
                 <div class="config-panel-content">
@@ -50,15 +50,28 @@
                             <label>{{ field_value.title }}</label>
 
                             {% if field_value.enum %}
-                                <div class="radio-group" data-field-key="{{ field_name }}">
+                                <div class="radio-group" 
+                                    id="{{ field_value.id|default:field_name }}" 
+                                    data-field-key="{{ field_name }}">
                                     {% for option in field_value.enum %}
-                                    <label class="radio-label">
-                                        <input type="radio" name="{{ field_name }}" value="{{ option }}" class="device-input-radio" disabled>
-                                        <span>{{ option }}</span>
-                                    </label>
+                                        <label class="radio-label">
+                                            <input type="radio" 
+                                                   name="{{ field_name }}" 
+                                                   value="{{ option }}" 
+                                                   class="axis-input-radio" 
+                                                   data-label="{{ option }}" 
+                                                   disabled>
+                                        </label>
                                     {% endfor %}
                                 </div>
+                            {% elif field_value.type == "array" %}
+                                <div class="dynamic-array-container" 
+                                     data-field-key="{{ field_name }}" 
+                                     data-controlled-by="{{ field_value.controlled_by }}"> <!--кто контролирует количество элементов из schema.json-->
+                                </div>
+
                             {% else %}
+                                <!-- Обычная строка -->
                                 <input type="text" data-field-key="{{ field_name }}" class="device-input" disabled>
                             {% endif %}
                         </div>
@@ -77,5 +90,5 @@
 {% block extra_js %}
     {{ devices|json_script:"devices-data" }}
     {{ devices_schema|json_script:"devices-schema" }}
-    <script src="{% static 'device_manager/js/device_manager.js' %}"></script>
+    <script src="{% static 'configuration_manager/js/configuration_manager.js' %}"></script>
 {% endblock %}

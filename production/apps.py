@@ -1,6 +1,6 @@
 from django.apps import AppConfig
 
 
-class DeviceManagerConfig(AppConfig):
+class ProductionConfig(AppConfig):
     default_auto_field = 'django.db.models.BigAutoField'
-    name = 'device_manager'
+    name = 'production'

@@ -24,7 +24,7 @@ from django.conf.urls.static import static
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('',                 include('main.urls')),
-    path('device_manager/',  include('device_manager.urls')),
+    path('configuration_manager/',  include('configuration_manager.urls')),
     path('report_viewer/',   include('report_viewer.urls')),
     path('calculate_file/',  include('calculate_file.urls')),
     path('file_browser/',    include('file_browser.urls')),

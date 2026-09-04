@@ -2,17 +2,19 @@ from django.shortcuts import render
 from django.http import HttpResponse, JsonResponse
 from . import json_utils
 
-def device_manager_home(request):
+def configuration_manager_home(request):
     devices = json_utils.read_devices()
     sorted_devices = dict(sorted(devices.items()))
     devices_schema = json_utils.read_schema()
+    print (devices_schema)
     context = {
         'title':    'Менеджер приборов',
         'devices':  sorted_devices,
         'devices_schema':   devices_schema["properties"],
         'version':  '1.0'
     }
-    return render(request, 'device_manager/device_manager_home.html', context)
+    
+    return render(request, 'configuration_manager/device_manager_home.html', context)
 
 
 def edit_device(request):

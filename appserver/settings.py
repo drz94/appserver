@@ -32,10 +32,11 @@ ALLOWED_HOSTS = []
 
 INSTALLED_APPS = [
     'main',
-    'device_manager',
+    'configuration_manager',
     'report_viewer',
     'calculate_file',
     'file_browser',
+    'production',
 
     'django.contrib.admin',
     'django.contrib.auth',
@@ -130,5 +131,5 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 STATICFILES_DIRS = [
     BASE_DIR / "main/static",
-    BASE_DIR / "device_manager/static"
+    BASE_DIR / "configuration_manager/static"
 ]

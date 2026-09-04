@@ -82,6 +82,18 @@ body {
     margin-bottom: 10px;
     display: flex;
     align-items: center;
+    padding: 0 5px;
+    overflow: hidden;
+}
+
+
+.field-group:focus-within {
+    background: rgba(0, 0, 0, 0.3);
+    border-color: var(--accent-color);
+    box-shadow: 0 0 10px var(--accent-color);
+}
+.field-group.hidden {
+    display: none;
 }
 
 .device-item {
@@ -89,24 +101,26 @@ body {
     justify-content: space-between;
     cursor: pointer;
 }
-
 .device-item:hover { outline: 1px solid #fff; }
 .device-item.active { background-color: var(--accent-color); color: var(--primary-color); }
 
 .device-name { letter-spacing: 1px; color: white; font-size: 16px; }
 
-.field-group {
-    padding: 0 5px;
+.dynamic-array-container {
+    flex: 1;           
+    min-width: 0;      
+    display: flex;
+    gap: 8px;
 }
 
-.field-group:focus-within {
-    background: rgba(0, 0, 0, 0.3);
-    border-color: var(--accent-color);
-    box-shadow: 0 0 10px var(--accent-color);
+.axis-dependent-input {
+    flex: 1;
+    min-width: 0;      
+    width: 100%;       
 }
-
 label {
     width: 200px;
+    flex-shrink: 0;
     padding-left: 10px;
     color: white;
     font-size: 16px;
@@ -125,7 +139,7 @@ input {
 
 input:disabled {
     background-color: #f5f5f5;
-    color: #666;
+    color: #000;
     cursor: not-allowed;
     opacity: 0.7;
 }
@@ -197,20 +211,46 @@ input:disabled {
 
 .radio-group {
     display: flex;
-    flex: 1;
 }
 
 .radio-label {
     display: flex;
     align-items: center;
-    gap: 5px;
     cursor: pointer;
     width: auto;
     margin-right: 10px;
 }
 
-.device-input-radio {
-    width: 18px;
-    height: 18px;
+.axis-input-radio {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 30px;
+    height: 30px;
+    border-radius: 4px; /* квадрат */
+    background-color: transparent;
     cursor: pointer;
+    display: inline-grid;
+    place-content: center;
+    transition: 0.2s;
 }
+
+.axis-input-radio::after {
+    content: attr(value);
+    font-size: 16px;
+    color: white;
+}
+
+
+.axis-input-radio:checked {
+    background-color: var(--accent-color);
+}
+
+.axis-input-radio:checked::after {
+    color: #000;
+}
+
+.axis-input-radio:disabled {
+    opacity: 0.8;
+    cursor: default;
+}
+

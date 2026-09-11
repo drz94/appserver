@@ -183,7 +183,7 @@ document.addEventListener('DOMContentLoaded', function() {
             return;
         }
 
-        // --- 1. Собираем структуру из формы (Универсально) ---
+        // --- 1. Собираем структуру из формы ---
         const newDevice = {};
         nodes.form.querySelectorAll('[data-field-key]').forEach(el => {
             const key = el.getAttribute('data-field-key');
@@ -256,11 +256,11 @@ document.addEventListener('DOMContentLoaded', function() {
         const radioGroup = e.target.closest('.radio-group');
         if (radioGroup) {
             const count = parseInt(e.target.value);
-            // Ищем контейнер, который «подписан» на ID этого радио-группы
             const dependentContainer = document.querySelector(`[data-controlled-by="${radioGroup.id}"]`);
             if (dependentContainer) {
                 // При ручном переключении осей передаем пустой массив (или текущие значения)
-                renderArrayInputs(dependentContainer, count);
+                const currentValues = Array.from(dependentContainer.querySelectorAll('input')).map(i => i.value);
+                renderArrayInputs(dependentContainer, count, currentValues);
             }
         }
     });

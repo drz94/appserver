@@ -1,0 +1,43 @@
+    .view-container { display: none; }
+    .view-container.active { display: block; }
+.toggle-container {
+    width: 100%;
+    display: block;
+    margin-bottom: 15px;
+    box-sizing: border-box;
+    box-shadow: var(--common-shadow);
+    border: var(--btn-border);
+    border-radius: var(--btn-radius);    
+    overflow: hidden; 
+}
+.toggle-input {
+    display: none;
+}
+.toggle-label {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);/*horizontal*/
+    background: transparent; 
+    cursor: pointer;
+    box-sizing: border-box;
+    width: 100%;
+    
+}
+
+.toggle-text {
+    color: var(--btn-border-color); 
+    padding: 10px 0;             
+    font-size: var(--font-size-common);             
+    text-align: center;
+    font-weight: normal;
+    background: transparent;
+    transition: none; 
+}
+
+.toggle-input:not(:checked) + .toggle-label {
+    background: linear-gradient(to right, var(--primary-color) 50%, transparent 50%);
+}
+
+.toggle-input:checked + .toggle-label {
+    background: linear-gradient(to right, transparent 50%, var(--primary-color) 50%);
+}
+    .text-muted { color: #6c757d; font-size: 0.9em; }

@@ -1,6 +1,6 @@
 :root {
     --primary-color: #052038;
-    --secondary-lighter-color: #083154;
+    --secondary-lighter-color: #11528a;
     --secondary-darker-color: rgba(0, 0, 0, 0.2);
     --background-color: #052038;
     --text-color: #ffffff;
@@ -11,4 +11,10 @@
     --item-radius: 10px;
     --common-shadow: 0 4px 12px var(--secondary-darker-color);
     --common-border: 1px solid rgba(255, 255, 255, 0.1);
+    --btn-border: 2px solid rgba(255, 255, 255, 1);
+    --btn-radius: 12px;
+    
+    --font-size-common: 16px;
+    --font-size-title-main: 52px;
+    --font-size-title-panel: 20px;
 }

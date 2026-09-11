@@ -1,12 +1,17 @@
+import json
 from django.shortcuts import render
-from django.http import HttpResponse, JsonResponse
-from . import json_utils
+from django.http import JsonResponse
+from production.models import DeviceTemplate 
+from . import json_utils                     
 
 def configuration_manager_home(request):
-    devices = json_utils.read_devices()
+    templates = DeviceTemplate.objects.all() 
+    devices = {}
+    for t in templates:
+        devices[t.device_key] = t.settings if t.settings else {}  #
     sorted_devices = dict(sorted(devices.items()))
     devices_schema = json_utils.read_schema()
-    print (devices_schema)
+    
     context = {
         'title': 'Конфигурации',
         'header': 'Менеджер конфигураций приборов',
@@ -15,30 +20,44 @@ def configuration_manager_home(request):
         'version': '2.0'
     }
     
-    return render(request, 'configuration_manager/device_manager_home.html', context)
+    return render(request, 'configuration_manager/configuration_manager_home.html', context)
 
 
 def edit_device(request):
     if request.method == 'POST':
-        data = json_utils.read_from_url(request.body)
-        device_name = data.get('device_name')
-        new_device_data = data.get('device_data')
-        if not new_device_data or new_device_data == "null":
-            return JsonResponse({'status': 'error'}, status=400)
-        #if not device_name or device_name == "null":
-        #    return JsonResponse({'status': 'error'}, status=400)
-        json_utils.save_device(device_name,new_device_data)
-        return JsonResponse({'status': 'ok'})
-    return JsonResponse({'status': 'error'}, status=400)
+        try:
+            data = json.loads(request.body)
+            device_name = data.get('device_name')
+            new_device_data = data.get('device_data')
+            
+            if not device_name or not new_device_data:
+                return JsonResponse({'status': 'error', 'message': 'Missing data'}, status=400)
+            template, created = DeviceTemplate.objects.update_or_create(
+                device_key=device_name,
+                defaults={
+                    'settings': new_device_data
+                }
+            )
+            
+            return JsonResponse({'status': 'ok'})
+        except Exception as e:
+            return JsonResponse({'status': 'error', 'message': str(e)}, status=400)
+            
+    return JsonResponse({'status': 'error', 'message': 'Method not allowed'}, status=405)
 
 
 def delete_device(request):
     if request.method == 'POST':
-        data = json_utils.read_from_url(request.body)
-        device_name = data.get('device_name')
-        #if not device_name or device_name == "null":
-        #    return JsonResponse({'status': 'error'}, status=400)
-        if json_utils.delete_device(device_name):
+        try:
+            data = json.loads(request.body)
+            device_name = data.get('device_name')
+            
+            if not device_name:
+                return JsonResponse({'status': 'error'}, status=400)
+            DeviceTemplate.objects.filter(device_key=device_name).delete()
             return JsonResponse({'status': 'ok'})
+            
+        except Exception as e:
+            return JsonResponse({'status': 'error'}, status=400)
 
-    return JsonResponse({'status': 'error'}, status=400)
+    return JsonResponse({'status': 'error'}, status=405)

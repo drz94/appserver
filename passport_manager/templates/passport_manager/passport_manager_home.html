@@ -1,11 +1,15 @@
 {% extends 'main/layout.html' %}
 {% load static %}
 {% block title %} {{title}} {% endblock %}
+{% block header_buttons %}
+    <button id="addPassportBtn" class="btn">Добавить паспорт</button>
+{% endblock %}
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'passport_manager/css/passport_manager.css' %}?v=1">
 {% endblock %}
 {% block body %}
 <div class="panels">
+{% csrf_token %}
     <section class="panel devices-panel">
         <div class="panel-header">Структура изделий и компонентов</div>
         
@@ -17,48 +21,41 @@
             </label>
         </div>
 
-
         <!-- РЕЖИМ 1: ДЕРЕВО ПРИБОРОВ -->
         <div id="device-view-container" class="view-container active">
             {% for type_name, devices in devices_tree.items %}
             <details class="tree-node level-1">
                 <summary class="node-title">{{ type_name }}</summary>
-                
+
                 {% for dev_id, dev_info in devices.items %}
                 <details class="tree-node level-2" style="margin-left: 15px;">
-                    <summary class="node-title device-node" data-device-id="{{ dev_id }}">{{ dev_id }} ({% if dev_info.name %}{{ dev_info.name }}{% else %}Новый шаблон{% endif %})</summary>
-                    
-                    <div style="margin-left: 15px;">
-                        <!-- Оптика прибора -->
-                        {% if dev_info.Оптика %}
-                        <details class="tree-node level-3">
-                            <summary class="node-title sub-category">Оптика</summary>
-                            <ul>
-                                {% for comp_type, comp_info in dev_info.Оптика.items %}
-                                    <li class="tree-leaf">
-                                        {{ comp_type }}: 
-                                        <strong>{{ comp_info.name|default:"" }}</strong> 
-                                        {% if comp_info.name_full %}<span class="text-muted">({{ comp_info.name_full }})</span>{% endif %}
-                                    </li>
-                                {% endfor %}
-                            </ul>
-                        </details>
-                        {% endif %}
+                    <summary class="node-title device-node"
+                             data-device-id="{{ dev_id }}">
+                        {{ dev_id }} ({% if dev_info.name %}{{ dev_info.name }}{% else %}Новый шаблон{% endif %})
+                    </summary>
 
-                        <!-- Сборочные единицы прибора -->
-                        {% if dev_info.Сборочные_единицы %}
-                        <details class="tree-node level-3">
-                            <summary class="node-title sub-category">Сборочные единицы</summary>
-                            <ul>
-                                {% for comp_type, comp_info in dev_info.Сборочные_единицы.items %}
-                                    <li class="tree-leaf">
-                                        {{ comp_type }}: <strong>{{ comp_info.name }}</strong> 
-                                        {% if comp_info.name_full %}<span class="text-muted">({{ comp_info.name_full }})</span>{% endif %}
+                    <div style="margin-left: 15px;">
+                        {% for cat_name, comps in dev_info.categories.items %}
+                            {% if comps %}
+                            <details class="tree-node level-3">
+                                <summary class="node-title sub-category">{{ cat_name }}</summary>
+                                <ul>
+                                    {% for comp_type, comp_info in comps.items %}
+                                    <li class="tree-leaf component-node"
+                                        data-type="device_component"
+                                        data-name="{{ comp_info.name|default:comp_type }}"
+                                        data-full="{{ comp_info.name_full|default:'' }}">
+                                        {{ comp_type }}:
+                                        <strong>{{ comp_info.name|default:"" }}</strong>
+                                        {% if comp_info.name_full %}
+                                            <span class="text-muted">({{ comp_info.name_full }})</span>
+                                        {% endif %}
                                     </li>
-                                {% endfor %}
-                            </ul>
-                        </details>
-                        {% endif %}
+                                    {% endfor %}
+                                </ul>
+                            </details>
+                            {% endif %}
+                        {% endfor %}
                     </div>
                 </details>
                 {% endfor %}
@@ -68,11 +65,11 @@
             {% endfor %}
         </div>
 
-        <!-- РЕЖИМ 2: ПАСПОРТНЫЙ ВИД (ПО КОМПОНЕНТАМ БЕЗ ДУБЛИКАТОВ) -->
+        <!-- РЕЖИМ 2: ПАСПОРТНЫЙ ВИД (ПО КОМПОНЕНТАМ) -->
         <div id="component-view-container" class="view-container">
             {% for main_cat, sub_cats in component_tree.items %}
             <details class="tree-node level-1">
-                <summary class="node-title"> {{ main_cat }}</summary>
+                <summary class="node-title">{{ main_cat }}</summary>
                 
                 {% for sub_cat, items in sub_cats.items %}
                 <details class="tree-node level-2" style="margin-left: 15px;">
@@ -80,7 +77,11 @@
                     
                     <ul style="margin-left: 15px; list-style-type: square;">
                         {% for item_name, item_data in items.items %}
-                        <li style="margin-bottom: 8px;">
+                        <li class="tree-leaf component-node" 
+                            data-type="standalone_component"
+                            data-name="{{ item_name }}" 
+                            data-full="{{ item_data.name_full|default:'' }}"
+                            style="margin-bottom: 8px;">
                             <strong>{{ item_name }}</strong> 
                             {% if item_data.name_full %}<span class="text-muted">[{{ item_data.name_full }}]</span>{% endif %}
                             <br>
@@ -101,15 +102,35 @@
 
     <!-- Правая панель: Редактирование паспорта технологом -->
     <section class="panel config-panel">
-        <div class="panel-header" id="editor-title">Редактирование структуры паспорта</div>
+        <div class="panel-header">
+            <span id="editor-title-text">Редактирование структуры паспорта</span>
+            
+            <!-- Кнопки действий -->
+            <div class="device-actions" id="dynamic-actions-container" style="display: none;">
+                <button id="editPassportBtn" class="action-btn" title="Редактировать"><img src="{% static 'configuration_manager/img/edit.svg' %}" alt="И"></button>
+                <button id="savePassportBtn" class="action-btn" title="Сохранить" disabled><img src="{% static 'configuration_manager/img/save.svg' %}" alt="С"></button>
+                <button id="deletePassportBtn" class="action-btn" title="Удалить"><img src="{% static 'configuration_manager/img/delete.svg' %}" alt="У"></button>
+            </div>
+        </div>
         <div class="config-panel-content">
             <p class="config-welcome-message" id="welcomeMessage">
                 Выберите шаблон изделия или конкретный узел слева для редактирования паспорта.
             </p>
+            
+            <!-- Контейнер формы паспорта -->
+            <div id="passport-constructor-container" style="display:none; padding:15px;">
+                <form id="passport-meta-form" onsubmit="return false;">
+                    <div id="base-fields-holder"></div>
+                    <div id="table-holder"></div>      <!-- ← НОВОЕ -->
+                    <div id="signatures-holder" style="margin-top:25px; padding-top:15px; border-top:1px dashed #ccc;"></div>
+                </form>
+            </div>
         </div>
     </section>
 </div>
-
+{% endblock %}
+{% block extra_js %}
+    <script src="{% static 'passport_manager/js/passport_tree.js' %}"></script>
 <script>
     const toggleInput = document.getElementById('view-toggle-input');
     const devContainer = document.getElementById('device-view-container');

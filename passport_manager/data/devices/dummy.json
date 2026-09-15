@@ -1,0 +1,30 @@
+[
+  {
+    "title": "Технологический паспорт изготовления и испытаний прибора",
+    "name": "ОИУС-000",
+    "name_basic": "ПНСК40-123",
+    "name_full": "ПНСК.123456.123",
+    "status": "В работе",
+    "category": "Приборы", 
+    "comp_type": "Одноосники",
+    "meta_fields": [
+      { "key": "dev_serial", "label": "Заводской номер", "value": "000000" }
+    ],
+    "components": [
+      { "key": "main_passport", "category": "Приборы", "comp_type": "Одноосники", "path": "data/devices/dummy.json" },
+      { "key": "miom_passport1", "category": "Оптика", "comp_type": "МИОМ", "path": "data/optics/miom/dummy.json" },
+      { "key": "miom_passport2", "category": "Оптика", "comp_type": "МИОМ", "path": "data/optics/miom/dummy_input.json" },
+      { "key": "spool_passport", "category": "Оптика", "comp_type": "Катушка", "path": "data/optics/spool/dummy.json" },
+      { "key": "bco_passport", "category": "Сборочные единицы", "comp_type": "БЦО", "path": "data/units/bco/dummy.json" },
+      { "key": "uft_passport", "category": "Сборочные единицы", "comp_type": "УФТ", "path": "data/units/uft/dummy.json" }
+    ],
+    "headers": ["№ операции", "Наименование операции", "Содержание операции", "Номинал", "Фактически", "Статус"],
+    "rows": [
+      ["1", "Входной контроль", "Проверить внешний вид", "Без повреждений", "", "В работе"]
+    ],
+    "signatures": {
+      "executor": { "label": "Исполнитель", "value": "Иванов И.И.", "date": "" },
+      "otk": { "label": "ОТК", "value": "Петров П.П.", "date": "" }
+    }
+  }
+]

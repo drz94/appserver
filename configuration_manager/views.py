@@ -1,7 +1,7 @@
 import json
 from django.shortcuts import render
 from django.http import JsonResponse
-from production.models import DeviceTemplate 
+from passport_manager.models import DeviceTemplate 
 from . import json_utils                     
 
 def configuration_manager_home(request):

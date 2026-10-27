@@ -26,11 +26,7 @@
 
     <section class="panel config-panel">
         <div class="panel-header" id="device-config-form-title">Начало работы
-            <div class="device-actions">
-                <button id="editDeviceBtn" class="action-btn"><img src="{% static 'configuration_manager/img/edit.svg' %}" alt="И"></button>
-                <button id="saveDeviceBtn" class="action-btn"><img src="{% static 'configuration_manager/img/save.svg' %}" alt="С"></button>
-                <button id="deleteDeviceBtn" class="action-btn"><img src="{% static 'configuration_manager/img/delete.svg' %}" alt="У"></button>
-            </div>
+            {% include 'main/action_buttons_block.html' %}
         </div>
         <div class="config-panel-content">
             <div class="config-welcome-message" id="welcomeMessage">

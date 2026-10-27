@@ -5,10 +5,13 @@ document.addEventListener('DOMContentLoaded', function() {
         welcome: document.getElementById('welcomeMessage'),
         form: document.getElementById('deviceForm'),
         title: document.getElementById('device-config-form-title'),
-        actions: document.querySelector('.device-actions'),
         inputs: document.querySelectorAll('.device-input'),
         csrf: document.querySelector('[name=csrfmiddlewaretoken]'),
-        emptyMsg: document.getElementById('empty-list-msg')
+        emptyMsg: document.getElementById('empty-list-msg'),
+        actions: document.getElementById('dynamic-actions-container'),
+        editBtn: document.getElementById('editBtn'),
+        saveBtn: document.getElementById('saveBtn'),
+        deleteBtn: document.getElementById('deleteBtn'),
     };
 
     let devicesData = JSON.parse(document.getElementById('devices-data').textContent);
@@ -44,6 +47,9 @@ document.addEventListener('DOMContentLoaded', function() {
         nodes.inputs.forEach(i => i.disabled = disabled);
         nodes.form.querySelectorAll('.axis-input-radio').forEach(i => i.disabled = disabled);
         nodes.form.querySelectorAll('.axis-dependent-input').forEach(i => i.disabled = disabled);
+        
+        nodes.editBtn.disabled = !disabled; 
+        nodes.saveBtn.disabled = disabled;
     }
 // -------------Helper
     function resetInterface() {
@@ -104,12 +110,20 @@ document.addEventListener('DOMContentLoaded', function() {
 // -------------makes selected device in list active
     nodes.list.addEventListener('click', (e) => {
         const item = e.target.closest('.device-item');
-        if (item) selectDevice(item);
+        if (item) {
+            // ДОБАВЛЯЕМ ПРОВЕРКУ:
+            if (isEditMode && !item.classList.contains('active')) {
+                if (!confirm("Изменения не сохранены. Продолжить?")) {
+                    return;
+                }
+            }
+            selectDevice(item);
+        }
     });
 // -------------EDIT DEVICE
-    document.getElementById('editDeviceBtn').addEventListener('click', () => toggleInputs(false));
+    nodes.editBtn.addEventListener('click', () => toggleInputs(false));
 // -------------SAVE DEVICE
-    document.getElementById('saveDeviceBtn').addEventListener('click', async (e) => {
+    nodes.saveBtn.addEventListener('click', async (e) => {
         if (!isEditMode || !currentDevice) return;
 
         const updatedData = {};
@@ -156,7 +170,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     });
 // -------------DELETE DEVICE
-    document.getElementById('deleteDeviceBtn').addEventListener('click', async () => {
+    nodes.deleteBtn.addEventListener('click', async () => {
         if (!currentDevice || !confirm(`Удалить ${currentDevice}?`)) return;
 
         const success = await apiRequest('delete-device/', { device_name: currentDevice });
@@ -177,6 +191,11 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 // -------------NEW DEVICE
     document.getElementById('addDeviceBtn').addEventListener('click', () => {
+        if (isEditMode) {
+            if (!confirm("Текущие изменения прибора не сохранены. Продолжить?")) {
+                return; // Если отмена — прерываем создание нового прибора
+            }
+        }
         const name = prompt("Введите наименование нового прибора:", "ПНСК40-");
         if (!name || !name.trim() || devicesData[name]) {
             if (devicesData[name]) alert("Уже существует");
@@ -263,5 +282,12 @@ document.addEventListener('DOMContentLoaded', function() {
                 renderArrayInputs(dependentContainer, count, currentValues);
             }
         }
+        // Предупреждение при попытке покинуть страницу или обновить её
+    window.addEventListener('beforeunload', function (e) {
+        if (isEditMode) {
+            e.preventDefault();
+            return 'У вас есть несохраненные изменения. Вы уверены, что хотите уйти?';
+        }
+    });
     });
 });

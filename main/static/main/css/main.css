@@ -66,6 +66,42 @@ body {
     box-shadow: 0 5px 15px var(--accent-color);
 }
 
+/* Базовые стили для кнопок-иконок */
+.action-btn {
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s ease;
+    border-radius: 4px;
+}
+
+.action-btn img {
+    width: 22px;
+    height: 22px;
+    display: block;
+    transition: transform 0.2s;
+    filter: invert(1); 
+}
+
+.action-btn[title="Редактировать"]:hover:not(:disabled) {
+    background-color: var(--accent-color, #3498db);
+}
+
+.action-btn[title="Сохранить"]:hover:not(:disabled) {
+    background-color: #2ecc71;
+}
+.action-btn[title="Удалить"]:hover:not(:disabled) {
+    background-color: #e74c3c;
+}
+.action-btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.3;
+}
+
+
 .panels {
     display: flex;
     gap: 20px;
@@ -134,8 +170,10 @@ input:disabled {
 }
 
 .device-actions {
-    display: none;
-    gap: 10px;
+    display: flex;
+    visibility: hidden;
+    gap: 6px;
+    align-items: center;
 }
 .device-item:hover { outline: 1px solid #fff; }
 .device-item.active { background-color: var(--accent-color); color: var(--primary-color); }

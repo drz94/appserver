@@ -38,6 +38,7 @@ INSTALLED_APPS = [
     'file_browser',
     'production',
     'passport_manager',
+    'staff',
 
     'django.contrib.admin',
     'django.contrib.auth',

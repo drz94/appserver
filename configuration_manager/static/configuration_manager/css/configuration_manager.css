@@ -36,47 +36,10 @@
     width: 100%;       
 }
 
-.action-btn {
-    background: transparent;
-    border: none;
-    cursor: pointer;
-    padding: 0;
-
-}
-
-.action-btn img {
-    width: 25px;
-    height: 25px;
-    display: block;
-    transition: transform 0.2s;
-    filter: invert(1);
-}
-
-.action-btn img:hover {
-    transform: scale(1.1);
-    filter: brightness(1.2);
-}
-
-
 
 .loading-state {
     opacity: 0.5;
     pointer-events: none;
-}
-
-#deleteDeviceBtn:hover {
-    background-color: #e74c3c;
-    border-radius: 4px;
-}
-
-#saveDeviceBtn:hover {
-    background-color: #2ecc71;
-    border-radius: 4px;
-}
-
-#editDeviceBtn:hover {
-    background-color: var(--accent-color);
-    border-radius: 4px;
 }
 
 .radio-group {

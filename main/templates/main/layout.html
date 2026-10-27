@@ -18,7 +18,7 @@
             <h1 class="page-title">{% block page_header %}{{ header|default:title }}{% endblock %}</h1>
             <div class="btn-group">
                 {% block header_buttons %}{% endblock %}
-                    {% if request.path != '/' %}
+                    {% if request.path != '/' %} <!--если не главная, добавляем кнопку "домой"-->
                     <a id="homeBtn" href="{% url 'main:home' %}" class="btn">На главную</a>
                     {% endif %}
             </div>

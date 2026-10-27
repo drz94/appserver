@@ -9,14 +9,13 @@ def create_passport_for_component(sender, instance, created, **kwargs):
         return
 
     tpl = getattr(instance.template, 'passport_template', None)
-    tpl_has_rows = bool(tpl and tpl.rows.exists())
 
     p = Passport.objects.create(
         component=instance,
         template=tpl,
-        title=tpl.title if tpl else f"Паспорт {instance.template.name}",
+        template_version=tpl.version if tpl else 0,
+        title=f"Технологический паспорт изготовления {instance.template.name}",
         serial_main=instance.serial_number,
-        is_ready=tpl_has_rows,
     )
 
     if tpl:
@@ -37,14 +36,13 @@ def create_passport_for_device(sender, instance, created, **kwargs):
         return
 
     tpl = getattr(instance.template, 'passport_template', None)
-    tpl_has_rows = bool(tpl and tpl.rows.exists())
 
     p = Passport.objects.create(
         device=instance,
         template=tpl,
-        title=tpl.title if tpl else f"Паспорт {instance.template.device_key}",
+        template_version=tpl.version if tpl else 0,
+        title= f"Технологический паспорт изготовления {instance.template.device_key}",
         serial_main=instance.serial_number,
-        is_ready=tpl_has_rows,
     )
 
     if tpl:
@@ -57,3 +55,9 @@ def create_passport_for_device(sender, instance, created, **kwargs):
                 content=r.content,
                 norm=r.norm,
             )
+
+@receiver(post_save, sender=PassportRow)
+def passport_updated_at(sender, instance, **kwargs):
+    """Обновить updated_at паспорта при изменении любой строки"""
+    if instance.passport_id:
+        instance.passport.save(update_fields=['updated_at'])

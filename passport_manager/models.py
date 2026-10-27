@@ -1,3 +1,4 @@
+#passport_manager/models.py
 from django.db import models
 from .constants import CATEGORY_CHOICES
 
@@ -29,14 +30,33 @@ class PassportTemplate(models.Model):
         default=list, blank=True,
         help_text='[{"key":"serial_ioe","label":"Зав. № ИОЭ"}, ...]'
     )
+    version = models.PositiveIntegerField("Версия", default=1)
+    created_at = models.DateTimeField("Создан", auto_now_add=True)
+    created_by = models.ForeignKey(
+        'staff.Employee',
+        null=True, blank=True,
+        on_delete=models.SET_NULL,
+        related_name='+',
+        verbose_name="Разработал",
+        limit_choices_to={'role__in': ['technologist', 'master']},
+    )
 
+    updated_at = models.DateTimeField("Изменён", auto_now=True)
+    updated_by = models.ForeignKey(
+        'staff.Employee',
+        null=True, blank=True,
+        on_delete=models.SET_NULL,
+        related_name='+',
+        verbose_name="Внёс изменения",
+        limit_choices_to={'role__in': ['technologist', 'master']},
+    )
     class Meta:
         verbose_name = "Шаблон паспорта"
         verbose_name_plural = "Шаблоны паспортов"
 
     def __str__(self):
         owner = self.component_template or self.device_template or "—"
-        return f"Шаблон: {owner}"
+        return f"{owner} (v{self.version})"
 
 
 class PassportTemplateRow(models.Model):
@@ -111,4 +131,4 @@ class ComponentTemplate(models.Model):
         unique_together = [("category", "name")]
 
     def __str__(self):
-        return f"{self.name} ({self.get_category_display()})"
+        return f"{self.name}"

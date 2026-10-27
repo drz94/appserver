@@ -30,7 +30,10 @@ class ComponentTemplateAdmin(admin.ModelAdmin):
 
 @admin.register(PassportTemplate)
 class PassportTemplateAdmin(admin.ModelAdmin):
-    list_display = ('id', 'title', 'component_template', 'device_template', 'rows_count')
+    list_display = (
+        'id', 'title', 'component_template', 'device_template',
+        'version', 'rows_count'
+    )
     search_fields = ('title',)
     inlines = [PassportTemplateRowInline]
 

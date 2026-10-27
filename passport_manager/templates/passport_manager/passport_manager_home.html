@@ -10,119 +10,122 @@
 {% block body %}
 <div class="panels">
 {% csrf_token %}
-    <section class="panel devices-panel">
-        <div class="panel-header">Структура изделий и компонентов</div>
-        
-        <div class="toggle-container">
-            <input type="checkbox" id="view-toggle-input" class="toggle-input">
-            <label for="view-toggle-input" class="toggle-label">
-                <span class="toggle-text text-device">По приборам</span>
-                <span class="toggle-text text-component">По узлам</span>
-            </label>
-        </div>
+<section class="panel devices-panel">
+    <div class="panel-header">Изделия</div>
+    
+    <div class="toggle-container">
+        <input type="checkbox" id="view-toggle-input" class="toggle-input">
+        <label for="view-toggle-input" class="toggle-label">
+            <span class="toggle-text text-device">По приборам</span>
+            <span class="toggle-text text-component">По компонентам</span>
+        </label>
+    </div>
 
-        <!-- РЕЖИМ 1: ДЕРЕВО ПРИБОРОВ -->
-        <div id="device-view-container" class="view-container active">
-            {% for type_name, devices in devices_tree.items %}
-            <details class="tree-node level-1">
-                <summary class="node-title">{{ type_name }}</summary>
+    <!-- РЕЖИМ 1: ДЕРЕВО ПРИБОРОВ -->
+    <div id="device-view-container" class="view-container active">
+        {% for type_name, devices in devices_tree.items %}
+        <details class="tree-node level-1">
+            <summary class="node-title">{{ type_name }}</summary>
 
-                {% for dev_id, dev_info in devices.items %}
+            {% for dev_id, dev_info in devices.items %}
+
+                {% if dev_id %}
                 <details class="tree-node level-2" style="margin-left: 15px;">
-                    <summary class="node-title device-node"
+                    <!-- ЧТО ИЗМЕНИЛОСЬ: добавили класс js-tree-target, data-type="device" и data-id -->
+                    <summary class="node-title device-node js-tree-target" 
+                             data-type="device" 
+                             data-id="{{ dev_info.id }}" 
                              data-device-id="{{ dev_id }}">
-                        {{ dev_id }} ({% if dev_info.name %}{{ dev_info.name }}{% else %}Новый шаблон{% endif %})
+                        {{ dev_id }}{% if dev_info.name %} ({{ dev_info.name }}){% endif %}
                     </summary>
+                {% endif %}
 
-                    <div style="margin-left: 15px;">
-                        {% for cat_name, comps in dev_info.categories.items %}
-                            {% if comps %}
-                            <details class="tree-node level-3">
-                                <summary class="node-title sub-category">{{ cat_name }}</summary>
-                                <ul>
-                                    {% for comp_type, comp_info in comps.items %}
-                                    <li class="tree-leaf component-node"
-                                        data-type="device_component"
-                                        data-name="{{ comp_info.name|default:comp_type }}"
-                                        data-full="{{ comp_info.name_full|default:'' }}">
-                                        {{ comp_type }}:
-                                        <strong>{{ comp_info.name|default:"" }}</strong>
-                                        {% if comp_info.name_full %}
-                                            <span class="text-muted">({{ comp_info.name_full }})</span>
-                                        {% endif %}
-                                    </li>
-                                    {% endfor %}
-                                </ul>
-                            </details>
-                            {% endif %}
-                        {% endfor %}
-                    </div>
-                </details>
-                {% endfor %}
-            </details>
-            {% empty %}
-                <div style="padding: 10px; color: gray;">Нет созданных шаблонов приборов.</div>
-            {% endfor %}
-        </div>
-
-        <!-- РЕЖИМ 2: ПАСПОРТНЫЙ ВИД (ПО КОМПОНЕНТАМ) -->
-        <div id="component-view-container" class="view-container">
-            {% for main_cat, sub_cats in component_tree.items %}
-            <details class="tree-node level-1">
-                <summary class="node-title">{{ main_cat }}</summary>
-                
-                {% for sub_cat, items in sub_cats.items %}
-                <details class="tree-node level-2" style="margin-left: 15px;">
-                    <summary class="node-title">{{ sub_cat }}</summary>
-                    
-                    <ul style="margin-left: 15px; list-style-type: square;">
-                        {% for item_name, item_data in items.items %}
-                        <li class="tree-leaf component-node" 
-                            data-type="standalone_component"
-                            data-name="{{ item_name }}" 
-                            data-full="{{ item_data.name_full|default:'' }}"
-                            style="margin-bottom: 8px;">
-                            <strong>{{ item_name }}</strong> 
-                            {% if item_data.name_full %}<span class="text-muted">[{{ item_data.name_full }}]</span>{% endif %}
-                            <br>
-                            <small style="color: #555;">Применяется в шаблонах: 
-                                {% for d in item_data.devices %}
-                                    <span class="badge" style="background: #e9ecef; padding: 2px 5px; border-radius: 3px;">{{ d }}</span>{% if not forloop.last %}, {% endif %}
+                <div style="margin-left: 15px;">
+                    {% for cat_name, comps in dev_info.categories.items %}
+                        {% if comps %}
+                        <details class="tree-node level-3">
+                            <summary class="node-title sub-category">{{ cat_name }}</summary>
+                            <ul>
+                                {% for comp_name, comp_info in comps.items %}
+                                <!-- ТУТ КЛИК ПО КОМПОНЕНТУ ВНУТРИ ПРИБОРА: если во вьюшку добавили id компонента, выводим его здесь -->
+                                <li class="tree-leaf component-node js-tree-target"
+                                    data-type="component"
+                                    data-id="{{ comp_info.id }}" 
+                                    data-category="{{ cat_name }}"
+                                    data-comp-type="{{ comp_name }}"
+                                    data-name="{{ comp_name }}"
+                                    data-full="{{ comp_info.name_full|default:'' }}">
+                                    <strong>{{ comp_name }}</strong>
+                                    {% if comp_info.name_full %}
+                                        <span class="text-muted">[{{ comp_info.name_full }}]</span>
+                                    {% endif %}
+                                </li>
                                 {% endfor %}
-                            </small>
-                        </li>
-                        {% endfor %}
-                    </ul>
-                </details>
-                {% endfor %}
-            </details>
-            {% endfor %}
-        </div>
-    </section>
+                            </ul>
+                        </details>
+                        {% endif %}
+                    {% endfor %}
+                </div>
 
-    <!-- Правая панель: Редактирование паспорта технологом -->
+                {% if dev_id %}
+                </details>
+                {% endif %}
+
+            {% endfor %}
+        </details>
+        {% endfor %}
+    </div>
+
+    <!-- РЕЖИМ 2: ПАСПОРТНЫЙ ВИД (ПО КОМПОНЕНТАМ) -->
+    <div id="component-view-container" class="view-container">
+        {% for main_cat, sub_cats in component_tree.items %}
+        <details class="tree-node level-1">
+            <summary class="node-title">{{ main_cat }}</summary>
+
+            <ul style="margin-left: 15px; list-style-type: square;">
+                {% for item_name, item_data in sub_cats.items %}
+                <li class="tree-leaf component-node js-tree-target"
+                    data-type="component"
+                    data-id="{{ item_data.id }}"
+                    data-name="{{ item_name }}"
+                    data-full="{{ item_data.name_full|default:'' }}"
+                    style="margin-bottom: 8px;">
+                    <strong>{{ item_name }}</strong>
+                    {% if item_data.name_full %}
+                        <span class="text-muted">[{{ item_data.name_full }}]</span>
+                    {% endif %}
+                    <br>
+                    <small>Применяемость:
+                        {% for d in item_data.devices %}
+                            <span class="badge">{{ d }}</span>{% if not forloop.last %}, {% endif %}
+                        {% empty %}
+                            <span">-</span>
+                        {% endfor %}
+                    </small>
+                </li>
+                {% endfor %}
+            </ul>
+        </details>
+        {% endfor %}
+    </div>
+</section>
+
+    <!-- Правая панель: Редактирование паспорта -->
     <section class="panel config-panel">
-        <div class="panel-header">
-            <span id="editor-title-text">Редактирование структуры паспорта</span>
-            
-            <!-- Кнопки действий -->
-            <div class="device-actions" id="dynamic-actions-container" style="display: none;">
-                <button id="editPassportBtn" class="action-btn" title="Редактировать"><img src="{% static 'configuration_manager/img/edit.svg' %}" alt="И"></button>
-                <button id="savePassportBtn" class="action-btn" title="Сохранить" disabled><img src="{% static 'configuration_manager/img/save.svg' %}" alt="С"></button>
-                <button id="deletePassportBtn" class="action-btn" title="Удалить"><img src="{% static 'configuration_manager/img/delete.svg' %}" alt="У"></button>
-            </div>
+        <div class="panel-header" id="device-config-form-title">Начало работы
+            {% include 'main/action_buttons_block.html' %}
         </div>
+
         <div class="config-panel-content">
             <p class="config-welcome-message" id="welcomeMessage">
-                Выберите шаблон изделия или конкретный узел слева для редактирования паспорта.
+                Выберите паспорт прибора или компонента слева для редактирования.
             </p>
             
             <!-- Контейнер формы паспорта -->
             <div id="passport-constructor-container" style="display:none; padding:15px;">
                 <form id="passport-meta-form" onsubmit="return false;">
                     <div id="base-fields-holder"></div>
-                    <div id="table-holder"></div>      <!-- ← НОВОЕ -->
-                    <div id="signatures-holder" style="margin-top:25px; padding-top:15px; border-top:1px dashed #ccc;"></div>
+                    <div id="table-holder"></div>   
                 </form>
             </div>
         </div>
@@ -130,20 +133,20 @@
 </div>
 {% endblock %}
 {% block extra_js %}
-    <script src="{% static 'passport_manager/js/passport_tree.js' %}"></script>
-<script>
-    const toggleInput = document.getElementById('view-toggle-input');
-    const devContainer = document.getElementById('device-view-container');
-    const compContainer = document.getElementById('component-view-container');
+    <script src="{% static 'passport_manager/js/passport_manager.js' %}"></script>
+    <script>
+        const toggleInput = document.getElementById('view-toggle-input');
+        const devContainer = document.getElementById('device-view-container');
+        const compContainer = document.getElementById('component-view-container');
 
-    toggleInput.addEventListener('change', () => {
-        if (toggleInput.checked) {
-            compContainer.classList.add('active');
-            devContainer.classList.remove('active');
-        } else {
-            devContainer.classList.add('active');
-            compContainer.classList.remove('active');
-        }
-    });
-</script>
+        toggleInput.addEventListener('change', () => {
+            if (toggleInput.checked) {
+                compContainer.classList.add('active');
+                devContainer.classList.remove('active');
+            } else {
+                devContainer.classList.add('active');
+                compContainer.classList.remove('active');
+            }
+        });
+    </script>
 {% endblock %}

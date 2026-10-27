@@ -41,3 +41,150 @@
     background: linear-gradient(to right, transparent 50%, var(--primary-color) 50%);
 }
     .text-muted { color: #6c757d; font-size: 0.9em; }
+    
+/* ----------------- Паспорт: таблица ----------------- */
+.passport-table,
+.passport-table * {
+    box-sizing: border-box;
+    word-wrap: break-word;        /* ← перенос длинных слов */
+    white-space: normal;          /* ← разрешаем перенос на 2 строки */
+}
+.passport-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 15px;
+    table-layout: fixed;          /* ← фиксированные ширины */
+}
+.passport-table input.row-input {
+    width: 100%;
+    padding: 4px;
+    background: #fff;
+    color: #222;
+    border: 1px solid #ccc;
+    border-radius: 3px;
+    box-sizing: border-box;        /* ← не выходит за пределы ячейки */
+    font-size: inherit;
+    font-family: inherit;
+}
+/* Заголовок */
+.passport-table thead th {
+    background: #ffffff;
+    color: #222;
+    padding: 8px;
+    text-align: left;
+    font-weight: bold;
+    vertical-align: top;
+
+}
+
+/* Ячейки */
+.passport-table tbody td {
+    padding: 8px;
+    color: #fff;
+    border-bottom: 1px solid #dee2e6;
+    vertical-align: top;
+    line-height: 1.3;
+}
+
+/* Ширины столбцов */
+.passport-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 15px;
+    table-layout: fixed;
+}
+
+/* № */
+.passport-table th.col-num,
+.passport-table td.col-num {
+    width: 5%;
+    text-align: center;
+    font-weight: bold;
+}
+
+/* Наименование */
+.passport-table th.col-operation,
+.passport-table td.col-operation {
+    width: 20%;
+}
+
+/* Содержание — самый широкий */
+.passport-table th.col-content,
+.passport-table td.col-content {
+    width: 55%;
+}
+
+/* Значение */
+.passport-table th.col-norm,
+.passport-table td.col-norm {
+    width: 15%;
+}
+
+/* Действия */
+.passport-table th.col-actions,
+.passport-table td.col-actions {
+    width: 5%;
+    text-align: center;
+    white-space: nowrap;
+}
+.passport-table .add-row-btn,
+.passport-table .delete-row-btn {
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-weight: bold;
+    font-size: 16px;
+    padding: 0 4px;
+    line-height: 1;
+}
+
+.passport-table .add-row-btn { color: #27ae60; }
+.passport-table .delete-row-btn { color: #e74c3c; }
+
+.passport-table .add-row-btn:hover { color: #2ecc71; }
+.passport-table .delete-row-btn:hover { color: #c0392b; }
+.meta-block {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 20px;
+    margin-bottom: 15px;
+    padding: 12px;
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.meta-row {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.meta-row .meta-input {
+    width: 100%;
+    padding: 4px 8px;
+    background: #fff;
+    color: #222;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    font-size: 14px;
+    font-family: inherit;
+    box-sizing: border-box;
+}
+.meta-row label {
+    color: #aaa;
+    font-size: 12px;
+    width: auto;
+    padding: 0;
+    flex-shrink: 1;
+}
+
+.meta-row span {
+    color: #fff;
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.meta-row small {
+    color: #888;
+    font-size: 11px;
+}

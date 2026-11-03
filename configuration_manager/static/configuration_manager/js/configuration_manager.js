@@ -55,7 +55,7 @@ document.addEventListener('DOMContentLoaded', function() {
     function resetInterface() {
         currentDevice = null;
         nodes.form.style.display = 'none';
-        nodes.actions.style.display = 'none';
+        nodes.actions.style.visibility = 'hidden';
         nodes.welcome.style.display = 'block';
         nodes.title.firstChild.textContent = "Начало работы";
         nodes.list.querySelectorAll('.device-item').forEach(d => d.classList.remove('active'));
@@ -70,7 +70,7 @@ document.addEventListener('DOMContentLoaded', function() {
         currentDevice = item.getAttribute('data-device-key');
         nodes.welcome.style.display = 'none';
         nodes.form.style.display = 'block';
-        nodes.actions.style.display = 'flex';
+        nodes.actions.style.visibility = 'visible';
         nodes.title.firstChild.textContent = "Прибор: " + currentDevice;
 
         toggleInputs(true);

@@ -1,37 +1,26 @@
 #passport_manager/models.py
 from django.db import models
-from .constants import CATEGORY_CHOICES
+from .constants import (
+    CATEGORY_CHOICES,
+    COMPONENT_TYPES_BY_CATEGORY,
+    COMPONENT_TYPE_CHOICES,
+    DEVICE_TYPE_CHOICES,
+)
 
 
 class PassportTemplate(models.Model):
     """
     список операций
-    связи: OneToOne <- ComponentTemplate / DeviceTemplate;
-           OneToMany -> PassportTemplateRow.
+    связи: OneToMany -> PassportTemplateRow.
     """
-    component_template = models.OneToOneField(
-        'ComponentTemplate',
-        on_delete=models.CASCADE,
-        null=True, blank=True,
-        related_name='passport_template',
-        verbose_name="Тип компонента",
-    )
-    device_template = models.OneToOneField(
-        'DeviceTemplate',
-        on_delete=models.CASCADE,
-        null=True, blank=True,
-        related_name='passport_template',
-        verbose_name="Тип прибора",
-    )
-
-    title = models.CharField("Заголовок паспорта", max_length=200, blank=True)
+    title = models.CharField("Заголовок паспорта", max_length=200, blank=True, default='Технологический паспорт изготовления')
     meta_schema = models.JSONField(
         "Схема доп. полей",
         default=list, blank=True,
         help_text='[{"key":"serial_ioe","label":"Зав. № ИОЭ"}, ...]'
     )
     version = models.PositiveIntegerField("Версия", default=1)
-    created_at = models.DateTimeField("Создан", auto_now_add=True)
+    created_at = models.DateField("Создан", null=True, blank=True)
     created_by = models.ForeignKey(
         'staff.Employee',
         null=True, blank=True,
@@ -41,7 +30,7 @@ class PassportTemplate(models.Model):
         limit_choices_to={'role__in': ['technologist', 'master']},
     )
 
-    updated_at = models.DateTimeField("Изменён", auto_now=True)
+    updated_at = models.DateField("Изменён", null=True, blank=True)
     updated_by = models.ForeignKey(
         'staff.Employee',
         null=True, blank=True,
@@ -55,8 +44,12 @@ class PassportTemplate(models.Model):
         verbose_name_plural = "Шаблоны паспортов"
 
     def __str__(self):
-        owner = self.component_template or self.device_template or "—"
-        return f"{owner} (v{self.version})"
+        owner = "—"
+        if hasattr(self, 'device_template'):
+            owner = self.device_template.device_key
+        elif hasattr(self, 'component_template'):
+            owner = self.component_template.name
+        return f"Паспорт: {owner} (v{self.version})"
 
 
 class PassportTemplateRow(models.Model):
@@ -89,17 +82,10 @@ class DeviceTemplate(models.Model):
     Спавочник из каких компонетов состоит прибор.
     Связи: OneToOne -> PassportTemplate (что делать при сборке).
     """
-    NAMES_CHOICES = [
-        ('1axis', 'Одноосники'),
-        ('3axis', 'Трёхосники'),
-        ('IMU',   'БЧЭ'),
-        ('VOBIS', 'ВОБИС'),
-        ('INS',   'БИНС'),
-    ]
-    device_key  = models.CharField("Сокращённое наименование (напр., ПНСК40-014)", max_length=100, unique=True)
-    name        = models.CharField("Наименование (напр., ОИУС501)", max_length=100, blank=True)
+    device_key  = models.CharField("Наименование (напр. ПНСК40-014)", max_length=100, unique=True)
+    name        = models.CharField("Наименование (напр. ОИУС501)", max_length=100, blank=True)
     name_full   = models.CharField("Децимальный номер", max_length=100, blank=True)
-    device_type = models.CharField("Тип прибора", choices=NAMES_CHOICES, max_length=50, blank=True)
+    device_type = models.CharField("Тип прибора", choices=DEVICE_TYPE_CHOICES, max_length=50, blank=True)
     components = models.ManyToManyField(
         'ComponentTemplate',
         blank=True,
@@ -107,6 +93,13 @@ class DeviceTemplate(models.Model):
         verbose_name="Компоненты прибора",
     )
     settings        = models.JSONField("Настройки для обсчёта", default=dict, blank=True)
+    passport_template = models.OneToOneField(
+        PassportTemplate,
+        on_delete=models.SET_NULL, # Если удалить паспорт, прибор останется
+        null=True, blank=True,
+        related_name='device_template', # related_name в единственном числе
+        verbose_name="Технологический паспорт сборки"
+    )
 
     class Meta:
         verbose_name = "Тип прибора"
@@ -122,13 +115,20 @@ class ComponentTemplate(models.Model):
     Связи: OneToOne -> PassportTemplate.
     """
     category  = models.CharField("Категория", max_length=20, choices=CATEGORY_CHOICES)
-    name      = models.CharField("Сокращённое наименование ", max_length=100)
+    component_type = models.CharField("Тип компонента", max_length=50, blank=True,choices=COMPONENT_TYPE_CHOICES,)
+    name      = models.CharField("Наименование ", max_length=100)
     name_full = models.CharField("Децимальный номер", max_length=100, blank=True)
-
+    passport_template = models.OneToOneField(
+        PassportTemplate,
+        on_delete=models.SET_NULL,
+        null=True, blank=True,
+        related_name='component_template',
+        verbose_name="Технологический паспорт изготовления"
+    )
     class Meta:
         verbose_name = "Тип компонента"
         verbose_name_plural = "Типы компонентов"
-        unique_together = [("category", "name")]
+        unique_together = [("category", "component_type", "name")]
 
     def __str__(self):
         return f"{self.name}"

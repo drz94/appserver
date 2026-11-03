@@ -55,20 +55,35 @@
     margin-top: 15px;
     table-layout: fixed;          /* ← фиксированные ширины */
 }
-.passport-table input.row-input {
+.passport-table .row-input {
     width: 100%;
-    padding: 4px;
-    background: #fff;
-    color: #222;
-    border: 1px solid #ccc;
+    padding: 0;
+    background: transparent;
+    border: 1px solid transparent;
     border-radius: 3px;
-    box-sizing: border-box;        /* ← не выходит за пределы ячейки */
+    color: inherit;
     font-size: inherit;
     font-family: inherit;
+    line-height: 1.3;
+    box-sizing: border-box;
+    display: block;
+    outline: none;
+}
+
+/* Только для textarea — авто-высота */
+.passport-table textarea.row-input {
+    resize: none;
+    overflow: hidden;
+    min-height: 1.4em;           /* ← 1 строка, а не 2 */
+    word-wrap: break-word;
+    white-space: pre-wrap;
+}
+.passport-table .row-input:hover {
+    border-color: rgba(255, 255, 255, 0.3);
 }
 /* Заголовок */
 .passport-table thead th {
-    background: #ffffff;
+    background: rgba(255, 255, 255, 0.9);
     color: #222;
     padding: 8px;
     text-align: left;
@@ -76,14 +91,19 @@
     vertical-align: top;
 
 }
-
+.passport-table .row-input:focus {
+    background: rgba(255, 255, 255, 0.08);
+    border-color: var(--accent-color);
+    outline: none;
+}
 /* Ячейки */
 .passport-table tbody td {
-    padding: 8px;
     color: #fff;
     border-bottom: 1px solid #dee2e6;
-    vertical-align: top;
+    vertical-align: middle;       /* Измените top на middle для центрирования по вертикали */
+    padding: 6px 8px;             /* Одинаковые фиксированные отступы ячейки в обоих режимах */
     line-height: 1.3;
+    font-size: var(--font-size-common, 14px); /* Единый размер шрифта для ячейки */
 }
 
 /* Ширины столбцов */
@@ -99,36 +119,36 @@
 .passport-table td.col-num {
     width: 5%;
     text-align: center;
+    vertical-align: middle;
     font-weight: bold;
 }
 
-/* Наименование */
 .passport-table th.col-operation,
 .passport-table td.col-operation {
     width: 20%;
 }
 
-/* Содержание — самый широкий */
 .passport-table th.col-content,
 .passport-table td.col-content {
     width: 55%;
 }
 
-/* Значение */
 .passport-table th.col-norm,
 .passport-table td.col-norm {
-    width: 15%;
+    width: 13%;
 }
 
-/* Действия */
-.passport-table th.col-actions,
 .passport-table td.col-actions {
-    width: 5%;
+    width: 7%;
     text-align: center;
+    vertical-align: middle;        /* Центрируем кнопки по вертикали */
     white-space: nowrap;
 }
+
 .passport-table .add-row-btn,
-.passport-table .delete-row-btn {
+.passport-table .delete-row-btn,
+#relations-table .add-relation-btn,
+#relations-table .delete-relation-btn {
     background: none;
     border: none;
     cursor: pointer;
@@ -136,55 +156,106 @@
     font-size: 16px;
     padding: 0 4px;
     line-height: 1;
+    display: inline-block;
+    vertical-align: middle;
+    margin: 0 2px;
 }
 
-.passport-table .add-row-btn { color: #27ae60; }
-.passport-table .delete-row-btn { color: #e74c3c; }
+.passport-table .add-row-btn,
+#relations-table .add-relation-btn {
+    color: #27ae60;
+}
 
-.passport-table .add-row-btn:hover { color: #2ecc71; }
-.passport-table .delete-row-btn:hover { color: #c0392b; }
+.passport-table .delete-row-btn,
+#relations-table .delete-relation-btn {
+    color: #e74c3c;
+}
+
+.passport-table .add-row-btn:hover,
+#relations-table .add-relation-btn:hover {
+    color: #2ecc71;
+}
+
+.passport-table .delete-row-btn:hover,
+#relations-table .delete-relation-btn:hover {
+    color: #c0392b;
+}
+/* ============ Мета-поля паспорта ============ */
+
 .meta-block {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px 20px;
-    margin-bottom: 15px;
-    padding: 12px;
-    background: rgba(255, 255, 255, 0.05);
-    border-radius: 8px;
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    margin-bottom: 20px;
 }
 
-.meta-row {
+.meta-block .field-group {
+    height: var(--item-height);
+    background-color: var(--primary-color);
+    border: var(--common-border);
+    border-radius: var(--item-radius);
+    box-shadow: var(--common-shadow);
+    margin-bottom: 10px;
     display: flex;
-    flex-direction: column;
-    gap: 2px;
-}
-.meta-row .meta-input {
-    width: 100%;
-    padding: 4px 8px;
-    background: #fff;
-    color: #222;
-    border: 1px solid #ccc;
-    border-radius: 4px;
-    font-size: 14px;
-    font-family: inherit;
-    box-sizing: border-box;
-}
-.meta-row label {
-    color: #aaa;
-    font-size: 12px;
-    width: auto;
-    padding: 0;
-    flex-shrink: 1;
+    align-items: center;
+    padding: 0 5px;
+    overflow: hidden;
 }
 
-.meta-row span {
+.meta-block .field-group label {
+    width: 220px;
+    flex-shrink: 0;
+    padding-left: 10px;
     color: #fff;
-    font-size: 14px;
-    font-weight: 500;
+    font-size: var(--font-size-common);
 }
 
-.meta-row small {
-    color: #888;
+.meta-block .field-group .meta-input {
+    flex: 1;
+    min-width: 0;
+    height: 36px;
+    padding: 0 12px;
+    background: rgba(255, 255, 255, 0.9);
+    border: none;
+    border-radius: 8px;
+    color: var(--primary-color);
+    font-size: var(--font-size-common);
+    font-family: inherit;
+}
+
+
+.meta-block .field-group .meta-date-input {
+    flex: 0 0 200px;            /* фиксированная ширина для даты */
+    margin-left: 8px;
+}
+
+.meta-block .field-group select.meta-input {
+    cursor: pointer;
+}
+
+.meta-block .field-group .meta-date {
+    margin-left: 10px;
+    color: #aaa;
     font-size: 11px;
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+.meta-usage-list {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 4px 8px;
+}
+
+.usage-badge {
+    background: rgba(255, 255, 255, 0.15);
+    color: #fff;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 12px;
+}
+
+.meta-usage-empty {
+    color: #888;
+    font-size: 13px;
+    font-style: italic;
 }

@@ -106,6 +106,7 @@ body {
     display: flex;
     gap: 20px;
     min-height: 500px;
+
 }
 .panel {
     border-radius: 12px;
@@ -162,7 +163,9 @@ input {
     font-size: var(--font-size-common);
 }
 
-input:disabled {
+input:disabled,
+select:disabled,
+textarea:disabled {
     background-color: #f5f5f5;
     color: #000;
     cursor: not-allowed;

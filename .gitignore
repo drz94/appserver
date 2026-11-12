@@ -179,3 +179,8 @@ cython_debug/
 #  refer to https://docs.cursor.com/context/ignore-files
 .cursorignore
 .cursorindexingignore
+passport_manager/migrations/0001_initial.py
+/passport_manager/migrations
+/passport_manager/migrations
+/passport_manager/migrations
+/production/migrations

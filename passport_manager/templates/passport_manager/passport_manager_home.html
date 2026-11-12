@@ -1,71 +1,68 @@
 {% extends 'main/layout.html' %}
 {% load static %}
 
-{% block title %} {{ title }} {% endblock %}
-{% block extra_css %}
-<link rel="stylesheet" href="{% static 'passport_manager/css/passport_manager.css' %}?v=1">
-{% endblock %}
+{% block title %}{{ title }}{% endblock %}
 {% block header_buttons %}
     <button class="btn" id="addCompPassportBtn">+ Паспорт компонента</button>
     <button class="btn" id="addDevicePassportBtn">+ Паспорт прибора</button>
+{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'passport_manager/css/passport_manager.css' %}">
 {% endblock %}
 
 {% block body %}
 {% csrf_token %}
 
-<div class="panels container">
-    <!-- Левая панель: Дерево изделий -->
+<div class="panels">
+    <!-- Левая панель -->
     <div class="panel devices-panel">
-        <div class="panel-header">Изделия</div>
-
-        <div class="tree-tabs-container" style="margin-bottom: 15px;">
-            <button class="btn style-tab active" id="tab-devices" style="padding: 5px 15px; font-size: 13px;">По приборам</button>
-            <button class="btn style-tab" id="tab-components" style="padding: 5px 15px; font-size: 13px;">По компонентам</button>
+        <div class="panel-header">
+            <span>Изделия</span>
+            <div class="pm-tabs">
+                <button type="button" class="pm-tab active" data-tab="devices">По приборам</button>
+                <button type="button" class="pm-tab" data-tab="components">По компонентам</button>
+            </div>
         </div>
 
-        <!-- Дерево по приборам -->
-        <div id="tree-by-devices">
-            {% for type_name, devices in devices_tree.items %}
-                <div class="tree-group-title" style="color: #aaa; margin: 10px 0 5px 0; font-weight: bold;">{{ type_name }}</div>
-                {% for dev_id, dev_info in devices.items %}
-                    {% if dev_id %}
-                        <div class="device-item js-tree-target" data-type="device" data-id="{{ dev_info.id }}">
-                            <span class="device-name">{{ dev_id }}{% if dev_info.name %} ({{ dev_info.name }}){% endif %}</span>
-                        </div>
-                    {% endif %}
-                    <div style="padding-left: 15px; margin-bottom: 10px;">
-                        {% for cat_name, comps in dev_info.categories.items %}
-                            {% if comps %}
-                                <div style="color: #777; font-size: 12px; margin-top: 3px;">{{ cat_name }}</div>
-                                {% for comp_name, comp_info in comps.items %}
-                                    <div class="js-tree-target" data-type="component" data-id="{{ comp_info.id }}" style="color: #ddd; cursor: pointer; padding: 2px 5px; font-size: 13px;">
-                                        - <strong>{{ comp_name }}</strong> {% if comp_info.name_full %}[{{ comp_info.name_full }}]{% endif %}
-                                    </div>
-                                {% endfor %}
-                            {% endif %}
-                        {% endfor %}
-                    </div>
-                {% endfor %}
+        <!-- Вкладка: По приборам -->
+        <div class="pm-tree-panel active" id="tab-devices">
+            {% for cat_name, subcats in devices_tree.items %}
+                <details class="pm-tree-cat">
+                    <summary>{{ cat_name }}</summary>
+                    {% for subcat_name, items in subcats.items %}
+                        <details class="pm-tree-subcat">
+                            <summary>{{ subcat_name }}</summary>
+                            {% for item in items %}
+                                <div class="device-item pm-tree-node" data-type="device" data-id="{{ item.id }}">
+                                    <span class="device-name">{{ item.title }}</span>
+                                </div>
+                            {% endfor %}
+                        </details>
+                    {% endfor %}
+                </details>
+            {% empty %}
+                <p id="empty-list-msg">Тут пусто</p>
             {% endfor %}
         </div>
 
-        <!-- Дерево по компонентам -->
-        <div id="tree-by-components" style="display: none;">
-            {% for main_cat, sub_cats in component_tree.items %}
-                <div class="tree-group-title" style="color: #aaa; margin: 10px 0 5px 0; font-weight: bold;">{{ main_cat }}</div>
-                {% for item_name, item_data in sub_cats.items %}
-                    <div class="device-item js-tree-target" data-type="component" data-id="{{ item_data.id }}">
-                        <span class="device-name"><strong>{{ item_name }}</strong> {% if item_data.name_full %}[{{ item_data.name_full }}]{% endif %}</span>
-                        <div style="font-size: 11px; color: #888; margin-top: 3px;">
-                            Применяемость: 
-                            {% for d in item_data.devices %}
-                                {{ d }}{% if not forloop.last %}, {% endif %}
-                            {% empty %}
-                                -
+        <!-- Вкладка: По компонентам -->
+        <div class="pm-tree-panel" id="tab-components">
+            {% for cat_name, subcats in component_tree.items %}
+                <details class="pm-tree-cat">
+                    <summary>{{ cat_name }}</summary>
+                    {% for subcat_name, items in subcats.items %}
+                        <details class="pm-tree-subcat">
+                            <summary>{{ subcat_name }}</summary>
+                            {% for item in items %}
+                                <div class="device-item pm-tree-node" data-type="component" data-id="{{ item.id }}">
+                                    <span class="device-name">{{ item.title }}</span>
+                                </div>
                             {% endfor %}
-                        </div>
-                    </div>
-                {% endfor %}
+                        </details>
+                    {% endfor %}
+                </details>
+            {% empty %}
+                <p id="empty-list-msg">Тут пусто</p>
             {% endfor %}
         </div>
     </div>
@@ -73,189 +70,50 @@
     <!-- Правая панель -->
     <div class="panel config-panel">
         <div class="panel-header" id="device-config-form-title">
-            <span>Начало работы</span>
+            Начало работы
             {% include 'main/action_buttons_block.html' %}
         </div>
 
-        <div id="welcomeMessage" class="config-welcome-message">
-            <p>Выберите паспорт прибора или компонента слева для редактирования или создайте новый с помощью верхних кнопок.</p>
-        </div>
+        <!-- Добавили обертку, как в конфигураторе -->
+        <div class="config-panel-content">
+            <div id="welcomeMessage" class="config-welcome-message">
+                Здесь будет отображаться шаблон паспорта выбранного изделия. Выберите прибор или компонент слева для начала работы.
+            </div>
 
-        <div id="passport-constructor-container" style="display: none;">
-            <div id="base-fields-holder"></div>
-            <div id="table-holder" style="margin-top: 25px;"></div>
+            <form id="deviceForm" class="device-config-form" style="display: none;" onsubmit="return false;">
+                <div id="pm-meta-fields"></div>
+
+                <!-- Заголовки вынесли внутрь формы, чтобы они были частью контента -->
+                <div class="panel-header pm-table-header" id="pm-passport-title">Паспорт</div>
+                <div id="pm-passport-table-wrap"></div>
+
+                <div class="panel-header pm-table-header" id="pm-relations-title">Состав прибора</div>
+                <div id="pm-relations-table-wrap"></div>
+            </form>
         </div>
     </div>
 </div>
-
+<dialog id="createModal" class="pm-modal">
+    <form method="dialog" id="createForm">
+        <h2 id="createModalTitle">Создание</h2>
+        <div id="createModalFields" class="pm-modal-fields"></div>
+        <div class="pm-modal-actions">
+            <button type="button" class="btn" id="createCancelBtn">Отмена</button>
+            <button type="submit" class="btn" id="createSubmitBtn">Создать</button>
+        </div>
+    </form>
+</dialog>
+<script id="pm-urls" type="application/json">
+{
+    "get_template": "{% url 'passport_manager:template_rows' %}",
+    "save_template": "{% url 'passport_manager:save_template' %}",
+    "delete_template": "{% url 'passport_manager:delete_template' %}",
+    "create_object": "{% url 'passport_manager:create_object' %}",
+    "get_schema": "{% url 'passport_manager:get_schema' %}"
+}
+</script>
 {% endblock %}
 
 {% block extra_js %}
-<!-- ============ 1. Глобальные схемы (до JS) ============ -->
-<script>
-    window.GLOBAL_SCHEMAS = {{ global_schemas_json|safe }};
-</script>
-
-<!-- ============ 2. Шаблоны ============ -->
-<template id="tmpl-passport-table-container">
-    <table class="passport-table">
-        <thead>
-            <tr>
-                <th class="col-num">№</th>
-                <th class="col-operation">Наименование операции</th>
-                <th class="col-content">Содержание операции</th>
-                <th class="col-norm">Значение</th>
-                <th class="col-actions"></th>
-            </tr>
-        </thead>
-        <tbody class="js-rows-container"></tbody>
-    </table>
-</template>
-<template id="tmpl-editable-relation-row">
-    <tr class="editable-row-relation">
-        <td class="col-num"></td>
-        <td class="js-relation-type-label"></td>
-        <td>
-            <select class="relation-item-select row-input"></select>
-        </td>
-        <td class="col-actions">
-            <button type="button" class="add-relation-btn" title="Вставить ниже">+</button>
-            <button type="button" class="delete-relation-btn" title="Удалить">×</button>
-        </td>
-    </tr>
-</template>
-<template id="tmpl-relations-table-container">
-    <div style="margin-top: 40px; width: 100%;">
-        <h3 class="js-relations-title" style="color: #fff; margin-bottom: 12px; padding-bottom: 6px; border-bottom: 2px solid var(--accent-color, #3498db); font-size: 16px; letter-spacing: 0.5px;">
-            Связи изделия
-        </h3>
-        <table class="passport-table" id="relations-table">
-            <thead>
-                <tr>
-                    <th class="col-num">№</th>
-                    <th class="js-relations-col-type" style="width: 25%;">Тип</th>
-                    <th class="js-relations-col-name" style="width: 63%;">Наименование</th>
-                    <th class="col-actions"></th>
-                </tr>
-            </thead>
-            <tbody class="js-relations-rows-container"></tbody>
-        </table>
-    </div>
-</template>
-
-<template id="tmpl-editable-row">
-    <tr class="editable-row">
-        <td class="col-num"></td>
-        <td class="col-operation">
-            <textarea class="row-input operation-input"></textarea>
-        </td>
-        <td class="col-content">
-            <textarea class="row-input content-input" rows="2"></textarea>
-        </td>
-        <td class="col-norm">
-            <input type="text" class="row-input norm-input" value="Соотв">
-        </td>
-        <td class="col-actions">
-            <button type="button" class="add-row-btn" title="Вставить ниже">+</button>
-            <button type="button" class="delete-row-btn" title="Удалить">×</button>
-        </td>
-    </tr>
-</template>
-
-<template id="tmpl-view-row">
-    <tr>
-        <td class="col-num"></td>
-        <td class="col-operation"></td>
-        <td class="col-content"></td>
-        <td class="col-norm"></td>
-        <td class="col-actions"></td>
-    </tr>
-</template>
-
-<template id="tmpl-editable-relation-row">
-    <tr class="editable-row-relation">
-        <td class="col-num"></td>
-        <td class="js-relation-type-label"></td>
-        <td>
-            <select class="relation-item-select row-input"></select>
-        </td>
-        <td class="col-actions">
-            <button type="button" class="delete-relation-btn" title="Удалить" style="color: #e74c3c; background: transparent; border: none; cursor: pointer; font-size: 18px; font-weight: bold;">×</button>
-        </td>
-    </tr>
-</template>
-
-<template id="tmpl-view-relation-row">
-    <tr>
-        <td class="col-num"></td>
-        <td class="js-relation-type-label"></td>
-        <td></td>
-        <td class="col-actions"></td>
-    </tr>
-</template>
-
-<template id="tmpl-meta-block-container">
-    <div class="meta-block">
-        <div class="field-group js-meta-category-wrapper" style="display: none;">
-            <label class="js-label-category">Категория</label>
-            <div class="js-field-category-holder" style="flex: 1; display: flex;"></div>
-        </div>
-
-        <div class="field-group">
-            <label class="js-label-name">Наименование</label>
-            <input type="text" class="meta-input" data-key="type_name" value="" placeholder="...">
-        </div>
-
-        <div class="field-group">
-            <label class="js-label-name-full">Децимальный номер</label>
-            <input type="text" class="meta-input" data-key="type_name_full" value="">
-        </div>
-
-        <div class="field-group">
-            <label class="js-label-type">Тип</label>
-            <div class="js-field-type-holder" style="flex: 1; display: flex;"></div>
-        </div>
-
-        <div class="field-group">
-            <label class="js-label-title">Заголовок паспорта</label>
-            <input type="text" class="meta-input" data-key="title" value="">
-        </div>
-
-        <div class="field-group">
-            <label class="js-label-version">Версия</label>
-            <input type="number" class="meta-input" data-key="version" value="1" min="1">
-        </div>
-
-        <div class="field-group">
-            <label class="js-label-created-by">Разработал</label>
-            <select class="meta-input js-created-by-select" data-key="created_by_id"></select>
-            <input type="date" class="meta-input meta-date-input" data-key="created_date" value="">
-        </div>
-
-        <div class="field-group">
-            <label class="js-label-updated-by">Внёс изменения</label>
-            <select class="meta-input js-updated-by-select" data-key="updated_by_id"></select>
-            <input type="date" class="meta-input meta-date-input" data-key="updated_date" value="">
-        </div>
-    </div>
-</template>
-
-<!-- ============ 3. Основной скрипт ============ -->
 <script src="{% static 'passport_manager/js/passport_manager.js' %}"></script>
-
-<!-- ============ 4. Табы ============ -->
-<script>
-    document.getElementById('tab-devices').addEventListener('click', function() {
-        this.classList.add('active');
-        document.getElementById('tab-components').classList.remove('active');
-        document.getElementById('tree-by-devices').style.display = 'block';
-        document.getElementById('tree-by-components').style.display = 'none';
-    });
-    document.getElementById('tab-components').addEventListener('click', function() {
-        this.classList.add('active');
-        document.getElementById('tab-devices').classList.remove('active');
-        document.getElementById('tree-by-components').style.display = 'block';
-        document.getElementById('tree-by-devices').style.display = 'none';
-    });
-</script>
 {% endblock %}

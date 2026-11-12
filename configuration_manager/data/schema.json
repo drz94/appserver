@@ -2,7 +2,7 @@
   "type": "object",
   "properties": {
     "DevType": {
-        "title": "Наименование сокр.",
+        "title": "Децимальный номер",
         "type": "string"
     },
     "GyroAxesCount": {

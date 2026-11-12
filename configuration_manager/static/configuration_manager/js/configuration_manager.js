@@ -196,9 +196,11 @@ document.addEventListener('DOMContentLoaded', function() {
                 return; // Если отмена — прерываем создание нового прибора
             }
         }
-        const name = prompt("Введите наименование нового прибора:", "ПНСК40-");
-        if (!name || !name.trim() || devicesData[name]) {
-            if (devicesData[name]) alert("Уже существует");
+        const name = prompt("Введите децимальный номер нового прибора:", "ПНСК.123456.123");
+        const cleanName = name ? name.trim() : "";
+
+        if (!cleanName || devicesData[cleanName]) {
+            if (devicesData[cleanName]) alert("Уже существует");
             return;
         }
 
@@ -217,14 +219,15 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         });
 
-        // --- 2. Сохраняем в наш основной объект ---
-        devicesData[name] = newDevice;
+        // --- 2. Подставляем децимальный номер и сохраняем ---
+        newDevice.DevType = cleanName;
+        devicesData[cleanName] = newDevice;
 
         // --- 3. Создаем элемент списка ---
         const listItem = document.createElement('li');
         listItem.className = 'device-item';
-        listItem.setAttribute('data-device-key', name);
-        listItem.innerHTML = `<span class="device-name">${name}</span>`;
+        listItem.setAttribute('data-device-key', cleanName);
+        listItem.innerHTML = `<span class="device-name">${cleanName}</span>`;
         nodes.list.appendChild(listItem);
 
         // Сортировка

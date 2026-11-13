@@ -17,4 +17,16 @@
     --font-size-common: 16px;
     --font-size-title-main: 52px;
     --font-size-title-panel: 20px;
+    --font-size-table-head: 14px;
+    --font-size-small: 13px;
+
+    --color-btn-edit: #3498db;
+    --color-btn-save: #2ecc71;
+    --color-btn-delete: #e74c3c;
+
+    --input-bg-active: #eef3f8;
+    --color-disabled-row-bg: #abc5db;
+    --color-disabled-row-text: #333333;
+
+    --color-table-border: #d9e2ec;
 }

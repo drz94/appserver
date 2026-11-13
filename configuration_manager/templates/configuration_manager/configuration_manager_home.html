@@ -1,35 +1,39 @@
 {% extends 'main/layout.html' %}
 {% load static %}
+
 {% block title %} {{title}} {% endblock %}
+
 {% block extra_css %}
-    <link rel="stylesheet" href="{% static 'configuration_manager/css/configuration_manager.css' %}?v=1">
+    <link rel="stylesheet" href="{% static 'configuration_manager/css/configuration_manager.css' %}?v=2">
 {% endblock %}
+
 {% block header_buttons %}
     <button id="addDeviceBtn" class="btn">Добавить конфигурацию</button>
 {% endblock %}
+
 {% block body %}
 <div class="panels">
-{% csrf_token %} <!-- тег form нет, но как-то данные надо для fetch передавать-->
-    <section class="panel devices-panel">
+{% csrf_token %}
+    <section class="panel sidebar-panel">
         <div class="panel-header">Список приборов</div>
         <ul class="devices-list">
             {% for device_name, device_data in devices.items %}
-            <li class="device-item" data-device-key="{{ device_name }}">
-                <span class="device-name">{{ device_name }}</span>
+            <li class="list-item" data-device-key="{{ device_name }}">
+                <span class="list-item-title">{{ device_name }}</span>
             </li>
             {% endfor %}
         </ul>
-        <div id="empty-list-msg" style="display: {% if devices %}none{% else %}block{% endif %}; padding: 10px; color: gray;">
+        <div id="empty-list-msg" class="welcome-message" style="display: {% if devices %}none{% else %}flex{% endif %};">
             Тут пусто
         </div>
     </section>
 
-    <section class="panel config-panel">
+    <section class="panel main-panel">
         <div class="panel-header" id="device-config-form-title">Начало работы
             {% include 'main/action_buttons_block.html' %}
         </div>
-        <div class="config-panel-content">
-            <div class="config-welcome-message" id="welcomeMessage">
+        <div class="main-panel-content">
+            <div class="welcome-message" id="welcomeMessage">
                 Здесь будет отображаться форма для редактирования конфигурации выбранного прибора.
                 Выберите прибор из списка слева для начала работы.
             </div>
@@ -56,12 +60,12 @@
                     {% elif field_value.type == "array" %}
                         <div class="dynamic-array-container"
                              data-field-key="{{ field_name }}"
-                             data-controlled-by="{{ field_value.controlled_by }}"> <!--кто контролирует количество элементов из schema.json-->
+                             data-controlled-by="{{ field_value.controlled_by }}">
                         </div>
 
                     {% else %}
                         <!-- Обычная строка -->
-                        <input type="text" data-field-key="{{ field_name }}" class="device-input" disabled>
+                        <input type="text" data-field-key="{{ field_name }}" class="form-control" disabled>
                     {% endif %}
                 </div>
                 {% endfor %}
@@ -69,11 +73,10 @@
         </div>
     </section>
 </div>
-
 {% endblock %}
 
 {% block extra_js %}
     {{ devices|json_script:"devices-data" }}
     {{ devices_schema|json_script:"devices-schema" }}
-    <script src="{% static 'configuration_manager/js/configuration_manager.js' %}"></script>
+    <script src="{% static 'configuration_manager/js/configuration_manager.js' %}?v=2"></script>
 {% endblock %}

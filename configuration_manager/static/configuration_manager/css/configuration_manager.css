@@ -1,57 +1,33 @@
-﻿
+﻿/* ==========================================================================
+   УНИКАЛЬНЫЕ СТИЛИ ДЛЯ CONFIGURATION_MANAGER
+   ========================================================================== */
 
-.field-group {
-    height: var(--item-height);
-    background-color: var(--primary-color);
-    border: var(--common-border);
-    border-radius: var(--item-radius);
-    box-shadow: var(--common-shadow);
-    margin-bottom: 10px;
-    display: flex;
-    align-items: center;
-    padding: 0 5px;
-    overflow: hidden;
-}
-
-
-.field-group:focus-within {
-    background: rgba(0, 0, 0, 0.3);
-    border-color: var(--accent-color);
-    box-shadow: 0 0 10px var(--accent-color);
-}
-.field-group.hidden {
-    display: none;
-}
-
+/* Контейнер для массивов полей (например, значения по осям X, Y, Z) */
 .dynamic-array-container {
-    flex: 1;           
-    min-width: 0;      
+    flex: 1;
+    min-width: 0;
     display: flex;
     gap: 8px;
 }
 
 .axis-dependent-input {
     flex: 1;
-    min-width: 0;      
-    width: 100%;       
+    min-width: 0;
+    width: 100%;
 }
 
-
-.loading-state {
-    opacity: 0.5;
-    pointer-events: none;
-}
-
+/* Группа квадратных радиокнопок для выбора осей */
 .radio-group {
     display: flex;
+    gap: 8px;
 }
-
-.radio-label {
+.field-group .radio-label {
+    width: auto;
+    padding-left: 0;
+    margin-right: 0;
     display: flex;
     align-items: center;
     cursor: pointer;
-    width: auto;
-    margin-right: 10px;
 }
 
 .axis-input-radio {
@@ -59,7 +35,7 @@
     -webkit-appearance: none;
     width: 30px;
     height: 30px;
-    border-radius: 4px; /* квадрат */
+    border-radius: 4px;
     background-color: transparent;
     cursor: pointer;
     display: inline-grid;
@@ -69,10 +45,9 @@
 
 .axis-input-radio::after {
     content: attr(value);
-    font-size: 16px;
+    font-size: var(--font-size-common:);
     color: white;
 }
-
 
 .axis-input-radio:checked {
     background-color: var(--accent-color);
@@ -86,4 +61,3 @@
     opacity: 0.8;
     cursor: default;
 }
-

@@ -57,7 +57,7 @@ def _field_label(model, field_name):
 
 def _build_table_schemas():
     """Декларативное описание колонок таблиц из verbose_name моделей."""
-    widths = ["5%", "25%", "55%", "15%"]
+    widths = ["7%", "23%", "55%", "15%"]
     return {
         "passport": [
             {"key": "order",     "title": _field_label(PassportTemplateRow, "order"),      "width": widths[0]},

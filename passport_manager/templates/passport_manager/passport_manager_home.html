@@ -15,7 +15,7 @@
 
 <div class="panels">
     <!-- Левая панель -->
-    <div class="panel devices-panel">
+    <div class="panel sidebar-panel">
         <div class="panel-header">
             <span>Изделия</span>
             <div class="pm-tabs">
@@ -33,15 +33,15 @@
                         <details class="pm-tree-subcat">
                             <summary>{{ subcat_name }}</summary>
                             {% for item in items %}
-                                <div class="device-item pm-tree-node" data-type="device" data-id="{{ item.id }}">
-                                    <span class="device-name">{{ item.title }}</span>
+                                <div class="list-item pm-tree-node" data-type="device" data-id="{{ item.id }}">
+                                    <span class="list-item-title">{{ item.title }}</span>
                                 </div>
                             {% endfor %}
                         </details>
                     {% endfor %}
                 </details>
             {% empty %}
-                <p id="empty-list-msg">Тут пусто</p>
+                <div class="welcome-message">Тут пусто</div>
             {% endfor %}
         </div>
 
@@ -54,29 +54,29 @@
                         <details class="pm-tree-subcat">
                             <summary>{{ subcat_name }}</summary>
                             {% for item in items %}
-                                <div class="device-item pm-tree-node" data-type="component" data-id="{{ item.id }}">
-                                    <span class="device-name">{{ item.title }}</span>
+                                <div class="list-item pm-tree-node" data-type="component" data-id="{{ item.id }}">
+                                    <span class="list-item-title">{{ item.title }}</span>
                                 </div>
                             {% endfor %}
                         </details>
                     {% endfor %}
                 </details>
             {% empty %}
-                <p id="empty-list-msg">Тут пусто</p>
+                <div class="welcome-message">Тут пусто</div>
             {% endfor %}
         </div>
     </div>
 
     <!-- Правая панель -->
-    <div class="panel config-panel">
+    <div class="panel main-panel">
         <div class="panel-header" id="device-config-form-title">
             Начало работы
             {% include 'main/action_buttons_block.html' %}
         </div>
 
         <!-- Добавили обертку, как в конфигураторе -->
-        <div class="config-panel-content">
-            <div id="welcomeMessage" class="config-welcome-message">
+        <div class="main-panel-content">
+            <div id="welcomeMessage" class="welcome-message">
                 Здесь будет отображаться шаблон паспорта выбранного изделия. Выберите прибор или компонент слева для начала работы.
             </div>
 
@@ -84,20 +84,20 @@
                 <div id="pm-meta-fields"></div>
 
                 <!-- Заголовки вынесли внутрь формы, чтобы они были частью контента -->
-                <div class="panel-header pm-table-header" id="pm-passport-title">Паспорт</div>
+                <div class="panel-header data-table-header" id="pm-passport-title">Паспорт</div>
                 <div id="pm-passport-table-wrap"></div>
 
-                <div class="panel-header pm-table-header" id="pm-relations-title">Состав прибора</div>
+                <div class="panel-header data-table-header" id="pm-relations-title">Состав прибора</div>
                 <div id="pm-relations-table-wrap"></div>
             </form>
         </div>
     </div>
 </div>
-<dialog id="createModal" class="pm-modal">
+<dialog id="createModal" class="modal">
     <form method="dialog" id="createForm">
         <h2 id="createModalTitle">Создание</h2>
-        <div id="createModalFields" class="pm-modal-fields"></div>
-        <div class="pm-modal-actions">
+        <div id="createModalFields" class="modal-fields"></div>
+        <div class="modal-actions">
             <button type="button" class="btn" id="createCancelBtn">Отмена</button>
             <button type="submit" class="btn" id="createSubmitBtn">Создать</button>
         </div>

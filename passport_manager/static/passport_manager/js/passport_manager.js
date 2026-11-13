@@ -5,7 +5,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // 1. DOM nodes
     // =======================================================================
     const nodes = {
-        treePanel:      document.querySelector('.devices-panel'),
+        treePanel:      document.querySelector('.sidebar-panel'),
         welcome:        document.getElementById('welcomeMessage'),
         form:           document.getElementById('deviceForm'),
         title:          document.getElementById('device-config-form-title'),
@@ -108,7 +108,7 @@ document.addEventListener('DOMContentLoaded', function () {
         nodes.actions.style.visibility     = 'hidden';
         nodes.welcome.style.display        = 'block';
         nodes.title.firstChild.textContent = 'Начало работы';
-        nodes.treePanel.querySelectorAll('.device-item')
+        nodes.treePanel.querySelectorAll('.list-item')
             .forEach(d => d.classList.remove('active'));
     }
 
@@ -132,7 +132,7 @@ document.addEventListener('DOMContentLoaded', function () {
             return;
         }
 
-        nodes.treePanel.querySelectorAll('.device-item')
+        nodes.treePanel.querySelectorAll('.list-item')
             .forEach(d => d.classList.remove('active'));
         item.classList.add('active');
         selectItem(item.dataset.type, item.dataset.id);
@@ -176,7 +176,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     }
 
                     // 3. Подсвечиваем
-                    nodes.treePanel.querySelectorAll('.device-item').forEach(d => d.classList.remove('active'));
+                    nodes.treePanel.querySelectorAll('.list-item').forEach(d => d.classList.remove('active'));
                     treeNode.classList.add('active');
 
                     // 4. Переключаем вкладку
@@ -290,9 +290,10 @@ document.addEventListener('DOMContentLoaded', function () {
 
             const group = document.createElement('div');
             group.className = 'field-group';
-
             if (auditPairs[field.key] && !auditDividerAdded) {
-                group.classList.add('pm-audit-divider');
+                const divider = document.createElement('div');
+                divider.className = 'pm-audit-divider';
+                nodes.metaFields.appendChild(divider);
                 auditDividerAdded = true;
             }
 
@@ -322,7 +323,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         if (field.type === 'enum' || field.type === 'fk') {
             const select = document.createElement('select');
-            select.className = 'device-input';
+            select.className = 'form-control';
             select.dataset.fieldKey = field.key;
             select.disabled = !isEditMode;
 
@@ -347,7 +348,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
 
         const input = document.createElement('input');
-        input.className = 'device-input';
+        input.className = 'form-control';
         input.dataset.fieldKey = field.key;
         input.disabled = !isEditMode;
         input.placeholder = field.placeholder || '';
@@ -529,13 +530,13 @@ document.addEventListener('DOMContentLoaded', function () {
 
         if (!items.length) {
             const emptyBox = document.createElement('div');
-            emptyBox.className = 'pm-table-empty';
+            emptyBox.className = 'data-table-empty';
             emptyBox.innerHTML = `<span>${emptyText}</span>`;
 
             if (isEditMode) {
                 const addBtn = document.createElement('button');
                 addBtn.type = 'button';
-                addBtn.className = 'pm-row-btn pm-row-btn--add';
+                addBtn.className = 'row-actions-btn--add';
                 addBtn.textContent = '+';
                 addBtn.addEventListener('click', () => onAddRow(-1));
                 emptyBox.appendChild(addBtn);
@@ -546,7 +547,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
 
         const table = document.createElement('table');
-        table.className = 'pm-table';
+        table.className = 'data-table';
 
         const thead = document.createElement('thead');
         const headTr = document.createElement('tr');
@@ -556,7 +557,7 @@ document.addEventListener('DOMContentLoaded', function () {
             if (col.width) th.style.width = col.width;
             headTr.appendChild(th);
         });
-        headTr.insertAdjacentHTML('beforeend', '<th class="pm-col-actions"></th>');
+        //headTr.insertAdjacentHTML('beforeend', '<th class="pm-col-actions"></th>');
         thead.appendChild(headTr);
         table.appendChild(thead);
 
@@ -571,30 +572,24 @@ document.addEventListener('DOMContentLoaded', function () {
                 tr.appendChild(td);
             });
 
-            const tdActions = document.createElement('td');
-            tdActions.className = 'pm-col-actions';
-
+            // Добавляем кнопки ВНУТРЬ последней ячейки
             if (isEditMode) {
-                const wrap = document.createElement('div');
-                wrap.className = 'pm-row-actions';
+                const lastTd = tr.lastElementChild;
+                if (lastTd) {
+                    const wrap = document.createElement('div');
+                    wrap.className = 'table-row-actions-btn';
+                    wrap.innerHTML = `
+                        <button type="button" class="row-actions-btn--add" title="Добавить">+</button>
+                        <button type="button" class="row-actions-btn--del" title="Удалить">×</button>
+                    `;
 
-                const btnAdd = document.createElement('button');
-                btnAdd.type = 'button';
-                btnAdd.className = 'pm-row-btn pm-row-btn--add';
-                btnAdd.textContent = '+';
-                btnAdd.addEventListener('click', () => onAddRow(idx));
+                    wrap.querySelector('.row-actions-btn--add').addEventListener('click', () => onAddRow(idx));
+                    wrap.querySelector('.row-actions-btn--del').addEventListener('click', () => onDeleteRow(idx));
 
-                const btnDel = document.createElement('button');
-                btnDel.type = 'button';
-                btnDel.className = 'pm-row-btn pm-row-btn--del';
-                btnDel.textContent = '×';
-                btnDel.addEventListener('click', () => onDeleteRow(idx));
-
-                wrap.append(btnAdd, btnDel);
-                tdActions.appendChild(wrap);
+                    lastTd.appendChild(wrap);
+                }
             }
 
-            tr.appendChild(tdActions);
             tbody.appendChild(tr);
         });
         table.appendChild(tbody);
@@ -650,7 +645,7 @@ document.addEventListener('DOMContentLoaded', function () {
         let el;
         if (isSelect) {
             el = document.createElement('select');
-            el.className = 'device-input';
+            el.className = 'form-control';
             el.innerHTML = '<option value="">— Не выбрано —</option>';
 
             let opts = field.options || [];
@@ -687,7 +682,7 @@ document.addEventListener('DOMContentLoaded', function () {
         } else {
             el = document.createElement('input');
             el.type = field.type === 'integer' ? 'number' : 'text';
-            el.className = 'device-input';
+            el.className = 'form-control';
             el.value = val;
             el.placeholder = field.placeholder || '';
             el.addEventListener('input', (e) => {

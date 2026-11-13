@@ -15,7 +15,7 @@
 <div class="panels">
 {% csrf_token %}
     <section class="panel sidebar-panel">
-        <div class="panel-header">Список приборов</div>
+        <div class="panel-header">Изделия</div>
         <ul class="devices-list">
             {% for device_name, device_data in devices.items %}
             <li class="list-item" data-device-key="{{ device_name }}">

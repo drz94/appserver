@@ -14,7 +14,7 @@
     color: #fff;
     padding: 4px 10px;
     border-radius: 6px;
-    font-size: 13px;
+    font-size: var(--font-size-common);
     cursor: pointer;
     transition: 0.2s;
 }
@@ -30,48 +30,145 @@
     flex-direction: column;
 }
 
+/* --- Panel becomes a scrollable column --- */
 .pm-tree-panel.active {
     display: flex;
+    flex-direction: column;
+    gap: 2px;
+    overflow-y: auto;
+    padding-right: 4px;
+    scrollbar-width: thin;
 }
 
-/* 2. Дерево категорий слева */
+/* --- Category / subcategory groups reset default <details> look --- */
+.pm-tree-cat,
+.pm-tree-subcat {
+    margin: 0;
+    padding: 0;
+}
+
 .pm-tree-cat {
-    margin-top: 10px;
-}
-
-.pm-tree-cat > summary {
-    color: var(--accent-color);
-    cursor: pointer;
-    user-select: none;
-    padding: 4px 0;
+    margin-top: 6px;
 }
 
 .pm-tree-subcat {
-    padding-left: 16px;
-    margin-top: 4px;
+    margin-top: 1px;
 }
 
+/* --- Summary rows: compact, borderless, hoverable --- */
+.pm-tree-cat > summary,
 .pm-tree-subcat > summary {
-    color: #fff;
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 8px;
+    border-radius: 6px;
+    font-size: var(--font-size-common);
+    line-height: 1.2;
     cursor: pointer;
     user-select: none;
-    padding: 4px 0;
+    color: var(--accent-color);
+    transition: background-color 0.15s ease, color 0.15s ease;
 }
 
+.pm-tree-cat > summary {
+    color: var(--background-color);
+    font-weight: 600;
+    letter-spacing: 0.2px;
+}
+
+.pm-tree-cat > summary:hover,
+.pm-tree-subcat > summary:hover {
+    background: rgba(255, 255, 255, 0.06);
+}
+
+/* Remove the default marker in WebKit */
+.pm-tree-cat > summary::-webkit-details-marker,
+.pm-tree-subcat > summary::-webkit-details-marker {
+    display: none;
+}
+
+/* --- Custom chevron via ::before, rotates when open --- */
+.pm-tree-cat > summary::before,
+.pm-tree-subcat > summary::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    flex-shrink: 0;
+    border-right: 1.5px solid currentColor;
+    border-bottom: 1.5px solid currentColor;
+    transform: rotate(-45deg);
+    transition: transform 0.15s ease;
+    opacity: 0.75;
+    margin-right: 2px;
+}
+
+.pm-tree-cat[open] > summary::before,
+.pm-tree-subcat[open] > summary::before {
+    transform: rotate(45deg);
+}
+
+/* --- Вертикальная направляющая полоса для подкатегорий и вложенных уровней --- */
+.pm-tree-subcat,
+.pm-tree-subcat .pm-tree-subcat {
+    padding-left: 10px;
+    border-left: 1px solid rgba(255, 255, 255, 0.12);
+    margin-left: 8px;
+}
+
+
+.pm-tree-subcat > .list-item::after {
+    content: "";
+    position: absolute;
+    left: -6px;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    background: rgba(255, 255, 255, 0.08);
+}
+
+/* --- Leaf nodes: compact, single-line, soft active state --- */
 .pm-tree-subcat .list-item {
-    margin-left: 14px;
+    display: flex;
+    align-items: center;
+    margin: 2px 0 2px 12px;
+    height: 30px;
+    min-height: 30px;
+    padding: 0 10px;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    border-radius: 6px;
+    color: #dbe6f1;
+    font-size: var(--font-size-common);
+    transition: background-color 0.15s ease, color 0.15s ease;
 }
 
-/* 3. Разделитель перед блоком аудита и компактное поле даты */
-.pm-audit-divider {
-    margin-top: 20px;
-    padding-top: 20px;
-    border-top: 2px solid rgba(255, 255, 255, 0.2);
+.pm-tree-subcat .list-item .list-item-title {
+    color: inherit;
+    font-size: var(--font-size-common);
+    letter-spacing: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: block;
 }
 
-/* Фиксируем ширину инпута даты, чтобы строка не вылезала за края */
-.field-group .pm-date-inline {
-    flex: 0 0 155px;
-    width: 155px;
-    min-width: 0;
+/* --- Hover: subtle fill --- */
+.pm-tree-subcat .list-item:hover {
+    background: rgba(255, 255, 255, 0.07);
+    outline: none;
+}
+
+/* --- Active: soft accent fill + contrasting left bar --- */
+.pm-tree-subcat .list-item.active {
+    background: var(--accent-color);
+    color: var(--background-color);
+    position: relative;
+}
+
+.pm-tree-subcat .list-item.active .list-item-title {
+    color: var(--background-color);
+    font-weight: 600;
 }

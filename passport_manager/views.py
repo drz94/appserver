@@ -76,7 +76,50 @@ def _build_table_schemas():
             {"key": "id",                  "title": "Наименование", "width": widths[2], "type": "select"},
         ],
     }
+def _get_trees_data():
+    devices_tree = {}
+    component_tree = {}
 
+    # 1. Собираем приборы и сортируем по отображаемому названию (алфавиту)
+    devs = list(DeviceTemplate.objects.all())
+    devs.sort(key=lambda d: (
+        d.get_category_display() or "ЯЯЯ",
+        d.get_subcategory_display() or "ЯЯЯ",
+        (d.short_name or d.designation or "").lower(),
+        (d.designation or "").lower(),
+    ))
+
+    for dev in devs:
+        cat = dev.get_category_display() or "Без категории"
+        subcat = dev.get_subcategory_display() or "Без подкатегории"
+        title = f"{dev.short_name} [{dev.designation}]" if dev.short_name else dev.designation
+        devices_tree.setdefault(cat, {}).setdefault(subcat, []).append({
+            "id": dev.id,
+            "title": title,
+        })
+
+    # 2. Собираем компоненты с такой же сортировкой
+    comps = list(ComponentTemplate.objects.all())
+    comps.sort(key=lambda c: (
+        c.get_category_display() or "ЯЯЯ",
+        c.get_subcategory_display() or "ЯЯЯ",
+        (c.short_name or c.designation or "").lower(),
+        (c.designation or "").lower(),
+    ))
+
+    for comp in comps:
+        cat = comp.get_category_display() or "Без категории"
+        subcat = comp.get_subcategory_display() or "Без подкатегории"
+        title = f"{comp.short_name} [{comp.designation}]" if comp.short_name else comp.designation
+        component_tree.setdefault(cat, {}).setdefault(subcat, []).append({
+            "id": comp.id,
+            "title": title,
+        })
+
+    return {
+        "devices_tree": devices_tree,
+        "component_tree": component_tree,
+    }
 
 def get_sources():
     """Единый реестр источников для полей типа enum и fk."""
@@ -187,9 +230,7 @@ def _get_or_create_passport(obj):
 
 
 def _build_panel_title(obj):
-    """Формирует заголовок правой панели из актуальных полей модели."""
-    main_label = obj.short_name or obj.designation
-    return f"Паспорт: {main_label}"
+    return obj.short_name or obj.designation
 
 
 # ---------------------------------------------------------------------------
@@ -217,12 +258,13 @@ def passport_manager_home(request):
             "title": f"{comp.short_name} [{comp.designation}]",
         })
 
+    trees = _get_trees_data()
     context = {
-        "title":          "Паспорта",
-        "header":         "Редактор шаблонов паспортов",
-        "devices_tree":   devices_tree,
-        "component_tree": component_tree,
-        "version":        "2.0",
+        "title": "Паспорта",
+        "header": "Редактор шаблонов паспортов",
+        "devices_tree": trees["devices_tree"],
+        "component_tree": trees["component_tree"],
+        "version": "2.0",
     }
     return render(request, "passport_manager/passport_manager_home.html", context)
 
@@ -392,9 +434,10 @@ def save_template_api(request):
                 obj.device_templates.set(relation_ids)
 
             return JsonResponse({
-                "success":     True,
+                "success": True,
                 "template_id": tpl.id,
                 "panel_title": _build_panel_title(obj),
+                "trees": _get_trees_data(),
             })
 
     except IntegrityError:
@@ -429,7 +472,10 @@ def delete_template_api(request):
             obj.passport_template.delete()
         obj.delete()
 
-    return JsonResponse({"success": True})
+    return JsonResponse({
+        "success": True,
+        "trees": _get_trees_data(),
+    })
 
 
 @require_POST
@@ -465,7 +511,7 @@ def create_object_api(request):
                 "success": True,
                 "object_id": obj.id,
                 "object_type": obj_type,
-                "title": obj.short_name or obj.designation
+                "trees": _get_trees_data(),
             })
 
     except IntegrityError:

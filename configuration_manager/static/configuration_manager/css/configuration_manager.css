@@ -45,7 +45,7 @@
 
 .axis-input-radio::after {
     content: attr(value);
-    font-size: var(--font-size-common:);
+    font-size: var(--font-size-common);
     color: white;
 }
 

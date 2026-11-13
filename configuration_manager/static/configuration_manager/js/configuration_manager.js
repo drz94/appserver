@@ -15,6 +15,7 @@ document.addEventListener('DOMContentLoaded', function () {
         editBtn:   document.getElementById('editBtn'),
         saveBtn:   document.getElementById('saveBtn'),
         deleteBtn: document.getElementById('deleteBtn'),
+        addBtn:    document.getElementById('addDeviceBtn'),
     };
 
     // =======================================================================
@@ -23,6 +24,7 @@ document.addEventListener('DOMContentLoaded', function () {
     let devicesData   = JSON.parse(document.getElementById('devices-data').textContent);
     let currentDevice = null;
     let isEditMode    = false;
+    let baseTitle = 'Начало работы';
 
     // =======================================================================
     // 3. API Helper
@@ -49,7 +51,16 @@ document.addEventListener('DOMContentLoaded', function () {
             nodes.form.classList.remove('loading-state');
         }
     }
+    // =======================================================================
+    // 3.1 Единая синхронизация состояния кнопок действий
+    // =======================================================================
+    function updateActionsState() {
+        const hasSelection = !!currentDevice;
 
+        nodes.editBtn.disabled   = !hasSelection || isEditMode;
+        nodes.saveBtn.disabled   = !hasSelection || !isEditMode;
+        nodes.deleteBtn.disabled = !hasSelection || isEditMode;
+    }
     // =======================================================================
     // 4. Edit-mode toggle
     // =======================================================================
@@ -62,9 +73,12 @@ document.addEventListener('DOMContentLoaded', function () {
             .forEach(i => i.disabled = disabled);
         nodes.form.querySelectorAll('.axis-dependent-input')
             .forEach(i => i.disabled = disabled);
-
-        nodes.editBtn.disabled = !disabled;
-        nodes.saveBtn.disabled = disabled;
+        if (currentDevice && baseTitle) {
+            nodes.title.firstChild.textContent = isEditMode
+                ? 'Редактирование конфигурации: ' + currentDevice
+                : baseTitle;
+        }
+        updateActionsState();
     }
 
     // =======================================================================
@@ -72,12 +86,16 @@ document.addEventListener('DOMContentLoaded', function () {
     // =======================================================================
     function resetInterface() {
         currentDevice = null;
+        baseTitle = 'Начало работы';
         nodes.form.style.display        = 'none';
         nodes.actions.style.visibility  = 'hidden';
         nodes.welcome.style.display     = 'block';
-        nodes.title.firstChild.textContent = "Начало работы";
+        nodes.title.firstChild.textContent = baseTitle;
         nodes.list.querySelectorAll('.list-item')
             .forEach(d => d.classList.remove('active'));
+
+        isEditMode = false;          // сбрасываем режим
+        updateActionsState();        // блокируем всё
     }
 
     // =======================================================================
@@ -91,12 +109,16 @@ document.addEventListener('DOMContentLoaded', function () {
         item.classList.add('active');
 
         currentDevice = item.getAttribute('data-device-key');
+
+        // вот здесь формируем базовый заголовок
+        baseTitle = "Прибор: " + currentDevice;
+
         nodes.welcome.style.display        = 'none';
         nodes.form.style.display           = 'block';
         nodes.actions.style.visibility     = 'visible';
-        nodes.title.firstChild.textContent = "Прибор: " + currentDevice;
+        nodes.title.firstChild.textContent = baseTitle;   // = "Прибор: ..."
 
-        toggleInputs(true);
+        toggleInputs(true);   // внутри выставит заголовок по режиму (view)
 
         const data = devicesData[currentDevice] || {};
 
@@ -231,11 +253,40 @@ document.addEventListener('DOMContentLoaded', function () {
     // =======================================================================
     // 11. NEW DEVICE
     // =======================================================================
-    document.getElementById('addDeviceBtn').addEventListener('click', () => {
+    nodes.addBtn.addEventListener('click', () => {
         if (isEditMode) {
             if (!confirm("Текущие изменения прибора не сохранены. Продолжить?")) {
                 return;
             }
+            // сбрасываем режим редактирования, откатывая форму к сохранённым данным
+            // (иначе введённые значения останутся в DOM)
+            if (currentDevice) {
+                // перезагружаем данные текущего прибора в форму, чтобы
+                // откатить несохранённые правки
+                const data = devicesData[currentDevice] || {};
+                nodes.inputs.forEach(input => {
+                    const key = input.getAttribute('data-field-key');
+                    input.value = data[key] || '';
+                });
+                nodes.form.querySelectorAll('.radio-group').forEach(group => {
+                    const key   = group.getAttribute('data-field-key');
+                    const value = data[key] || 0;
+                    const radio = group.querySelector(`input[value="${value}"]`);
+                    if (radio) radio.checked = true;
+                });
+                document.querySelectorAll('.dynamic-array-container').forEach(container => {
+                    const key          = container.getAttribute('data-field-key');
+                    const controllerId = container.getAttribute('data-controlled-by');
+                    const controller   = document.getElementById(controllerId);
+                    if (controller) {
+                        const count = parseInt(
+                            controller.querySelector('input:checked')?.value || 0, 10
+                        );
+                        renderArrayInputs(container, count, data[key] || []);
+                    }
+                });
+            }
+            toggleInputs(true); // isEditMode = false
         }
 
         const name = prompt("Введите децимальный номер нового прибора:", "ПНСК.123456.123");
@@ -283,7 +334,8 @@ document.addEventListener('DOMContentLoaded', function () {
         selectDevice(listItem);
         toggleInputs(false);
 
-        nodes.title.firstChild.textContent = "Новый прибор: " + cleanName;
+        baseTitle = "Прибор: " + cleanName;              // ← чтобы после Save был нормальный заголовок
+        nodes.title.firstChild.textContent = "Создание новой конфигурации: " + cleanName;
         if (nodes.emptyMsg) nodes.emptyMsg.style.display = 'none';
     });
 
@@ -344,4 +396,8 @@ document.addEventListener('DOMContentLoaded', function () {
             e.returnValue = '';
         }
     });
+    // =======================================================================
+    // 15. Инициализация состояния действий
+    // =======================================================================
+    updateActionsState();
 });

@@ -1,0 +1,216 @@
+/* ==========================================================================
+   УНИВЕРСАЛЬНОЕ ДЕРЕВО (Tree List)
+   Применяется: passport_manager, configuration_manager, production, ...
+   Стиль: Compact Blue Tree
+   ========================================================================== */
+
+.tree-panel {
+    flex: 1;          /* ← добавьте эту строку */
+    display: none;
+    flex-direction: column;
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-width: thin;
+}
+
+/* Группы (категория / подкатегория) */
+.tree-cat,
+.tree-subcat {
+    width: 100%;
+    position: relative;
+    margin: 0;
+    padding: 0;
+}
+
+.tree-cat {
+    margin-top: 6px;
+}
+
+.tree-subcat {
+    margin-top: 1px;
+}
+
+/* Summary — общий стиль */
+.tree-cat > summary,
+.tree-subcat > summary {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0.25rem 0.4rem;
+    cursor: pointer;
+    list-style: none;
+    user-select: none;
+    color: var(--accent-color);
+    font-size: var(--font-size-common);
+    line-height: 1.2;
+    border-radius: 4px;
+    outline: 2px solid transparent;
+    transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.tree-cat > summary {
+    color: var(--text-color);
+    font-weight: 600;
+    letter-spacing: 0.2px;
+}
+
+/* Убираем стандартный маркер */
+.tree-cat > summary::-webkit-details-marker,
+.tree-subcat > summary::-webkit-details-marker {
+    display: none;
+}
+
+/* Стрелка › */
+.tree-cat > summary::before,
+.tree-subcat > summary::before {
+    content: "›";
+    display: inline-block;
+    font-size: 1.2rem;
+    line-height: 1;
+    color: var(--accent-color);
+    width: 1.2rem;
+    text-align: center;
+    margin-right: 0.1rem;
+    transform-origin: center;
+}
+
+.tree-cat[open] > summary::before,
+.tree-subcat[open] > summary::before {
+    transform: rotate(90deg);
+}
+
+/* Hover */
+.tree-cat > summary:hover,
+.tree-subcat > summary:hover {
+    color: var(--accent-color);
+    background: rgba(255, 255, 255, 0.04);
+}
+
+/* Focus (Tab-навигация) */
+.tree-cat > summary:focus,
+.tree-subcat > summary:focus {
+    outline: 2px solid var(--accent-color);
+    background: var(--text-color);
+    color: var(--primary-color);
+}
+
+.tree-cat > summary:focus::before,
+.tree-subcat > summary:focus::before {
+    color: var(--primary-color);
+}
+
+/* Открытый родитель */
+.tree-cat[open] > summary,
+.tree-subcat[open] > summary {
+    color: var(--accent-color);
+}
+
+.tree-cat[open] > summary:focus,
+.tree-subcat[open] > summary:focus {
+    color: var(--primary-color);
+}
+
+/* Bold для родителей с открытыми детьми или активным листом */
+.tree-cat:has(.tree-subcat[open]) > summary,
+.tree-subcat:has(.tree-leaf.active) > summary,
+.tree-subcat:has(.tree-leaf:focus) > summary {
+    font-weight: 700;
+}
+
+/* Вложенность + вертикальная линия */
+.tree-subcat {
+    padding-left: 1.2rem;
+    position: relative;
+    margin-left: 0.6rem;
+}
+
+.tree-subcat::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0.8rem;
+    left: 0.6rem;
+    border-left: 1px solid var(--accent-color);
+    opacity: 0.5;
+}
+
+/* 2. Исправляем ширину листа и убираем анимацию появления */
+/* Лист (элемент дерева) */
+.tree-leaf {
+    display: flex;
+    align-items: center;
+    width: auto;                      /* ← сбрасываем width: 100% из main.css */
+    margin: 2px 4px 2px 0.9rem;       /* ← правый отступ 4px, чтобы рамка не упиралась в край */
+    height: 30px;
+    min-height: 30px;
+    padding: 0 10px;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    border-radius: var(--item-radius); /* ← скругление как в другом проекте */
+    color: #dbe6f1;
+    font-size: var(--font-size-common);
+    cursor: pointer;
+    min-width: 0;
+    overflow: hidden;
+    transition: none;
+}
+
+.tree-leaf .tree-leaf-title {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+    min-width: 0;
+}
+
+/* Hover листа */
+.tree-leaf:hover {
+    color: var(--accent-color);
+    background: rgba(255, 255, 255, 0.04);
+    outline: none;
+}
+
+/* Активный лист — внутренняя рамка и скругление */
+.tree-leaf.active,
+.tree-leaf:focus {
+    background: var(--text-color);
+    color: var(--primary-color);
+    outline: none;
+    box-shadow: inset 0 0 0 1px var(--accent-color);
+}
+
+.tree-leaf.active .tree-leaf-title {
+    color: var(--primary-color);
+    font-weight: 600;
+}
+
+/* ==========================================================================
+   Вкладки (табы) для переключения режимов дерева
+   ========================================================================== */
+.tree-tabs {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 10px;
+}
+
+.tree-tab {
+    background: transparent;
+    border: 1px solid var(--accent-color);
+    color: #fff;
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: var(--font-size-common);
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.tree-tab.active {
+    background: var(--accent-color);
+    color: var(--primary-color);
+}
+
+
+.tree-panel.active {
+    display: flex;
+}

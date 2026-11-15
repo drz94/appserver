@@ -18,23 +18,22 @@
     <div class="panel sidebar-panel">
         <div class="panel-header">
             <span>Изделия</span>
-            <div class="pm-tabs">
-                <button type="button" class="pm-tab active" data-tab="devices">По приборам</button>
-                <button type="button" class="pm-tab" data-tab="components">По компонентам</button>
+            <div class="tree-tabs">
+                <button type="button" class="tree-tab active" data-tab="devices">По приборам</button>
+                <button type="button" class="tree-tab" data-tab="components">По компонентам</button>
             </div>
         </div>
 
-        <!-- Вкладка: По приборам -->
-        <div class="pm-tree-panel active" id="tab-devices">
+        <div class="tree-panel active" id="tab-devices">
             {% for cat_name, subcats in devices_tree.items %}
-                <details class="pm-tree-cat">
+                <details class="tree-cat">
                     <summary>{{ cat_name }}</summary>
                     {% for subcat_name, items in subcats.items %}
-                        <details class="pm-tree-subcat">
+                        <details class="tree-subcat">
                             <summary>{{ subcat_name }}</summary>
                             {% for item in items %}
-                                <div class="list-item pm-tree-node" data-type="device" data-id="{{ item.id }}">
-                                    <span class="list-item-title">{{ item.title }}</span>
+                                <div class="tree-leaf" data-type="device" data-id="{{ item.id }}" tabindex="0">
+                                    <span class="tree-leaf-title">{{ item.title }}</span>
                                 </div>
                             {% endfor %}
                         </details>
@@ -45,17 +44,16 @@
             {% endfor %}
         </div>
 
-        <!-- Вкладка: По компонентам -->
-        <div class="pm-tree-panel" id="tab-components">
+        <div class="tree-panel" id="tab-components">
             {% for cat_name, subcats in component_tree.items %}
-                <details class="pm-tree-cat">
+                <details class="tree-cat">
                     <summary>{{ cat_name }}</summary>
                     {% for subcat_name, items in subcats.items %}
-                        <details class="pm-tree-subcat">
+                        <details class="tree-subcat">
                             <summary>{{ subcat_name }}</summary>
                             {% for item in items %}
-                                <div class="list-item pm-tree-node" data-type="component" data-id="{{ item.id }}">
-                                    <span class="list-item-title">{{ item.title }}</span>
+                                <div class="tree-leaf" data-type="component" data-id="{{ item.id }}" tabindex="0">
+                                    <span class="tree-leaf-title">{{ item.title }}</span>
                                 </div>
                             {% endfor %}
                         </details>
@@ -74,7 +72,6 @@
             {% include 'main/action_buttons_block.html' %}
         </div>
 
-        <!-- Добавили обертку, как в конфигураторе -->
         <div class="main-panel-content">
             <div id="welcomeMessage" class="welcome-message">
                 Здесь будет отображаться шаблон паспорта выбранного изделия. Выберите прибор или компонент слева для начала работы.
@@ -83,7 +80,6 @@
             <form id="deviceForm" class="device-config-form" style="display: none;" onsubmit="return false;">
                 <div id="pm-meta-fields"></div>
 
-                <!-- Заголовки вынесли внутрь формы, чтобы они были частью контента -->
                 <div class="panel-header data-table-header" id="pm-passport-title">Паспорт</div>
                 <div id="pm-passport-table-wrap"></div>
 
@@ -93,6 +89,7 @@
         </div>
     </div>
 </div>
+
 <dialog id="createModal" class="modal">
     <form method="dialog" id="createForm">
         <h2 id="createModalTitle">Создание</h2>
@@ -103,6 +100,7 @@
         </div>
     </form>
 </dialog>
+
 <script id="pm-urls" type="application/json">
 {
     "get_template": "{% url 'passport_manager:template_rows' %}",

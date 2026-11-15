@@ -32,16 +32,6 @@ document.addEventListener('DOMContentLoaded', function () {
     // =======================================================================
     // 2. Состояние
     // =======================================================================
-    // pageData — общий кеш (аналог devicesData в configuration_manager).
-    //   {
-    //     table_schemas:         {...},   // заполняется при первом ответе
-    //     sources:               {...},
-    //     schemas:               {device: [], component: []},
-    //     relations_schema_key:  {device, component},
-    //     available_relations:   {device: [], component: []},
-    //     devices:    {id: {panel_title, values, rows, relations}},
-    //     components: {id: {panel_title, values, rows, relations}},
-    //   }
     let pageData = {
         table_schemas:         {},
         sources:               {},
@@ -52,24 +42,22 @@ document.addEventListener('DOMContentLoaded', function () {
         components:            {},
     };
 
-    let currentType    = null;   // 'device' | 'component'
-    let currentId      = null;   // number
-    let payload        = null;   // локальная копия для рендера и правок
+    let currentType    = null;
+    let currentId      = null;
+    let payload        = null;
     let isEditMode     = false;
     let baseTitle      = 'Начало работы';
     let baseEntityName = '';
 
-    // Токен актуальности запроса (защита от гонок при быстрых кликах)
     let loadSeq = 0;
 
-    // Состояние модалки
     let createObjType = null;
     let createValues  = {};
     let createSchema  = [];
     let createSources = {};
 
     // =======================================================================
-    // 3. API Helper (НЕ трогает форму — только курсор)
+    // 3. API Helper
     // =======================================================================
     async function apiRequest(url, options = {}) {
         document.body.style.cursor = 'wait';
@@ -102,7 +90,6 @@ document.addEventListener('DOMContentLoaded', function () {
         return bucket(type)?.[id] || null;
     }
 
-    // Заполняет общие метаданные схемы из ответа get_template
     function absorbMeta(data) {
         if (data.table_schemas)         pageData.table_schemas = data.table_schemas;
         if (data.sources)               pageData.sources = data.sources;
@@ -117,23 +104,23 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     // =======================================================================
-    // 4. Рендер дерева (после save/delete/create, как раньше)
+    // 4. Рендер дерева (после save/delete/create)
     // =======================================================================
     function renderTrees(trees) {
         if (!trees) return;
 
         const buildTreeHtml = (treeData, objType) => {
             const entries = Object.entries(treeData || {});
-            if (!entries.length) return '<div class="empty-tree-msg">Тут пусто</div>';
+            if (!entries.length) return '<div class="welcome-message">Тут пусто</div>';
             return entries.map(([catName, subcats]) => `
-                <details class="pm-tree-cat" open>
+                <details class="tree-cat" open>
                     <summary>${catName}</summary>
                     ${Object.entries(subcats).map(([subcatName, items]) => `
-                        <details class="pm-tree-subcat" open>
+                        <details class="tree-subcat" open>
                             <summary>${subcatName}</summary>
                             ${items.map(item => `
-                                <div class="list-item pm-tree-node" data-type="${objType}" data-id="${item.id}">
-                                    <span class="list-item-title">${item.title}</span>
+                                <div class="tree-leaf" data-type="${objType}" data-id="${item.id}" tabindex="0">
+                                    <span class="tree-leaf-title">${item.title}</span>
                                 </div>
                             `).join('')}
                         </details>
@@ -150,14 +137,14 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function highlightTreeNode(type, id) {
         const targetTab = type === 'component' ? 'components' : 'devices';
-        const tabBtn = document.querySelector(`.pm-tab[data-tab="${targetTab}"]`);
+        const tabBtn = document.querySelector(`.tree-tab[data-tab="${targetTab}"]`);
         if (tabBtn && !tabBtn.classList.contains('active')) tabBtn.click();
 
-        nodes.treePanel.querySelectorAll('.pm-tree-node, .list-item')
+        nodes.treePanel.querySelectorAll('.tree-leaf')
             .forEach(d => d.classList.remove('active'));
 
         const treeNode = document.querySelector(
-            `.pm-tree-node[data-type="${type}"][data-id="${String(id)}"]`
+            `.tree-leaf[data-type="${type}"][data-id="${String(id)}"]`
         );
         if (treeNode) {
             let parent = treeNode.closest('details');
@@ -210,7 +197,7 @@ document.addEventListener('DOMContentLoaded', function () {
         nodes.form.style.display           = 'none';
         nodes.actions.style.visibility     = 'hidden';
         nodes.welcome.style.display        = 'block';
-        nodes.treePanel.querySelectorAll('.pm-tree-node, .list-item')
+        nodes.treePanel.querySelectorAll('.tree-leaf')
             .forEach(d => d.classList.remove('active'));
 
         updateActionsState();
@@ -219,9 +206,9 @@ document.addEventListener('DOMContentLoaded', function () {
     // =======================================================================
     // 6. Табы
     // =======================================================================
-    document.querySelectorAll('.pm-tab').forEach(tab => {
+    document.querySelectorAll('.tree-tab').forEach(tab => {
         tab.addEventListener('click', () => {
-            document.querySelectorAll('.pm-tab, .pm-tree-panel')
+            document.querySelectorAll('.tree-tab, .tree-panel')
                 .forEach(el => el.classList.remove('active'));
             tab.classList.add('active');
             document.getElementById(`tab-${tab.dataset.tab}`).classList.add('active');
@@ -232,7 +219,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // 7. Клик по дереву
     // =======================================================================
     nodes.treePanel.addEventListener('click', async (e) => {
-        const item = e.target.closest('.pm-tree-node');
+        const item = e.target.closest('.tree-leaf');
         if (!item || item.classList.contains('active')) return;
 
         if (isEditMode && !confirm('Изменения не сохранены. Продолжить?')) return;
@@ -240,19 +227,16 @@ document.addEventListener('DOMContentLoaded', function () {
         const type = item.dataset.type;
         const id   = Number(item.dataset.id);
 
-        // Гарантируем загрузку данных объекта (сеть — только при первом клике)
         const ok = await ensureLoaded(type, id);
         if (!ok) return;
 
-        // Теперь — синхронный рендер из кеша
-        nodes.treePanel.querySelectorAll('.pm-tree-node, .list-item')
+        nodes.treePanel.querySelectorAll('.tree-leaf')
             .forEach(d => d.classList.remove('active'));
         item.classList.add('active');
 
         selectItem(type, id);
     });
 
-    // Загрузка объекта в pageData (если ещё нет)
     async function ensureLoaded(type, id) {
         if (getEntry(type, id)) return true;
 
@@ -264,7 +248,6 @@ document.addEventListener('DOMContentLoaded', function () {
         const data = await apiRequest(`${urls.get_template}?${param}`);
         if (!data) return false;
 
-        // Пока ждали, пользователь уже кликнул по другому узлу — игнорируем
         if (seq !== loadSeq) return false;
 
         absorbMeta(data);
@@ -291,7 +274,6 @@ document.addEventListener('DOMContentLoaded', function () {
         currentType = type;
         currentId   = id;
 
-        // «Снимок» под текущий рендер, чтобы правки не портили кеш до сохранения
         payload = {
             table_schemas:        pageData.table_schemas,
             sources:              pageData.sources,
@@ -308,16 +290,13 @@ document.addEventListener('DOMContentLoaded', function () {
         const typeStr  = type === 'device' ? 'прибора' : 'компонента';
         baseTitle      = `Паспорт ${typeStr}: ${baseEntityName}`;
 
-        // Заголовки секций
         const sectionTitles = {
             passport:            'Паспорт',
             device_relations:    'Состав прибора',
             component_relations: 'Входимость',
         };
-        nodes.passportTitle.textContent  =
-            sectionTitles.passport;
-        nodes.relationsTitle.textContent =
-            sectionTitles[payload.relations_schema_key] || 'Связи';
+        nodes.passportTitle.textContent  = sectionTitles.passport;
+        nodes.relationsTitle.textContent = sectionTitles[payload.relations_schema_key] || 'Связи';
 
         nodes.welcome.style.display    = 'none';
         nodes.form.style.display       = 'block';
@@ -361,7 +340,6 @@ document.addEventListener('DOMContentLoaded', function () {
         });
         if (!result) return;
 
-        // Обновляем кеш отправленными данными — без повторного запроса
         const entry = getEntry(currentType, currentId);
         entry.values    = JSON.parse(JSON.stringify(payload.values));
         entry.rows      = JSON.parse(JSON.stringify(payload.rows));
@@ -374,7 +352,7 @@ document.addEventListener('DOMContentLoaded', function () {
         isEditMode = false;
 
         highlightTreeNode(currentType, currentId);
-        selectItem(currentType, currentId);   // синхронно, из кеша
+        selectItem(currentType, currentId);
     });
 
     nodes.deleteBtn.addEventListener('click', async () => {
@@ -383,10 +361,9 @@ document.addEventListener('DOMContentLoaded', function () {
             return;
         }
 
-        // Ищем соседа до удаления
-        const activePanel = nodes.treePanel.querySelector('.pm-tree-panel.active')
+        const activePanel = nodes.treePanel.querySelector('.tree-panel.active')
             || nodes.treePanel;
-        const tabNodes = Array.from(activePanel.querySelectorAll('.pm-tree-node'));
+        const tabNodes = Array.from(activePanel.querySelectorAll('.tree-leaf'));
         const currentIndex = tabNodes.findIndex(n =>
             n.dataset.type === currentType
             && String(n.dataset.id) === String(currentId)
@@ -407,7 +384,6 @@ document.addEventListener('DOMContentLoaded', function () {
         });
         if (!result) return;
 
-        // Чистим кеш
         delete bucket(currentType)[currentId];
 
         if (result.trees) renderTrees(result.trees);
@@ -415,7 +391,6 @@ document.addEventListener('DOMContentLoaded', function () {
         isEditMode = false;
 
         if (nextNodeInfo) {
-            // Данные соседа, возможно, ещё не загружены — ensureLoaded сам подтянет
             const ok = await ensureLoaded(nextNodeInfo.type, nextNodeInfo.id);
             if (!ok) { resetInterface(); return; }
             highlightTreeNode(nextNodeInfo.type, nextNodeInfo.id);
@@ -426,7 +401,7 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     // =======================================================================
-    // 10. Рендер полей метаданных (без изменений по смыслу)
+    // 10. Рендер полей метаданных
     // =======================================================================
     function renderMetaFields() {
         nodes.metaFields.innerHTML = '';
@@ -764,7 +739,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     // =======================================================================
-    // 12. Модалка создания (сеть — только для создания объекта)
+    // 12. Модалка создания
     // =======================================================================
     nodes.addDeviceBtn.addEventListener('click', () => openCreateModal('device'));
     nodes.addCompBtn.addEventListener('click', () => openCreateModal('component'));
@@ -773,7 +748,6 @@ document.addEventListener('DOMContentLoaded', function () {
     async function openCreateModal(type) {
         if (isEditMode && !confirm('Текущие изменения не сохранены. Продолжить?')) return;
 
-        // Откатываем несохранённые правки: перерисовываем текущий объект из кеша
         if (isEditMode && currentId) {
             isEditMode = false;
             selectItem(currentType, currentId);
@@ -781,8 +755,6 @@ document.addEventListener('DOMContentLoaded', function () {
             toggleInputs(true);
         }
 
-        // Схему полей для типа берём из кеша, если уже что-то загружали;
-        // иначе — один get_schema
         if (!pageData.schemas[type] || !pageData.schemas[type].length) {
             const data = await apiRequest(`${urls.get_schema}?type=${type}`);
             if (!data) return;
@@ -900,7 +872,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
         if (result.trees) renderTrees(result.trees);
 
-        // Новый объект в кеше ещё отсутствует — ensureLoaded сам подтянет
         const ok = await ensureLoaded(createObjType, result.object_id);
         if (!ok) return;
 

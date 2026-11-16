@@ -6,8 +6,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>AppServer | {% block title %}{{ title }}{% endblock %}</title>
 	<link rel="stylesheet" href="{% static 'main/css/main.css'%}?v=1">
-	<link rel="stylesheet" href="{% static 'main/css/tree.css'%}?v=1">
     <link rel="stylesheet" href="{% static 'main/css/theme.css'%}?v=1">
+    <link rel="stylesheet" href="{% static 'main/css/tree.css'%}?v=1">
+    <link rel="stylesheet" href="{% static 'main/css/data-table.css' %}?v=1">
+    <link rel="stylesheet" href="{% static 'main/css/modal.css' %}?v=1">
+    <link rel="stylesheet" href="{% static 'main/css/control.css' %}?v=1">
     {% block extra_css %}
     {% endblock %}
     <link rel="icon" href="{% static 'main/img/favicon.png'%}">
@@ -37,5 +40,10 @@
 
     {% block extra_js %}
     {% endblock %}
+    <script src="{% static 'main/js/create-tree.js' %}"></script>
+    <script src="{% static 'main/js/create-table.js' %}"></script>
+    <script src="{% static 'main/js/create-modal.js' %}"></script>
+    <script src="{% static 'main/js/create-control.js' %}"></script>
+    <script src="{% static 'main/js/action-buttons.js' %}"></script>
 </body>
 </html>

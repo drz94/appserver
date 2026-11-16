@@ -60,20 +60,20 @@ def _build_table_schemas():
     widths = ["7%", "23%", "55%", "15%"]
     return {
         "passport": [
-            {"key": "order",     "title": _field_label(PassportTemplateRow, "order"),      "width": widths[0]},
-            {"key": "operation", "title": _field_label(PassportTemplateRow, "operation"),  "width": widths[1]},
-            {"key": "content",   "title": _field_label(PassportTemplateRow, "content"),    "width": widths[2]},
-            {"key": "norm",      "title": _field_label(PassportTemplateRow, "norm"),       "width": widths[3]},
+            {"key": "order",     "title": _field_label(PassportTemplateRow, "order"),      "width": widths[0], "type": "order"},
+            {"key": "operation", "title": _field_label(PassportTemplateRow, "operation"),  "width": widths[1], "type": "textarea"},
+            {"key": "content",   "title": _field_label(PassportTemplateRow, "content"),    "width": widths[2], "type": "textarea"},
+            {"key": "norm",      "title": _field_label(PassportTemplateRow, "norm"),       "width": widths[3], "type": "text"},
         ],
         "device_relations": [
-            {"key": "order",               "title": "№",                                 "width": widths[0]},
-            {"key": "category_display",    "title": _field_label(ComponentTemplate, "category"), "width": widths[1]},
-            {"key": "id",                  "title": "Наименование", "width": widths[2], "type": "select"},
+            {"key": "order",            "title": "№",                                         "width": widths[0], "type": "order"},
+            {"key": "category_display", "title": _field_label(ComponentTemplate, "category"), "width": widths[1], "type": "readonly"},
+            {"key": "id",               "title": "Наименование",                              "width": widths[2], "type": "select"},
         ],
         "component_relations": [
-            {"key": "order",               "title": "№",                                 "width": widths[0]},
-            {"key": "category_display",    "title": _field_label(DeviceTemplate, "category"), "width": widths[1]},
-            {"key": "id",                  "title": "Наименование", "width": widths[2], "type": "select"},
+            {"key": "order",            "title": "№",                                      "width": widths[0], "type": "order"},
+            {"key": "category_display", "title": _field_label(DeviceTemplate, "category"), "width": widths[1], "type": "readonly"},
+            {"key": "id",               "title": "Наименование",                           "width": widths[2], "type": "select"},
         ],
     }
 def _get_trees_data():

@@ -1,0 +1,56 @@
+.form-control {
+    flex: 1;
+    min-width: 0;
+    height: 36px;
+    padding: 0 12px;
+    background-color: var(--input-bg-active);
+    border: none;
+    border-radius: 6px;
+    color: var(--primary-color);
+    font-size: var(--font-size-common);
+    font-family: inherit;
+}
+
+select.form-control {
+    background-color: var(--input-bg-active);
+}
+
+/* Стрелка для всех активных выпадающих списков */
+select.form-control,
+.data-table select {
+    appearance: none;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    background-image:
+        linear-gradient(45deg,  transparent 50%, var(--primary-color) 50%),
+        linear-gradient(135deg, var(--primary-color) 50%, transparent 50%);
+    background-position:
+        calc(100% - 17px) center,
+        calc(100% - 12px) center;
+    background-size: 5px 5px, 5px 5px;
+    background-repeat: no-repeat;
+    padding-right: 32px;
+    cursor: pointer;
+}
+
+/* В disabled состоянии убираем стрелку у всех выпадающих списков */
+select.form-control:disabled,
+.data-table select:disabled {
+    background-image: none;
+    padding-right: 12px;
+}
+
+.form-control:disabled {
+    background-color: var(--color-disabled-row-bg);
+    color: var(--color-disabled-row-text);
+    opacity: 1;
+    cursor: default;
+}
+
+select.form-control:disabled {
+    background-image: none;
+    padding-right: 12px;
+}
+.form-control:focus {
+    outline: none;
+}

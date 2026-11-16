@@ -1,0 +1,46 @@
+/* ==========================================================================
+   УНИВЕРСАЛЬНЫЕ МОДАЛЬНЫЕ ОКНА (Modal)
+   Используется через window.createModal (create-modal.js)
+   Зависимости: переменные из theme.css
+   ========================================================================== */
+
+.modal {
+    margin: auto;
+    padding: 25px 30px;
+    background-color: var(--secondary-lighter-color);
+    border: var(--common-border);
+    border-radius: 12px;
+    box-shadow: 0 15px 40px rgba(0, 0, 0, 0.6);
+    width: 100%;
+    max-width: 650px;
+    color: #fff;
+}
+
+.modal::backdrop {
+    background: rgba(0, 0, 0, 0.7);
+    backdrop-filter: blur(3px);
+}
+
+.modal h2 {
+    margin-bottom: 20px;
+    font-size: var(--font-size-title-panel);
+    color: #fff;
+    border-bottom: 2px solid var(--accent-color);
+    padding-bottom: 10px;
+}
+
+.modal-body {
+    margin-bottom: 25px;
+}
+
+.modal-actions {
+    display: flex;
+    gap: 15px;
+    width: 100%;
+}
+
+.modal-actions .btn {
+    flex: 1;
+    padding: 10px 0;
+    text-align: center;
+}

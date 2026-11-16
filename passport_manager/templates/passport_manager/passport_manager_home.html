@@ -25,43 +25,11 @@
         </div>
 
         <div class="tree-panel active" id="tab-devices">
-            {% for cat_name, subcats in devices_tree.items %}
-                <details class="tree-cat">
-                    <summary>{{ cat_name }}</summary>
-                    {% for subcat_name, items in subcats.items %}
-                        <details class="tree-subcat">
-                            <summary>{{ subcat_name }}</summary>
-                            {% for item in items %}
-                                <div class="tree-leaf" data-type="device" data-id="{{ item.id }}" tabindex="0">
-                                    <span class="tree-leaf-title">{{ item.title }}</span>
-                                </div>
-                            {% endfor %}
-                        </details>
-                    {% endfor %}
-                </details>
-            {% empty %}
-                <div class="welcome-message">Тут пусто</div>
-            {% endfor %}
+            {% include 'main/tree.html' with tree_data=devices_tree obj_type='device' %}
         </div>
 
         <div class="tree-panel" id="tab-components">
-            {% for cat_name, subcats in component_tree.items %}
-                <details class="tree-cat">
-                    <summary>{{ cat_name }}</summary>
-                    {% for subcat_name, items in subcats.items %}
-                        <details class="tree-subcat">
-                            <summary>{{ subcat_name }}</summary>
-                            {% for item in items %}
-                                <div class="tree-leaf" data-type="component" data-id="{{ item.id }}" tabindex="0">
-                                    <span class="tree-leaf-title">{{ item.title }}</span>
-                                </div>
-                            {% endfor %}
-                        </details>
-                    {% endfor %}
-                </details>
-            {% empty %}
-                <div class="welcome-message">Тут пусто</div>
-            {% endfor %}
+            {% include 'main/tree.html' with tree_data=component_tree obj_type='component' %}
         </div>
     </div>
 
@@ -89,17 +57,6 @@
         </div>
     </div>
 </div>
-
-<dialog id="createModal" class="modal">
-    <form method="dialog" id="createForm">
-        <h2 id="createModalTitle">Создание</h2>
-        <div id="createModalFields" class="modal-fields"></div>
-        <div class="modal-actions">
-            <button type="button" class="btn" id="createCancelBtn">Отмена</button>
-            <button type="submit" class="btn" id="createSubmitBtn">Создать</button>
-        </div>
-    </form>
-</dialog>
 
 <script id="pm-urls" type="application/json">
 {

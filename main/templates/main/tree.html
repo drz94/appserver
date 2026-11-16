@@ -1,0 +1,30 @@
+{% comment %}
+    Универсальное дерево (Tree List).
+    Используется в passport_manager, configuration_manager, ...
+
+    Параметры:
+    - tree_data: {категория: {подкатегория: [{id, title}, ...]}}
+    - obj_type: 'device' | 'component' | ...
+
+    Зависимости: main/css/tree.css
+{% endcomment %}
+
+{% if tree_data %}
+    {% for cat_name, subcats in tree_data.items %}
+        <details class="tree-cat" open>
+            <summary>{{ cat_name }}</summary>
+            {% for subcat_name, items in subcats.items %}
+                <details class="tree-subcat">
+                    <summary>{{ subcat_name }}</summary>
+                    {% for item in items %}
+                        <div class="tree-leaf" data-type="{{ obj_type }}" data-id="{{ item.id }}" tabindex="0">
+                            <span class="tree-leaf-title">{{ item.title }}</span>
+                        </div>
+                    {% endfor %}
+                </details>
+            {% endfor %}
+        </details>
+    {% endfor %}
+{% else %}
+    <div class="welcome-message">Тут пусто</div>
+{% endif %}

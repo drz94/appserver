@@ -1,76 +1,77 @@
 /* ==========================================================================
-   УНИВЕРСАЛЬНОЕ ДЕРЕВО (Tree List)
-   Применяется: passport_manager, configuration_manager, production, ...
-   Стиль: Compact Blue Tree
+   2. ПАНЕЛИ ДЕРЕВА (.tree-panel)
    ========================================================================== */
-
 .tree-panel {
-    flex: 1;          /* ← добавьте эту строку */
     display: none;
+    flex: 1;
     flex-direction: column;
+    font-size: var(--font-size-common);
+    color: var(--text-color);
     overflow-y: auto;
-    overflow-x: hidden;
-    scrollbar-width: thin;
 }
 
-/* Группы (категория / подкатегория) */
+.tree-panel.active {
+    display: flex;
+}
+
+/* ==========================================================================
+   3. КАТЕГОРИИ И ПОДКАТЕГОРИИ (.tree-cat, .tree-subcat)
+   ========================================================================== */
 .tree-cat,
 .tree-subcat {
     width: 100%;
     position: relative;
-    margin: 0;
-    padding: 0;
 }
 
-.tree-cat {
-    margin-top: 6px;
-}
-
+/* Отступ и вертикальная линия для вложенных подкатегорий */
 .tree-subcat {
-    margin-top: 1px;
+    padding-left: 16px;
 }
 
-/* Summary — общий стиль */
+.tree-subcat::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 6px;
+    left: 7px;
+    border-left: 1px solid var(--accent-color);
+    opacity: 0.4;
+}
+
+/* Заголовки раскрывающихся списков */
 .tree-cat > summary,
 .tree-subcat > summary {
     display: flex;
     align-items: center;
-    gap: 4px;
-    padding: 0.25rem 0.4rem;
+    font-weight: bold;
+    font-style: italic;
+    padding: 6px 8px;
     cursor: pointer;
     list-style: none;
     user-select: none;
-    color: var(--accent-color);
-    font-size: var(--font-size-common);
-    line-height: 1.2;
-    border-radius: 4px;
-    outline: 2px solid transparent;
-    transition: color 0.15s ease, background-color 0.15s ease;
-}
-
-.tree-cat > summary {
+    border-radius: var(--item-radius);
+    outline: none;
     color: var(--text-color);
-    font-weight: 600;
-    letter-spacing: 0.2px;
+    transition: color 0.15s ease;
 }
 
-/* Убираем стандартный маркер */
 .tree-cat > summary::-webkit-details-marker,
 .tree-subcat > summary::-webkit-details-marker {
     display: none;
 }
 
-/* Стрелка › */
+/* Кастомная стрелка */
 .tree-cat > summary::before,
 .tree-subcat > summary::before {
     content: "›";
     display: inline-block;
-    font-size: 1.2rem;
+    flex-shrink: 0;
+    font-size: 1.15em;
     line-height: 1;
     color: var(--accent-color);
-    width: 1.2rem;
+    width: 16px;
     text-align: center;
-    margin-right: 0.1rem;
+    margin-right: 6px;
     transform-origin: center;
 }
 
@@ -78,111 +79,61 @@
 .tree-subcat[open] > summary::before {
     transform: rotate(90deg);
 }
-
-/* Hover */
 .tree-cat > summary:hover,
 .tree-subcat > summary:hover {
     color: var(--accent-color);
-    background: rgba(255, 255, 255, 0.04);
 }
 
-/* Focus (Tab-навигация) */
-.tree-cat > summary:focus,
-.tree-subcat > summary:focus {
-    outline: 2px solid var(--accent-color);
-    background: var(--text-color);
-    color: var(--primary-color);
-}
-
-.tree-cat > summary:focus::before,
-.tree-subcat > summary:focus::before {
-    color: var(--primary-color);
-}
-
-/* Открытый родитель */
-.tree-cat[open] > summary,
-.tree-subcat[open] > summary {
-    color: var(--accent-color);
-}
-
-.tree-cat[open] > summary:focus,
-.tree-subcat[open] > summary:focus {
-    color: var(--primary-color);
-}
-
-/* Bold для родителей с открытыми детьми или активным листом */
-.tree-cat:has(.tree-subcat[open]) > summary,
-.tree-subcat:has(.tree-leaf.active) > summary,
-.tree-subcat:has(.tree-leaf:focus) > summary {
-    font-weight: 700;
-}
-
-/* Вложенность + вертикальная линия */
-.tree-subcat {
-    padding-left: 1.2rem;
-    position: relative;
-    margin-left: 0.6rem;
-}
-
-.tree-subcat::before {
-    content: "";
-    position: absolute;
-    top: 0;
-    bottom: 0.8rem;
-    left: 0.6rem;
-    border-left: 1px solid var(--accent-color);
-    opacity: 0.5;
-}
-
-/* 2. Исправляем ширину листа и убираем анимацию появления */
-/* Лист (элемент дерева) */
+/* ==========================================================================
+   4. КОНЕЧНЫЕ ЭЛЕМЕНТЫ (.tree-leaf)
+   ========================================================================== */
 .tree-leaf {
     display: flex;
     align-items: center;
-    width: auto;                      /* ← сбрасываем width: 100% из main.css */
-    margin: 2px 4px 2px 0.9rem;       /* ← правый отступ 4px, чтобы рамка не упиралась в край */
-    height: 30px;
-    min-height: 30px;
-    padding: 0 10px;
-    background: transparent;
-    border: none;
-    box-shadow: none;
-    border-radius: var(--item-radius); /* ← скругление как в другом проекте */
-    color: #dbe6f1;
-    font-size: var(--font-size-common);
+    justify-content: space-between;
+    padding: 5px 8px;
+    margin-left: 16px;
+    margin-bottom: 2px;
     cursor: pointer;
-    min-width: 0;
-    overflow: hidden;
-    transition: none;
+    border-radius: var(--item-radius);
+    color: var(--text-color);
+    outline: 2px solid transparent;
+    position: relative;
+    transition: background-color 0.15s ease, color 0.15s ease, outline-color 0.15s ease;
 }
 
-.tree-leaf .tree-leaf-title {
+/* Вертикальная линия внутри подкатегории вдоль списка изделий */
+.tree-subcat > .tree-leaf::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -9px;
+    border-left: 1px solid var(--accent-color);
+    opacity: 0.4;
+}
+
+.tree-subcat > .tree-leaf:last-child::before {
+    bottom: 6px;
+}
+
+.tree-leaf-title {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    max-width: 100%;
-    min-width: 0;
 }
 
-/* Hover листа */
 .tree-leaf:hover {
     color: var(--accent-color);
-    background: rgba(255, 255, 255, 0.04);
-    outline: none;
 }
 
-/* Активный лист — внутренняя рамка и скругление */
-.tree-leaf.active,
-.tree-leaf:focus {
-    background: var(--text-color);
+/* Активный / выбранный элемент (белый фон, темный текст, голубая обводка) */
+.tree-leaf:focus,
+.tree-leaf.active {
+    outline: 2px solid var(--accent-color);
+    outline-offset: -2px;
+    background-color: var(--text-color);
     color: var(--primary-color);
-    outline: none;
-    box-shadow: inset 0 0 0 1px var(--accent-color);
-}
-
-.tree-leaf.active .tree-leaf-title {
-    color: var(--primary-color);
-    font-weight: 600;
 }
 
 /* ==========================================================================
@@ -191,7 +142,7 @@
 .tree-tabs {
     display: flex;
     gap: 6px;
-    margin-bottom: 10px;
+    
 }
 
 .tree-tab {
@@ -199,7 +150,7 @@
     border: 1px solid var(--accent-color);
     color: #fff;
     padding: 4px 10px;
-    border-radius: 6px;
+    border-radius: var(--item-radius);
     font-size: var(--font-size-common);
     cursor: pointer;
     transition: 0.2s;
@@ -208,9 +159,4 @@
 .tree-tab.active {
     background: var(--accent-color);
     color: var(--primary-color);
-}
-
-
-.tree-panel.active {
-    display: flex;
 }

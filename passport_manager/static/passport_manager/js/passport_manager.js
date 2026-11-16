@@ -93,8 +93,12 @@ document.addEventListener('DOMContentLoaded', function () {
     function absorbMeta(data) {
         if (data.table_schemas)         pageData.table_schemas = data.table_schemas;
         if (data.sources)               pageData.sources = data.sources;
-        if (data.available_relations)   pageData.available_relations = data.available_relations;
-        if (data.relations_schema_key)  pageData.relations_schema_key = data.relations_schema_key;
+        if (data.available_relations && data.object_type) {
+            pageData.available_relations[data.object_type] = data.available_relations;
+        }
+        if (data.relations_schema_key && data.object_type) {
+            pageData.relations_schema_key[data.object_type] = data.relations_schema_key;
+        }
         if (data.fields) {
             const type = data.object_type;
             if (type === 'device' || type === 'component') {
@@ -196,7 +200,7 @@ document.addEventListener('DOMContentLoaded', function () {
         nodes.title.firstChild.textContent = baseTitle;
         nodes.form.style.display           = 'none';
         nodes.actions.style.visibility     = 'hidden';
-        nodes.welcome.style.display        = 'block';
+        nodes.welcome.style.display        = 'flex';
         nodes.treePanel.querySelectorAll('.tree-leaf')
             .forEach(d => d.classList.remove('active'));
 
@@ -278,7 +282,8 @@ document.addEventListener('DOMContentLoaded', function () {
             table_schemas:        pageData.table_schemas,
             sources:              pageData.sources,
             fields:               pageData.schemas[type],
-            relations_schema_key: pageData.relations_schema_key[type],
+            relations_schema_key: pageData.relations_schema_key[type]
+                || (type === 'device' ? 'device_relations' : 'component_relations'),
             available_relations:  pageData.available_relations[type] || [],
             panel_title:          entry.panel_title,
             values:               { ...(entry.values || {}) },
@@ -339,7 +344,6 @@ document.addEventListener('DOMContentLoaded', function () {
             }),
         });
         if (!result) return;
-
         const entry = getEntry(currentType, currentId);
         entry.values    = JSON.parse(JSON.stringify(payload.values));
         entry.rows      = JSON.parse(JSON.stringify(payload.rows));
@@ -389,7 +393,6 @@ document.addEventListener('DOMContentLoaded', function () {
         if (result.trees) renderTrees(result.trees);
 
         isEditMode = false;
-
         if (nextNodeInfo) {
             const ok = await ensureLoaded(nextNodeInfo.type, nextNodeInfo.id);
             if (!ok) { resetInterface(); return; }
@@ -398,6 +401,7 @@ document.addEventListener('DOMContentLoaded', function () {
         } else {
             resetInterface();
         }
+
     });
 
     // =======================================================================
@@ -550,6 +554,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function renderRelationsTable() {
+
         const schemaKey = payload.relations_schema_key;
         const available = payload.available_relations || [];
 
@@ -574,7 +579,6 @@ document.addEventListener('DOMContentLoaded', function () {
                 if (col.type === 'select') {
                     const select = document.createElement('select');
                     select.disabled = !isEditMode;
-                    select.className = 'pm-select';
                     select.innerHTML = '<option value="">— Выберите —</option>';
 
                     const selectedIds = payload.relations.map(r => String(r.id)).filter(Boolean);
@@ -618,17 +622,6 @@ document.addEventListener('DOMContentLoaded', function () {
                         if (tr && catColIdx !== -1) {
                             tr.children[catColIdx].textContent = chosen?.category_display || '—';
                         }
-
-                        const newSelected = new Set(
-                            payload.relations.map(r => String(r.id)).filter(Boolean)
-                        );
-                        nodes.relationsWrap.querySelectorAll('select.pm-select').forEach(other => {
-                            const cur = other.value;
-                            other.querySelectorAll('option').forEach(opt => {
-                                if (!opt.value) return;
-                                opt.hidden = newSelected.has(opt.value) && opt.value !== cur;
-                            });
-                        });
                     });
                     return select;
                 }
@@ -682,7 +675,7 @@ document.addEventListener('DOMContentLoaded', function () {
             if (isEditMode) {
                 const addBtn = document.createElement('button');
                 addBtn.type = 'button';
-                addBtn.className = 'row-actions-btn--add';
+                addBtn.className = 'row-actions-btn row-actions-btn--add';
                 addBtn.textContent = '+';
                 addBtn.addEventListener('click', () => onAddRow(-1));
                 emptyBox.appendChild(addBtn);
@@ -722,8 +715,8 @@ document.addEventListener('DOMContentLoaded', function () {
                     const wrap = document.createElement('div');
                     wrap.className = 'table-row-actions-btn';
                     wrap.innerHTML = `
-                        <button type="button" class="row-actions-btn--add" title="Добавить">+</button>
-                        <button type="button" class="row-actions-btn--del" title="Удалить">×</button>
+                        <button type="button" class="row-actions-btn row-actions-btn--add" title="Добавить">+</button>
+                        <button type="button" class="row-actions-btn row-actions-btn--del" title="Удалить">×</button>
                     `;
                     wrap.querySelector('.row-actions-btn--add')
                         .addEventListener('click', () => onAddRow(idx));
@@ -871,7 +864,6 @@ document.addEventListener('DOMContentLoaded', function () {
         isEditMode = false;
 
         if (result.trees) renderTrees(result.trees);
-
         const ok = await ensureLoaded(createObjType, result.object_id);
         if (!ok) return;
 

@@ -309,7 +309,9 @@ document.addEventListener('DOMContentLoaded', function () {
             pageData.devices = {};
         }
 
-        if (result.trees) renderTrees(result.trees);
+        if (result.trees) {
+            renderTrees(result.trees);
+        }
         resetInterface();
     }
 

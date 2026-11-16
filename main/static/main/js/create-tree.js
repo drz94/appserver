@@ -1,7 +1,6 @@
 (function (global) {
     'use strict';
 
-    // ---------- Утилита: экранирование HTML ----------
     function escapeHtml(str) {
         if (str == null) return '';
         return String(str)
@@ -12,68 +11,105 @@
             .replace(/'/g,  '&#39;');
     }
 
-    // ---------- Генерация HTML-дерева ----------
-    function buildHtml(treeData, objType, opts) {
-        const options = Object.assign({
-            openAll:   false,
-            emptyText: 'Тут пусто',
-        }, opts || {});
+    // Внутренний кеш: единственный источник истины для open-состояния.
+    // Заполняется при первом render() и обновляется на toggle.
+    const openState = { cats: new Set(), subcats: new Set() };
 
+    function catKey(name)          { return `cat:${name}`; }
+    function subcatKey(cat, sub)   { return `sub:${cat}::${sub}`; }
+
+    function isCatOpen(name)       { return openState.cats.has(name); }
+    function isSubcatOpen(cat, sub){ return openState.subcats.has(`${cat}::${sub}`); }
+
+    // ---------- Рендер ----------
+    function buildHtml(treeData, objType, opts) {
+        const options = Object.assign({ emptyText: 'Тут пусто' }, opts || {});
         const entries = Object.entries(treeData || {});
+
         if (!entries.length) {
             return `<div class="welcome-message">${escapeHtml(options.emptyText)}</div>`;
         }
 
-        const openAttr = options.openAll ? ' open' : '';
-
-        return entries.map(([catName, subcats]) => `
-            <details class="tree-cat"${openAttr}>
-                <summary>${escapeHtml(catName)}</summary>
-                ${Object.entries(subcats || {}).map(([subcatName, items]) => `
-                    <details class="tree-subcat"${openAttr}>
-                        <summary>${escapeHtml(subcatName)}</summary>
-                        ${(items || []).map(item => `
-                            <div class="tree-leaf"
-                                 data-type="${escapeHtml(objType)}"
-                                 data-id="${escapeHtml(item.id)}"
-                                 tabindex="0">
-                                <span class="tree-leaf-title">${escapeHtml(item.title)}</span>
-                            </div>
-                        `).join('')}
-                    </details>
-                `).join('')}
-            </details>
-        `).join('');
+        return entries.map(([catName, subcats]) => {
+            const catOpen = isCatOpen(catName) ? ' open' : '';
+            return `
+                <details class="tree-cat"${catOpen} data-cat="${escapeHtml(catName)}">
+                    <summary>${escapeHtml(catName)}</summary>
+                    ${Object.entries(subcats || {}).map(([subcatName, items]) => {
+                        const subOpen = isSubcatOpen(catName, subcatName) ? ' open' : '';
+                        return `
+                            <details class="tree-subcat"${subOpen}
+                                     data-cat="${escapeHtml(catName)}"
+                                     data-subcat="${escapeHtml(subcatName)}">
+                                <summary>${escapeHtml(subcatName)}</summary>
+                                ${(items || []).map(item => `
+                                    <div class="tree-leaf"
+                                         data-type="${escapeHtml(objType)}"
+                                         data-id="${escapeHtml(item.id)}"
+                                         tabindex="0">
+                                        <span class="tree-leaf-title">${escapeHtml(item.title)}</span>
+                                    </div>
+                                `).join('')}
+                            </details>
+                        `;
+                    }).join('')}
+                </details>
+            `;
+        }).join('');
     }
 
-    // ---------- Рендер в контейнеры ----------
+    function bindToggleHandlers(container) {
+        // Один listener на контейнер — ловим toggle bubbling
+        if (container.__treeToggleBound) return;
+        container.__treeToggleBound = true;
+
+        container.addEventListener('toggle', (e) => {
+            const details = e.target;
+            if (!details.matches('details.tree-cat, details.tree-subcat')) return;
+
+            const isOpen = details.open;
+            const cat    = details.dataset.cat;
+            const sub    = details.dataset.subcat;
+
+            if (details.classList.contains('tree-cat')) {
+                if (isOpen) openState.cats.add(cat);
+                else        openState.cats.delete(cat);
+            } else {
+                if (isOpen) openState.subcats.add(`${cat}::${sub}`);
+                else        openState.subcats.delete(`${cat}::${sub}`);
+            }
+        }, true); // capture — toggle не всплывает, ловим в capture-фазе
+    }
+
     function render(trees, types) {
         if (!trees) return;
         const list = types || ['devices', 'components'];
 
         list.forEach(type => {
-            const key = type === 'devices' ? 'devices_tree' : 'component_tree';
+            const key       = type === 'devices' ? 'devices_tree' : 'component_tree';
             const objType   = type === 'devices' ? 'device' : 'component';
             const container = document.getElementById(`tab-${type}`);
 
-            if (container && trees[key]) {
-                container.innerHTML = buildHtml(trees[key], objType);
+            if (!container || !trees[key]) return;
+
+              if (!container.__treeRendered) {
+                container.querySelectorAll('details.tree-cat[open]').forEach(el => {
+                    const cat = el.dataset.cat || el.querySelector('summary')?.textContent.trim();
+                    if (cat) openState.cats.add(cat);
+                });
+                container.querySelectorAll('details.tree-subcat[open]').forEach(el => {
+                    const sub = el.dataset.subcat || el.querySelector('summary')?.textContent.trim();
+                    const cat = el.dataset.cat || el.parentElement?.closest('details.tree-cat')?.querySelector('summary')?.textContent.trim();
+                    if (cat && sub) openState.subcats.add(`${cat}::${sub}`);
+                });
+                container.__treeRendered = true;
             }
+
+            container.innerHTML = buildHtml(trees[key], objType);
+            bindToggleHandlers(container);
         });
     }
 
-    // ---------- Подсветка узла дерева ----------
-    /**
-     * Подсвечивает узел с указанным типом и ID.
-     * Опционально переключает вкладку (если передан selectorForTab).
-     *
-     * @param {string} type      — 'device' | 'component'
-     * @param {number|string} id — ID узла
-     * @param {Object} [opts]
-     *   - tabSelector: '.tree-tab[data-tab="devices"]' — если нужно кликнуть по табу
-     *   - panelSelector: '.sidebar-panel' — где искать .tree-leaf (default 'body')
-     *   - scroll: true — прокрутить к узлу (default true)
-     */
     function highlight(type, id, opts) {
         const options = Object.assign({
             tabSelector:   null,
@@ -81,31 +117,32 @@
             scroll:        true,
         }, opts || {});
 
-        // Переключаем вкладку (если нужно)
         if (options.tabSelector) {
             const tabBtn = document.querySelector(options.tabSelector);
-            if (tabBtn && !tabBtn.classList.contains('active')) {
-                tabBtn.click();
-            }
+            if (tabBtn && !tabBtn.classList.contains('active')) tabBtn.click();
         }
 
         const panel = document.querySelector(options.panelSelector);
         if (!panel) return;
 
-        // Снимаем активный класс со всех узлов
         panel.querySelectorAll('.tree-leaf')
             .forEach(d => d.classList.remove('active'));
 
-        // Ищем нужный узел
         const treeNode = panel.querySelector(
             `.tree-leaf[data-type="${type}"][data-id="${String(id)}"]`
         );
 
         if (treeNode) {
-            // Раскрываем все родительские <details>
             let parent = treeNode.closest('details');
             while (parent) {
                 parent.open = true;
+
+                // Синхронизируем openState: highlight раскрывает ветку
+                const cat = parent.dataset.cat;
+                const sub = parent.dataset.subcat;
+                if (sub) openState.subcats.add(`${cat}::${sub}`);
+                else if (cat) openState.cats.add(cat);
+
                 parent = parent.parentElement?.closest('details');
             }
 
@@ -117,11 +154,5 @@
         }
     }
 
-    // ---------- Экспорт ----------
-    global.createTree = {
-        escapeHtml,
-        buildHtml,
-        render,
-        highlight,
-    };
+    global.createTree = { escapeHtml, buildHtml, render, highlight};
 })(window);

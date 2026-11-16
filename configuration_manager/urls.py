@@ -7,6 +7,7 @@ app_name = 'configuration_manager'
 
 urlpatterns = [
     path('', views.configuration_manager_home, name='home'),
-    path('edit-device/', views.edit_device, name='edit_device'),
-    path('delete-device/', views.delete_device, name='delete_device'),
+    path('create-config/', views.create_config, name='create_config'),
+    path('edit-config/',   views.edit_config,   name='edit_config'),
+    path('delete-config/', views.delete_config, name='delete_config'),
 ]

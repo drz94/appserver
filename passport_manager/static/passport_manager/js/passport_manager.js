@@ -176,7 +176,13 @@ document.addEventListener('DOMContentLoaded', function () {
         };
         return true;
     }
+    function formatEntityTitle(values, fallbackTitle = 'Без названия') {
+        const shortName   = (values?.short_name || '').trim();
+        const designation = (values?.designation || '').trim();
 
+        if (shortName && designation) return `${shortName} [${designation}]`;
+        return shortName || designation || fallbackTitle;
+    }
     function selectItem(type, id, options = {}) {
         const entry = getEntry(type, id);
         if (!entry) {
@@ -200,7 +206,7 @@ document.addEventListener('DOMContentLoaded', function () {
             relations:            (entry.relations      || []).map(r => ({ ...r })),
         };
 
-        baseEntityName = entry.panel_title || 'Без названия';
+        baseEntityName = formatEntityTitle(entry.values, entry.panel_title);
         const typeStr  = type === 'device' ? 'прибора' : 'компонента';
         baseTitle      = `Паспорт ${typeStr}: ${baseEntityName}`;
 
@@ -256,7 +262,7 @@ document.addEventListener('DOMContentLoaded', function () {
         });
         if (!result) return;
 
-        const newTitle = result.panel_title || baseEntityName;
+        const newTitle = formatEntityTitle(payload.values, result.panel_title || baseEntityName);
 
         bucket(currentType)[currentId] = {
             panel_title: newTitle,
@@ -364,7 +370,36 @@ document.addEventListener('DOMContentLoaded', function () {
             },
         });
     }
+    // =======================================================================
+    // Живой поиск по дереву
+    // =======================================================================
+    const searchInput = document.getElementById('treeSearchInput');
+    const searchClear = document.getElementById('treeSearchClear');
 
+    if (searchInput) {
+        const applySearch = () => {
+            const val = searchInput.value;
+            if (searchClear) searchClear.hidden = !val;
+            window.createTree.filter(val, '.sidebar-panel');
+        };
+
+        searchInput.addEventListener('input', applySearch);
+
+        searchInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                searchInput.value = '';
+                applySearch();
+            }
+        });
+
+        if (searchClear) {
+            searchClear.addEventListener('click', () => {
+                searchInput.value = '';
+                applySearch();
+                searchInput.focus();
+            });
+        }
+    }
     // =======================================================================
     // 8. Создание нового объекта
     // =======================================================================

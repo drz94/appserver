@@ -12,21 +12,18 @@
 {% endblock %}
 
 {% block body %}
-<div class="panels">
 {% csrf_token %}
-    <section class="panel sidebar-panel">
-        <div class="panel-header">Изделия</div>
-        <ul class="devices-list">
-            {% for device_name, device_data in devices.items %}
-            <li class="list-item" data-device-key="{{ device_name }}">
-                <span class="list-item-title">{{ device_name }}</span>
-            </li>
-            {% endfor %}
-        </ul>
-        <div id="empty-list-msg" class="welcome-message" style="display: {% if devices %}none{% else %}flex{% endif %};">
-            Тут пусто
+<div class="panels">
+    <!-- Левая панель -->
+    <div class="panel sidebar-panel">
+        <div class="panel-header">
+            <span>Конфигурации</span>
         </div>
-    </section>
+
+        <div class="tree-panel active" id="tab-devices">
+            {% include 'main/tree.html' with tree_data=devices_tree obj_type='device' %}
+        </div>
+    </div>
 
     <section class="panel main-panel">
         <div class="panel-header" id="device-config-form-title">Начало работы
@@ -76,7 +73,14 @@
 {% endblock %}
 
 {% block extra_js %}
-    {{ devices|json_script:"devices-data" }}
-    {{ devices_schema|json_script:"devices-schema" }}
-    <script src="{% static 'configuration_manager/js/configuration_manager.js' %}?v=2"></script>
+    {{ configs_data|json_script:"configs-data" }}
+    {{ available_devices|json_script:"available-devices" }}
+<script id="cm-urls" type="application/json">
+{
+    "create_config": "{% url 'configuration_manager:create_config' %}",
+    "edit_config":   "{% url 'configuration_manager:edit_config' %}",
+    "delete_config": "{% url 'configuration_manager:delete_config' %}"
+}
+</script>
+    <script src="{% static 'configuration_manager/js/configuration_manager.js' %}"></script>
 {% endblock %}

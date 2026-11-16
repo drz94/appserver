@@ -255,7 +255,74 @@ body {
     font-size: var(--font-size-common);
 }
 
+/* Модификатор для поля поиска на базе .btn */
+.btn.header-search {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    background: #fff;
+    color: var(--primary-color);
+    padding: 10px 28px 10px 15px; /* ← зарезервировали 28px справа под крестик */
+    cursor: text;
+}
 
+.btn.header-search:focus-within {
+    box-shadow: 0 5px 15px var(--accent-color);
+}
+
+.header-search-icon {
+    flex-shrink: 0;
+    margin-right: 8px;
+    opacity: 0.7;
+    pointer-events: none;
+}
+
+.header-search-input {
+    border: none;
+    outline: none;
+    background: transparent;
+    color: var(--primary-color);
+    font-family: inherit;
+    font-size: var(--font-size-common);
+    width: 100px;
+    padding: 0;
+}
+
+.header-search-input::placeholder {
+    color: var(--primary-color);
+    opacity: 0.5;
+}
+
+.header-search-clear {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: transparent;
+    border: none;
+    color: var(--primary-color);
+    cursor: pointer;
+    padding: 0;
+    opacity: 0.5;
+    transition: opacity 0.15s ease, background-color 0.15s ease;
+}
+
+.header-search-clear[hidden] {
+    display: inline-flex;
+    visibility: hidden;
+    pointer-events: none;
+}
+
+.header-search-clear:hover {
+    opacity: 1;
+    background: rgba(0, 0, 0, 0.08);
+}
 /* ==========================================================================
    8. СЛУЖЕБНЫЕ СОСТОЯНИЯ И ПОДВАЛ
    ========================================================================== */

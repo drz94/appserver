@@ -81,6 +81,51 @@
         }, true); // capture — toggle не всплывает, ловим в capture-фазе
     }
 
+    // Фильтрация дерева по тексту (ищет по short_name и designation)
+    function filter(query, panelSelector = '.sidebar-panel') {
+        const panel = document.querySelector(panelSelector);
+        if (!panel) return;
+
+        const q = (query || '').trim().toLowerCase();
+
+        // 1. Если поиск пустой — показываем всё и возвращаем исходное состояние папок (openState)
+        if (!q) {
+            panel.querySelectorAll('.tree-leaf, .tree-subcat, .tree-cat').forEach(el => {
+                el.style.display = '';
+            });
+            panel.querySelectorAll('details.tree-cat').forEach(cat => {
+                cat.open = isCatOpen(cat.dataset.cat);
+            });
+            panel.querySelectorAll('details.tree-subcat').forEach(sub => {
+                sub.open = isSubcatOpen(sub.dataset.cat, sub.dataset.subcat);
+            });
+            return;
+        }
+
+        // 2. Фильтруем конечные элементы (.tree-leaf)
+        panel.querySelectorAll('.tree-leaf').forEach(leaf => {
+            const text = leaf.textContent.toLowerCase();
+            leaf.style.display = text.includes(q) ? '' : 'none';
+        });
+
+        // 3. Скрываем пустые подкатегории и раскрываем те, где есть совпадения
+        panel.querySelectorAll('details.tree-subcat').forEach(sub => {
+            const hasVisible = Array.from(sub.querySelectorAll('.tree-leaf'))
+                .some(leaf => leaf.style.display !== 'none');
+            sub.style.display = hasVisible ? '' : 'none';
+            if (hasVisible) sub.open = true;
+        });
+
+        // 4. Скрываем пустые категории верхнего уровня и раскрываем те, где есть совпадения
+        panel.querySelectorAll('details.tree-cat').forEach(cat => {
+            const hasVisible = Array.from(cat.querySelectorAll('.tree-leaf'))
+                .some(leaf => leaf.style.display !== 'none');
+            cat.style.display = hasVisible ? '' : 'none';
+            if (hasVisible) cat.open = true;
+        });
+    }
+
+
     function render(trees, types) {
         if (!trees) return;
         const list = types || ['devices', 'components'];
@@ -154,5 +199,5 @@
         }
     }
 
-    global.createTree = { escapeHtml, buildHtml, render, highlight};
+    global.createTree = { escapeHtml, buildHtml, render, highlight, filter };
 })(window);

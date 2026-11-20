@@ -18,7 +18,7 @@ from .constants import (
 class PassportTemplateRowInline(admin.TabularInline):
     model = PassportTemplateRow
     extra = 0
-    fields = ('order', 'operation', 'content', 'norm')
+    fields = ('order', 'operation', 'content', 'norm', 'responsible_role')
     ordering = ('order', 'id')
 
 

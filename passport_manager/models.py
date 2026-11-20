@@ -1,12 +1,73 @@
 #passport_manager/models.py
 from django.db import models
+from django import forms
+from django.apps import apps
 from .constants import (
     COMPONENT_CATEGORY_CHOICES,
     COMPONENT_SUBCATEGORY_CHOICES,
     DEVICE_CATEGORY_CHOICES,
     DEVICE_SUBCATEGORY_CHOICES,
 )
+##вспомогательный класс
+from django import forms
+from django.apps import apps
+from django.core.exceptions import ValidationError
+from django.db import models
 
+
+class ModelChoiceCharField(models.CharField):
+    """CharField, который берёт choices из атрибута другой модели.
+
+    Хранит source_model, choices_attr, limit_choices_to.
+    Валидирует значение по списку допустимых choices.
+    """
+
+    def __init__(self, source_model, choices_attr="ROLE_CHOICES",
+                 limit_choices_to=None, *args, **kwargs):
+        self.source_model = source_model
+        self.choices_attr = choices_attr
+        self.limit_choices_to = limit_choices_to or {}
+        super().__init__(*args, **kwargs)
+
+    def get_filtered_choices(self):
+        model = apps.get_model(self.source_model)
+        all_choices = getattr(model, self.choices_attr, [])
+        allowed = self.limit_choices_to.get("role__in")
+
+        result = []
+        for code, label in all_choices:
+            if allowed is not None and code not in allowed:
+                continue
+            result.append((code, str(label)))
+        return result
+
+    def validate(self, value, model_instance):
+        super().validate(value, model_instance)
+        if value in ("", None):
+            return
+        valid_codes = [code for code, _ in self.get_filtered_choices()]
+        if value not in valid_codes:
+            raise ValidationError(
+                f"Недопустимое значение «{value}» для поля {self.verbose_name}"
+            )
+
+    def formfield(self, **kwargs):
+        defaults = {
+            "form_class": forms.TypedChoiceField,
+            "choices": [("", "---------")] + self.get_filtered_choices(),
+            "coerce": str,
+            "empty_value": "",
+        }
+        defaults.update(kwargs)
+        return super().formfield(**defaults)
+
+    def deconstruct(self):
+        name, path, args, kwargs = super().deconstruct()
+        kwargs["source_model"] = self.source_model
+        kwargs["choices_attr"] = self.choices_attr
+        if self.limit_choices_to:
+            kwargs["limit_choices_to"] = self.limit_choices_to
+        return name, path, args, kwargs
 
 class PassportTemplate(models.Model):
     """
@@ -57,11 +118,28 @@ class PassportTemplateRow(models.Model):
         related_name='rows',
         verbose_name="Шаблон",
     )
-    order     = models.PositiveIntegerField("№ п/п", default=1)
+    order     = models.CharField("№ оп.", default=1, max_length=4)
     operation = models.CharField("Наименование операции", max_length=200)
     content   = models.CharField("Содержание операции", max_length=500, blank=True)
     norm      = models.CharField("Значение по документации", max_length=200, blank=True, default='Соотв')
-
+    responsible_role = ModelChoiceCharField(
+        source_model="staff.Employee",
+        max_length=20,
+        blank=True,
+        default="",
+        verbose_name="Исполнитель",
+        limit_choices_to={
+            "role__in": [
+                "assembler_pcb",
+                "assembler_mech",
+                "assembler_dev",
+                "tester",
+                "optics",
+                "btk",
+                "master",
+            ]
+        },
+    )
     class Meta:
         verbose_name = "Строку паспорта"
         verbose_name_plural = "Строки паспорта"
@@ -150,3 +228,4 @@ class ComponentTemplate(models.Model):
 
     def __str__(self):
         return self.short_name or self.designation
+

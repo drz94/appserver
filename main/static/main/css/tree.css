@@ -33,7 +33,7 @@
     position: absolute;
     top: 0;
     bottom: 6px;
-    left: 7px;
+    left: 14px;
     border-left: 1px solid var(--accent-color);
     opacity: 0.4;
 }
@@ -64,9 +64,9 @@
 .tree-cat > summary::before,
 .tree-subcat > summary::before {
     content: "›";
+    font-style: normal;
     display: inline-block;
     flex-shrink: 0;
-    font-size: 1.15em;
     line-height: 1;
     color: var(--accent-color);
     width: 16px;
@@ -92,7 +92,7 @@
     align-items: center;
     justify-content: space-between;
     padding: 5px 8px;
-    margin-left: 16px;
+    margin-left: 23px;
     margin-bottom: 2px;
     cursor: pointer;
     border-radius: var(--item-radius);
@@ -108,7 +108,7 @@
     position: absolute;
     top: 0;
     bottom: 0;
-    left: -9px;
+    left: -8px;
     border-left: 1px solid var(--accent-color);
     opacity: 0.4;
 }

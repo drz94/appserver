@@ -3,7 +3,7 @@
     min-width: 0;
     height: 36px;
     padding: 0 12px;
-    background-color: var(--input-bg-active);
+    background-color: var(--input-active);
     border: none;
     border-radius: 6px;
     color: var(--primary-color);
@@ -12,7 +12,7 @@
 }
 
 select.form-control {
-    background-color: var(--input-bg-active);
+    background-color: var(--input-active);
 }
 
 /* Стрелка для всех активных выпадающих списков */
@@ -53,4 +53,73 @@ select.form-control:disabled {
 }
 .form-control:focus {
     outline: none;
+}
+
+/* ==========================================================================
+   СВОРАЧИВАЕМЫЕ СЕКЦИИ ФОРМЫ (COLLAPSIBLE SECTIONS)
+   ========================================================================== */
+.form-section {
+    margin-bottom: 20px;
+    border-bottom: 2px solid var(--accent-color);
+    padding-bottom: 16px;
+}
+
+.form-section:last-child {
+    border-bottom: none;
+    margin-bottom: 0;
+}
+
+.form-section-header {
+    list-style: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between; /* текст слева, стрелка справа */
+    padding: 8px 4px;
+    font-size: var(--font-size-header, 1.1rem);
+    font-weight: bold;
+    font-style: italic;
+    color: var(--text-color);
+    cursor: pointer;
+    user-select: none;
+    transition: color 0.15s ease;
+}
+
+.form-section-header::-webkit-details-marker {
+    display: none;
+}
+
+.form-section-header:hover {
+    color: var(--accent-color);
+}
+
+/* Стрелка справа */
+.form-section-header::after {
+    content: "";
+    width: 7px;
+    height: 7px;
+    flex-shrink: 0;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(-45deg); /* смотрит вправо в закрытом состоянии */
+    transition: transform 0.2s ease;
+    margin-right: 6px;
+    opacity: 0.8;
+}
+
+.form-section[open] > .form-section-header::after {
+    transform: rotate(45deg); /* поворачивается вниз, когда секция открыта */
+}
+
+.form-section-body {
+    padding-top: 12px;
+}
+
+input[type="number"].form-control:disabled::-webkit-inner-spin-button,
+input[type="number"].form-control:disabled::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+input[type="number"].form-control:disabled {
+    -moz-appearance: textfield;
 }

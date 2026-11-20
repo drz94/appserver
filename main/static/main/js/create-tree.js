@@ -21,9 +21,59 @@
     function isCatOpen(name)       { return openState.cats.has(name); }
     function isSubcatOpen(cat, sub){ return openState.subcats.has(`${cat}::${sub}`); }
 
+    // Вспомогательная рекурсивная отрисовка для нового формата (branch / leaf)
+    function renderBranchChildren(children, objType, depth, parentCat) {
+        return children.map(node => {
+            if (node.type === 'leaf') {
+                return `
+                    <div class="tree-leaf"
+                         data-type="${escapeHtml(objType)}"
+                         data-id="${escapeHtml(node.id)}"
+                         tabindex="0">
+                        <span class="tree-leaf-title">${escapeHtml(node.title)}</span>
+                    </div>
+                `;
+            }
+
+            // Уровень 0 -> tree-cat, глубже -> tree-subcat (чтобы работал поиск и openState)
+            if (depth === 0) {
+                const catName = node.title;
+                const catOpen = isCatOpen(catName) ? ' open' : '';
+                return `
+                    <details class="tree-cat"${catOpen} data-cat="${escapeHtml(catName)}">
+                        <summary>${escapeHtml(catName)}</summary>
+                        ${renderBranchChildren(node.children || [], objType, depth + 1, catName)}
+                    </details>
+                `;
+            }
+
+            const subcatName = node.title;
+            const subOpen = isSubcatOpen(parentCat, subcatName) ? ' open' : '';
+            return `
+                <details class="tree-subcat"${subOpen}
+                         data-cat="${escapeHtml(parentCat)}"
+                         data-subcat="${escapeHtml(subcatName)}">
+                    <summary>${escapeHtml(subcatName)}</summary>
+                    ${renderBranchChildren(node.children || [], objType, depth + 1, parentCat)}
+                </details>
+            `;
+        }).join('');
+    }
+
     // ---------- Рендер ----------
     function buildHtml(treeData, objType, opts) {
-        const options = Object.assign({ emptyText: 'Тут пусто' }, opts || {});
+        const options = Object.assign({ emptyText: 'Изделия не созданы' }, opts || {});
+
+        // 1. Новый формат дерева: { type: "branch", children: [...], empty_message: "..." }
+        if (treeData && treeData.type === 'branch' && Array.isArray(treeData.children)) {
+            const emptyText = treeData.empty_message || options.emptyText;
+            if (treeData.children.length === 0) {
+                return `<div class="welcome-message">${escapeHtml(emptyText)}</div>`;
+            }
+            return renderBranchChildren(treeData.children, objType, 0, '');
+        }
+
+        // 2. Старый формат дерева: { "Категория": { "Прибор": [ ... ] } }
         const entries = Object.entries(treeData || {});
 
         if (!entries.length) {
@@ -126,18 +176,31 @@
     }
 
 
-    function render(trees, types) {
+    function render(trees, targets) {
         if (!trees) return;
-        const list = types || ['devices', 'components'];
+        const list = targets || ['devices', 'components'];
 
-        list.forEach(type => {
-            const key       = type === 'devices' ? 'devices_tree' : 'component_tree';
-            const objType   = type === 'devices' ? 'device' : 'component';
-            const container = document.getElementById(`tab-${type}`);
+        list.forEach(target => {
+            let container = null;
+            let treeData  = null;
+            let objType   = 'device';
 
-            if (!container || !trees[key]) return;
+            if (typeof target === 'object' && target !== null) {
+                // Новый формат: render(treeRoot, [{ containerId: 'tab-devices', objType: 'device' }])
+                container = document.getElementById(target.containerId);
+                objType   = target.objType || 'device';
+                treeData  = target.key ? trees[target.key] : trees;
+            } else {
+                // Старый формат: render(trees, ['devices', 'components'])
+                const key = target === 'devices' ? 'devices_tree' : 'component_tree';
+                objType   = target === 'devices' ? 'device' : 'component';
+                container = document.getElementById(`tab-${target}`);
+                treeData  = trees[key];
+            }
 
-              if (!container.__treeRendered) {
+            if (!container || !treeData) return;
+
+            if (!container.__treeRendered) {
                 container.querySelectorAll('details.tree-cat[open]').forEach(el => {
                     const cat = el.dataset.cat || el.querySelector('summary')?.textContent.trim();
                     if (cat) openState.cats.add(cat);
@@ -150,7 +213,7 @@
                 container.__treeRendered = true;
             }
 
-            container.innerHTML = buildHtml(trees[key], objType);
+            container.innerHTML = buildHtml(treeData, objType);
             bindToggleHandlers(container);
         });
     }
@@ -198,6 +261,100 @@
             }
         }
     }
+    function bindTabs({
+        tabSelector   = '.tree-tab',
+        panelSelector = '.tree-panel',
+    } = {}) {
+        const tabs = document.querySelectorAll(tabSelector);
+        if (!tabs.length) return;
 
-    global.createTree = { escapeHtml, buildHtml, render, highlight, filter };
+        tabs.forEach(tab => {
+            tab.addEventListener('click', () => {
+                document.querySelectorAll(`${tabSelector}, ${panelSelector}`)
+                    .forEach(el => el.classList.remove('active'));
+                tab.classList.add('active');
+
+                const targetPanel = document.getElementById(`tab-${tab.dataset.tab}`);
+                if (targetPanel) targetPanel.classList.add('active');
+            });
+        });
+    }
+
+    // 2. Живой поиск по дереву (#treeSearchInput + #treeSearchClear)
+    function bindTreeSearch({
+        inputId       = 'treeSearchInput',
+        clearId       = 'treeSearchClear',
+        panelSelector = '.sidebar-panel',
+    } = {}) {
+        const searchInput = document.getElementById(inputId);
+        const searchClear = document.getElementById(clearId);
+        if (!searchInput) return;
+
+        const applySearch = () => {
+            const val = searchInput.value;
+            if (searchClear) searchClear.hidden = !val;
+            if (global.createTree?.filter) {
+                global.createTree.filter(val, panelSelector);
+            }
+        };
+
+        searchInput.addEventListener('input', applySearch);
+
+        searchInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                searchInput.value = '';
+                applySearch();
+            }
+        });
+
+        if (searchClear) {
+            searchClear.addEventListener('click', () => {
+                searchInput.value = '';
+                applySearch();
+                searchInput.focus();
+            });
+        }
+    }
+
+    // Единая точка инициализации всех стандартных контролов страницы
+    function initAll(options = {}) {
+        bindTabs(options.tabs);
+        bindTreeSearch(options.search);
+    }
+    function bindSelection({
+        panelSelector = '.sidebar-panel',
+        canLeave = async () => true,
+        onSelect = async () => {},
+    } = {}) {
+        const panel = document.querySelector(panelSelector);
+        if (!panel || panel.__treeSelectBound) return;
+        panel.__treeSelectBound = true;
+
+        panel.addEventListener('click', async (e) => {
+            const item = e.target.closest('.tree-leaf');
+            if (!item || item.classList.contains('active')) return;
+
+            const allowed = await canLeave();
+            if (!allowed) return;
+
+            const type = item.dataset.type;
+            const id   = item.dataset.id;
+
+            const ok = await onSelect(type, id, item);
+            if (ok !== false) {
+                panel.querySelectorAll('.tree-leaf')
+                    .forEach(d => d.classList.remove('active'));
+                item.classList.add('active');
+            }
+        });
+    }
+    global.createTree = {
+        escapeHtml,
+        buildHtml,
+        render,
+        highlight,
+        filter,
+        bindSelection,
+        initAll,
+    };
 })(window);

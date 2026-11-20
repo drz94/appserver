@@ -25,9 +25,9 @@
 }
 
 .pm-audit-divider {
-    height: 1px;
+    height: 2px;
     background: var(--accent-color);
-    opacity: 0.4;
+    opacity: 1.0;
     margin: 18px 0;
 }
 

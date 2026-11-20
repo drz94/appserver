@@ -1,7 +1,5 @@
 /* ==========================================================================
    УНИВЕРСАЛЬНЫЕ ТАБЛИЦЫ (Data Tables)
-   Используется в passport_manager, configuration_manager, production, ...
-   Зависимости: переменные из theme.css
    ========================================================================== */
 
 .data-table-header {
@@ -19,6 +17,7 @@
     box-shadow: var(--common-shadow);
     font-size: var(--font-size-common);
     position: relative;
+    table-layout: fixed;
 }
 
 /* --- Заголовки --- */
@@ -29,63 +28,62 @@
     font-weight: 600;
     text-align: left;
     vertical-align: middle;
-    padding: 12px 14px;
+    padding: 10px 12px;
     border-right: 1px solid var(--color-table-border);
     border-bottom: 1px solid var(--color-table-border);
 }
 
-/* Последняя колонка в шапке — без правой границы */
+.data-table thead th:first-child {
+    border-top-left-radius: calc(var(--item-radius) - 1px);
+    text-align: center;
+    padding: 10px 4px;
+}
+
 .data-table thead th:last-child {
+    border-top-right-radius: calc(var(--item-radius) - 1px);
     border-right: none;
 }
 
-/* --- Ячейки --- */
+/* --- Ячейки (по умолчанию всё выравнивается по левому краю) --- */
 .data-table tbody td {
-    background-color: var(--input-bg-active);
+    background-color: var(--input-active);
     color: var(--primary-color);
+    text-align: left;
+    vertical-align: middle;
     padding: 0;
-    vertical-align: top;
     border-right: 1px solid var(--color-table-border);
     border-bottom: 1px solid var(--color-table-border);
     position: relative;
-    transition: background-color 0.15s ease;
+    height: 40px;
+    box-sizing: border-box;
+    word-wrap: break-word;
 }
 
-/* Последняя колонка в строке — без правой границы */
 .data-table tbody td:last-child {
     border-right: none;
 }
 
-/* Последняя строка — без нижней границы */
+/* Скругления нижних углов таблицы */
 .data-table tbody tr:last-child td {
     border-bottom: none;
 }
-
-/* --- Focus --- */
-.data-table tbody td:focus-within {
-    outline: 2px solid var(--accent-color);
-    outline-offset: -2px;
-    z-index: 2;
+.data-table tbody tr:last-child td:first-child {
+    border-bottom-left-radius: calc(var(--item-radius) - 1px);
+}
+.data-table tbody tr:last-child td:last-child {
+    border-bottom-right-radius: calc(var(--item-radius) - 1px);
 }
 
-/* --- Отступы для ячеек без инпутов --- */
-.data-table tbody td:first-child,
-.data-table tbody td:not(:has(input, select, textarea)) {
-    padding: 10px 12px;
-    vertical-align: middle;
-}
-
-.data-table tbody td:first-child {
-    text-align: center;
-}
-
-/* --- Поля внутри таблицы --- */
+/* --- Единый стиль для ВСЕХ элементов внутри ячеек (текст, инпуты, селекты, ссылки) --- */
+.data-table td > span,
 .data-table td input,
 .data-table td select,
-.data-table td textarea {
+.data-table td textarea,
+.data-table td a.table-item-link {
     width: 100%;
     min-height: 40px;
-    padding: 10px 12px;
+    padding: 9px 12px;
+    margin: 0;
     border: none;
     border-radius: 0;
     background: transparent;
@@ -93,9 +91,38 @@
     font-family: inherit;
     font-size: var(--font-size-common);
     line-height: 1.4;
-    display: block;
+    text-align: left;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
 }
 
+/* Textarea оставляем блочным для корректного авторасширения по высоте */
+.data-table td textarea {
+    display: block;
+    resize: none;
+    overflow: hidden;
+}
+
+/* Компенсируем встроенный браузерный отступ текста внутри <select> */
+.data-table td select {
+    padding-left: 8px;
+}
+
+/* Ссылки перехода к связанным объектам */
+.data-table td a.table-item-link {
+    text-decoration: underline;
+    text-decoration-color: var(--primary-color);
+    text-underline-offset: 4px;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.data-table td a.table-item-link:hover {
+    color: #fff;
+}
+
+/* Убираем рамки при фокусе */
 .data-table td input:focus,
 .data-table td select:focus,
 .data-table td textarea:focus {
@@ -104,56 +131,35 @@
     background: transparent;
 }
 
-/* --- Скругления углов --- */
-.data-table thead th:first-child {
-    border-top-left-radius: calc(var(--item-radius) - 1px);
-}
-.data-table thead th:last-child {
-    border-top-right-radius: calc(var(--item-radius) - 1px);
-}
-.data-table tbody tr:last-child td:first-child {
-    border-bottom-left-radius: calc(var(--item-radius) - 1px);
-}
-.data-table tbody tr:last-child td:last-child,
-.data-table tbody tr:last-child td:last-child input,
-.data-table tbody tr:last-child td:last-child select,
-.data-table tbody tr:last-child td:last-child textarea {
-    border-bottom-right-radius: calc(var(--item-radius) - 1px);
+/* --- Центрирование только первого столбца и его содержимого --- */
+.data-table td.col-first {
+    text-align: center;
 }
 
-.data-table thead th,
-.data-table tbody td {
-    background-clip: padding-box;
+.data-table td.col-first > span,
+.data-table td.col-first > a.table-item-link {
+    justify-content: center;
+    padding: 9px 4px;
 }
 
-/* --- Disabled строки --- */
-.data-table tbody tr:has(td input:disabled) td,
-.data-table tbody tr:has(td select:disabled) td,
-.data-table tbody tr:has(td textarea:disabled) td {
-    background-color: var(--color-disabled-row-bg);
-    color: var(--color-disabled-row-text);
+.data-table td.col-first input,
+.data-table td.col-first textarea,
+.data-table td.col-first select {
+    text-align: center;
+    padding: 9px 4px;
+    height: 40px;
 }
 
-.data-table td input:disabled,
-.data-table td select:disabled,
-.data-table td textarea:disabled {
-    background-color: transparent;
-    color: var(--color-disabled-row-text);
-    opacity: 1;
-    cursor: default;
-}
-
-/* --- Floating кнопки (+ / ×) --- */
+/* --- Кнопки + и X --- */
 .table-row-actions-btn {
     position: absolute;
     right: 5px;
     bottom: 5px;
     display: flex;
-    flex-direction: column;
+    flex-direction: row;
     gap: 4px;
     opacity: 0;
     pointer-events: none;
-    transition: opacity 0.15s;
     z-index: 10;
 }
 
@@ -164,8 +170,8 @@
 }
 
 .row-actions-btn {
-    width: 14px;
-    height: 14px;
+    width: 18px;
+    height: 18px;
     font-size: 14px;
     padding: 0;
     line-height: 1;
@@ -181,9 +187,27 @@
 .row-actions-btn--add { background: var(--color-btn-save); }
 .row-actions-btn--del { background: var(--color-btn-delete); }
 
+/* --- Disabled строки (режим просмотра) --- */
+.data-table tbody tr:has(td input:disabled) td,
+.data-table tbody tr:has(td select:disabled) td,
+.data-table tbody tr:has(td textarea:disabled) td,
+.data-table tbody tr:has(td a.table-item-link) td {
+    background-color: var(--color-disabled-row-bg);
+    color: var(--color-disabled-row-text);
+}
+
+.data-table td input:disabled,
+.data-table td select:disabled,
+.data-table td textarea:disabled {
+    background-color: transparent;
+    color: var(--color-disabled-row-text);
+    opacity: 1;
+    cursor: default;
+}
+
 /* --- Пустая заглушка --- */
 .data-table-empty {
-    min-height: var(--item-height);
+    min-height: 40px;
     background-color: var(--primary-color);
     border-radius: var(--item-radius);
     box-shadow: var(--common-shadow);
@@ -193,4 +217,14 @@
     justify-content: space-between;
     color: #fff;
     font-size: var(--font-size-common);
+}
+
+/* --- Полное отключение анимаций внутри таблиц --- */
+.data-table,
+.data-table tr,
+.data-table td,
+.data-table input,
+.data-table textarea,
+.data-table select {
+    transition: none;
 }

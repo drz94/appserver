@@ -1,7 +1,96 @@
 {% extends 'main/layout.html' %}
 {% load static %}
-{% block title %} {{title}} {% endblock %}
-{% block extra_css %}
+
+{% block title %}{{ title }}{% endblock %}
+{% block header_buttons %}
+    <button class="btn" id="addCompPassportBtn">+ Компонент</button>
+    <button class="btn" id="addDevicePassportBtn">+ Прибор</button>
 {% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'production/css/production.css' %}">
+{% endblock %}
+
 {% block body %}
+{% csrf_token %}
+
+<div class="panels">
+    <!-- Левая панель -->
+    <div class="panel sidebar-panel">
+        <div class="panel-header">
+            <span>Изделия</span>
+            <div class="tree-tabs">
+                <button type="button" class="tree-tab active" data-tab="devices">По приборам</button>
+                <button type="button" class="tree-tab" data-tab="components">По компонентам</button>
+            </div>
+        </div>
+
+        <div class="tree-panel active" id="tab-devices">
+            {% include 'main/tree.html' with tree_data=devices_tree obj_type='device' %}
+        </div>
+
+        <div class="tree-panel" id="tab-components">
+            {% include 'main/tree.html' with tree_data=component_tree obj_type='component' %}
+        </div>
+    </div>
+
+    <!-- Правая панель -->
+    <div class="panel main-panel">
+        <div class="panel-header" id="device-config-form-title">
+            Начало работы
+            {% include 'main/action_buttons_block.html' %}
+        </div>
+
+        <div class="main-panel-content">
+            <div id="welcomeMessage" class="welcome-message">
+                Здесь будет отображаться шаблон паспорта выбранного изделия. Выберите прибор или компонент слева для начала работы.
+            </div>
+
+        <form id="deviceForm" style="display: none;">
+            <!-- 1. Общие поля (открыты по умолчанию) -->
+            <details open class="form-section">
+                <summary class="form-section-header">
+                    <span>Общие</span>
+                </summary>
+                <div class="form-section-body">
+                    <div id="pm-meta-fields"></div>
+                </div>
+            </details>
+
+            <!-- 2. Таблица паспорта -->
+            <details open class="form-section">
+                <summary class="form-section-header">
+                    <span id="pm-passport-title">Паспорт</span>
+                </summary>
+                <div class="form-section-body">
+                    <div id="pm-passport-table-wrap"></div>
+                </div>
+            </details>
+
+            <!-- 3. Состав прибора / Входимость -->
+            <details open class="form-section">
+                <summary class="form-section-header">
+                    <span id="pm-relations-title">Связи</span>
+                </summary>
+                <div class="form-section-body">
+                    <div id="pm-relations-table-wrap"></div>
+                </div>
+            </details>
+        </form>
+        </div>
+    </div>
+</div>
+
+<script id="pm-urls" type="application/json">
+{
+    "get_template": "{% url 'passport_manager:template_rows' %}",
+    "save_template": "{% url 'passport_manager:save_template' %}",
+    "delete_template": "{% url 'passport_manager:delete_template' %}",
+    "create_object": "{% url 'passport_manager:create_object' %}",
+    "get_schema": "{% url 'passport_manager:get_schema' %}"
+}
+</script>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'passport_manager/js/passport_manager.js' %}"></script>
 {% endblock %}

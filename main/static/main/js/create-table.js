@@ -1,14 +1,33 @@
+/**
+ * Универсальный рендерер таблиц по декларативной схеме колонок (window.createTable).
+ *
+ * Подключение: подключается в базовом layout.html ДО скриптов конкретных страниц.
+ *
+ * Поддерживаемые типы колонок (поле `type` в описании колонки):
+ *   - 'order'    — автоматический порядковый номер строки (1, 2, 3...)
+ *   - 'text'     — однострочное текстовое поле (<input type="text">)
+ *   - 'textarea' — многострочное поле с авторасширением высоты (<textarea>)
+ *   - 'select'   — выпадающий список (если передан массив строк `col.options` — простой select,
+ *                  иначе — сгруппированный по категориям список объектов или ссылка в режиме просмотра)
+ *   - 'readonly' — обычный текст в обёртке <span> без поля ввода (значение по умолчанию)
+ */
 (function (global) {
     'use strict';
 
-    // ---------- Вспомогательный контрол: input или авто-textarea ----------
+    // ---------- Вспомогательный текстовый узел (обёрнутый в <span> для единых отступов) ----------
+    function createSpan(text) {
+        const span = document.createElement('span');
+        span.textContent = text;
+        return span;
+    }
+
+    // ---------- Контрол: однострочный input или авторасширяемый textarea ----------
     function createTextControl(row, col, isEditMode, onChange) {
         const isMultiline = col.type === 'textarea';
-        const input = isMultiline
-            ? document.createElement('textarea')
-            : document.createElement('input');
+        const input = document.createElement(isMultiline ? 'textarea' : 'input');
 
         if (!isMultiline) input.type = 'text';
+        if (col.maxLength) input.maxLength = col.maxLength;
         input.disabled = !isEditMode;
         input.value = row[col.key] ?? '';
 
@@ -16,60 +35,125 @@
             input.rows = 1;
             input.style.resize = 'none';
             input.style.overflow = 'hidden';
+
             const autoResize = () => {
                 input.style.height = 'auto';
                 input.style.height = input.scrollHeight + 'px';
             };
+
             input.addEventListener('input', (e) => {
                 row[col.key] = e.target.value;
                 autoResize();
                 if (onChange) onChange(row, col);
             });
-            setTimeout(autoResize, 0);
+
+            requestAnimationFrame(autoResize);
         } else {
             input.addEventListener('input', (e) => {
                 row[col.key] = e.target.value;
                 if (onChange) onChange(row, col);
             });
         }
+
         return input;
     }
 
-    // ---------- Вспомогательный контрол: select с группировкой ----------
+    // ---------- Контрол: простой select из массива строк (col.options) ----------
+    function normalizeOption(opt) {
+        if (opt !== null && typeof opt === 'object') {
+            return { value: String(opt.value), label: String(opt.label) };
+        }
+        return { value: String(opt), label: String(opt) };
+    }
+
+    function createSimpleSelect(item, col, isEditMode) {
+        const currentVal = item[col.key] ?? '';
+        const options = (col.options || []).map(normalizeOption);
+
+        if (!isEditMode) {
+            const found = options.find(o => o.value === String(currentVal));
+            return createSpan(found ? found.label : (currentVal || '—'));
+        }
+
+        const select = document.createElement('select');
+        select.innerHTML = '<option value="">— Выберите —</option>';
+
+        options.forEach(opt => {
+            const option = document.createElement('option');
+            option.value = opt.value;
+            option.textContent = opt.label;
+            if (opt.value === String(currentVal)) option.selected = true;
+            select.appendChild(option);
+        });
+
+        select.addEventListener('change', (e) => {
+            item[col.key] = e.target.value;
+        });
+
+        return select;
+    }
+
+    // ---------- Контрол: сгруппированный select объектов или ссылка при просмотре ----------
     function createGroupedSelect(row, col, idx, opts) {
-        const { items, available, isEditMode, formatOption, onSelectChange } = opts;
+        const {
+            items, available, isEditMode,
+            formatOption, onSelectChange, onItemLinkClick,
+        } = opts;
+
+        if (!isEditMode && onItemLinkClick && row[col.key]) {
+            const link = document.createElement('a');
+            link.href = '#';
+            link.className = 'table-item-link';
+            link.title = 'Перейти';
+            link.textContent = formatOption
+                ? formatOption(row)
+                : (row.short_name
+                    ? `${row.short_name} [${row.designation}]`
+                    : (row.designation || '—'));
+
+            link.addEventListener('click', (e) => {
+                e.preventDefault();
+                onItemLinkClick(row, idx);
+            });
+            return link;
+        }
+
         const select = document.createElement('select');
         select.disabled = !isEditMode;
         select.innerHTML = '<option value="">— Выберите —</option>';
 
-        const selectedIds = items.map(r => String(r[col.key])).filter(Boolean);
+        const selectedIds = new Set(items.map(r => String(r[col.key])).filter(Boolean));
         const grouped = {};
 
         (available || []).forEach(item => {
-            if (selectedIds.includes(String(item.id)) && String(item.id) !== String(row[col.key])) {
-                return;
-            }
-            const cat = item.category_display || 'Без категории';
+            const idStr = String(item.id);
+            if (selectedIds.has(idStr) && idStr !== String(row[col.key])) return;
+
+            const cat = item.category_display    || 'Без категории';
             const sub = item.subcategory_display || 'Без подкатегории';
-            if (!grouped[cat]) grouped[cat] = {};
-            if (!grouped[cat][sub]) grouped[cat][sub] = [];
+            grouped[cat]      = grouped[cat]      || {};
+            grouped[cat][sub] = grouped[cat][sub] || [];
             grouped[cat][sub].push(item);
         });
 
         Object.entries(grouped).forEach(([catName, subcats]) => {
             const catGroup = document.createElement('optgroup');
             catGroup.label = catName;
-            Object.entries(subcats).forEach(([subName, groupItems]) => {
+
+            Object.values(subcats).forEach(groupItems => {
                 groupItems.forEach(item => {
                     const opt = document.createElement('option');
                     opt.value = item.id;
                     opt.textContent = formatOption
                         ? formatOption(item)
-                        : (item.short_name ? `${item.short_name} [${item.designation}]` : item.designation);
+                        : (item.short_name
+                            ? `${item.short_name} [${item.designation}]`
+                            : item.designation);
                     if (String(item.id) === String(row[col.key])) opt.selected = true;
                     catGroup.appendChild(opt);
                 });
             });
+
             select.appendChild(catGroup);
         });
 
@@ -83,27 +167,63 @@
 
         return select;
     }
+    
+    function normalizeOption(opt) {
+        if (opt !== null && typeof opt === 'object') {
+            return { value: String(opt.value), label: String(opt.label) };
+        }
+        return { value: String(opt), label: String(opt) };
+    }
+    // ---------- Расчёт rowSpan для объединения одинаковых ячеек по вертикали ----------
+    function buildSpanMap(items, isEditMode, mergeByKey, mergeColumns) {
+        const spanMap = {};
+        if (isEditMode || !mergeByKey || !mergeColumns.length) return spanMap;
+
+        let i = 0;
+        while (i < items.length) {
+            const val = String(items[i][mergeByKey] ?? '').trim();
+            let count = 1;
+
+            if (val) {
+                while (
+                    i + count < items.length &&
+                    String(items[i + count][mergeByKey] ?? '').trim() === val
+                ) {
+                    count++;
+                }
+            }
+
+            spanMap[i] = count;
+            for (let k = 1; k < count; k++) {
+                spanMap[i + k] = 0;
+            }
+            i += count;
+        }
+        return spanMap;
+    }
 
     // ---------- Главная функция рендера таблицы ----------
-    function render({
-        container,
-        columns,
-        items,
-        isEditMode = false,
-        emptyText = 'Нет данных',
-        defaultNewRow = {},
-        availableOptions = [],
-        formatOption = null,
-        onSelectChange = null,
-        renderCustomCell = null,
-    }) {
+    function render(options) {
+        const {
+            container,
+            columns          = [],
+            items            = [],
+            isEditMode       = false,
+            emptyText        = 'Нет данных',
+            defaultNewRow    = {},
+            availableOptions = [],
+            formatOption     = null,
+            onSelectChange   = null,
+            onItemLinkClick  = null,
+            renderCustomCell = null,
+            mergeByKey       = null,
+            mergeColumns     = [],
+        } = options;
+
         if (!container) return;
         container.innerHTML = '';
 
-        const rerender = () => render({
-            container, columns, items, isEditMode, emptyText,
-            defaultNewRow, availableOptions, formatOption, onSelectChange, renderCustomCell,
-        });
+        const rerender = () => render(options);
 
         const handleAdd = (idx) => {
             items.splice(idx + 1, 0, { ...defaultNewRow });
@@ -133,7 +253,7 @@
             return;
         }
 
-        // 2. Построение таблицы
+        // 2. Каркас и шапка таблицы
         const table = document.createElement('table');
         table.className = 'data-table';
 
@@ -148,34 +268,49 @@
         thead.appendChild(headTr);
         table.appendChild(thead);
 
+        // 3. Тело таблицы
         const tbody = document.createElement('tbody');
+        const spanMap = buildSpanMap(items, isEditMode, mergeByKey, mergeColumns);
+
         items.forEach((item, idx) => {
             const tr = document.createElement('tr');
             tr.tabIndex = 0;
 
-            columns.forEach(col => {
-                const td = document.createElement('td');
-                let cellContent;
-
-                if (renderCustomCell) {
-                    cellContent = renderCustomCell(item, col, idx);
+            columns.forEach((col, colIdx) => {
+                if (!isEditMode && mergeColumns.includes(col.key) && spanMap[idx] === 0) {
+                    return;
                 }
 
+                const td = document.createElement('td');
+                if (colIdx === 0) {
+                    td.classList.add('col-first');
+                }
+
+                if (!isEditMode && mergeColumns.includes(col.key) && spanMap[idx]) {
+                    td.rowSpan = spanMap[idx];
+                    td.style.verticalAlign = 'middle';
+                }
+
+                let cellContent = renderCustomCell ? renderCustomCell(item, col, idx) : null;
+
                 if (!cellContent) {
-                    if (col.key === 'order' || col.type === 'order') {
-                        cellContent = document.createTextNode(String(idx + 1));
+                    if (col.type === 'order') {
+                        cellContent = createSpan(String(idx + 1));
                     } else if (col.type === 'select') {
-                        cellContent = createGroupedSelect(item, col, idx, {
-                            items,
-                            available: availableOptions,
-                            isEditMode,
-                            formatOption,
-                            onSelectChange,
-                        });
+                        cellContent = Array.isArray(col.options)
+                            ? createSimpleSelect(item, col, isEditMode)
+                            : createGroupedSelect(item, col, idx, {
+                                items,
+                                available: availableOptions,
+                                isEditMode,
+                                formatOption,
+                                onSelectChange,
+                                onItemLinkClick,
+                            });
                     } else if (col.type === 'text' || col.type === 'textarea') {
                         cellContent = createTextControl(item, col, isEditMode);
                     } else {
-                        cellContent = document.createTextNode(item[col.key] || '—');
+                        cellContent = createSpan(item[col.key] || '—');
                     }
                 }
 
@@ -183,7 +318,7 @@
                 tr.appendChild(td);
             });
 
-            // 3. Плавающие кнопки действий (+ / ×)
+            // 4. Плавающие кнопки действий (+ / ×)
             if (isEditMode) {
                 const lastTd = tr.lastElementChild;
                 if (lastTd) {
@@ -193,50 +328,19 @@
                         <button type="button" class="row-actions-btn row-actions-btn--add" title="Добавить">+</button>
                         <button type="button" class="row-actions-btn row-actions-btn--del" title="Удалить">×</button>
                     `;
-                    wrap.querySelector('.row-actions-btn--add').addEventListener('click', () => handleAdd(idx));
-                    wrap.querySelector('.row-actions-btn--del').addEventListener('click', () => handleDelete(idx));
+                    wrap.querySelector('.row-actions-btn--add')
+                        .addEventListener('click', () => handleAdd(idx));
+                    wrap.querySelector('.row-actions-btn--del')
+                        .addEventListener('click', () => handleDelete(idx));
                     lastTd.appendChild(wrap);
                 }
             }
 
             tbody.appendChild(tr);
         });
-
         table.appendChild(tbody);
         container.appendChild(table);
     }
 
     global.createTable = { render };
 })(window);
-
-/**
- * Универсальный рендерер таблиц по декларативной схеме колонок (window.createTable).
- *
- * Подключение: подключается в базовом layout.html ДО скриптов конкретных страниц.
- *
- * Поддерживаемые типы колонок (поле `type` в описании колонки):
- *   - 'order'    — автоматический порядковый номер строки (1, 2, 3...)
- *   - 'text'     — однострочное текстовое поле (<input type="text">)
- *   - 'textarea' — многострочное поле с авторасширением высоты (<textarea>)
- *   - 'select'   — выпадающий список с группировкой по category_display (<optgroup>)
- *                  и автоматическим скрытием уже выбранных в других строках элементов
- *   - 'readonly' — обычный текст без поля ввода (значение по умолчанию)
- *
- * Пример вызова:
- *   window.createTable.render({
- *       container:        document.getElementById('my-table-wrap'),
- *       columns:          [
- *           { key: 'order', title: '№', width: '7%', type: 'order' },
- *           { key: 'name',  title: 'Название', width: '50%', type: 'text' },
- *           { key: 'note',  title: 'Примечание', width: '43%', type: 'textarea' },
- *       ],
- *       items:            rowsArray,          // Мутируется напрямую при редактировании
- *       isEditMode:       true,               // Показывает кнопки + / × и разблокирует поля
- *       emptyText:        'Записей пока нет', // Текст заглушки при пустом массиве
- *       defaultNewRow:    { name: '', note: '' },
- *       availableOptions: [],                 // Массив объектов для колонок с type: 'select'
- *       formatOption:     (item) => item.title,
- *       onSelectChange:   (chosen, idx, tr) => { ... },
- *       renderCustomCell: (item, col, idx) => null, // Если вернуть DOM-узел, перекроет стандартный рендер
- *   });
- */

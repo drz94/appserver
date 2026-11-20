@@ -14,15 +14,12 @@
 {% block body %}
 {% csrf_token %}
 <div class="panels">
-    <!-- Левая панель -->
     <div class="panel sidebar-panel">
         <div class="panel-header">
             <span>Конфигурации</span>
         </div>
 
-        <div class="tree-panel active" id="tab-devices">
-            {% include 'main/tree.html' with tree_data=devices_tree obj_type='device' %}
-        </div>
+        <div class="tree-panel active" id="tab-devices"></div>
     </div>
 
     <section class="panel main-panel">
@@ -34,38 +31,10 @@
                 Здесь будет отображаться форма для редактирования конфигурации выбранного прибора.
                 Выберите прибор из списка слева для начала работы.
             </div>
-            <div class="device-config-form" id="deviceForm" style="display: none;">
-                {% for field_name, field_value in devices_schema.items %}
-                <div class="field-group">
-                    <label>{{ field_value.title }}</label>
-
-                    {% if field_value.enum %}
-                        <div class="radio-group"
-                            id="{{ field_value.id|default:field_name }}"
-                            data-field-key="{{ field_name }}">
-                            {% for option in field_value.enum %}
-                                <label class="radio-label">
-                                    <input type="radio"
-                                           name="{{ field_name }}"
-                                           value="{{ option }}"
-                                           class="axis-input-radio"
-                                           data-label="{{ option }}"
-                                           disabled>
-                                </label>
-                            {% endfor %}
-                        </div>
-                    {% elif field_value.type == "array" %}
-                        <div class="dynamic-array-container"
-                             data-field-key="{{ field_name }}"
-                             data-controlled-by="{{ field_value.controlled_by }}">
-                        </div>
-
-                    {% else %}
-                        <!-- Обычная строка -->
-                        <input type="text" data-field-key="{{ field_name }}" class="form-control" disabled>
-                    {% endif %}
-                </div>
-                {% endfor %}
+             <div class="device-config-form" id="deviceForm" style="display: none;">
+                <form>
+                    <div id="cm-form-fields"></div>
+                </form>
             </div>
         </div>
     </section>
@@ -73,8 +42,11 @@
 {% endblock %}
 
 {% block extra_js %}
+    {{ tree_root|json_script:"tree-root" }}
+    {{ form_fields|json_script:"form-fields" }}
     {{ configs_data|json_script:"configs-data" }}
     {{ available_devices|json_script:"available-devices" }}
+    
 <script id="cm-urls" type="application/json">
 {
     "create_config": "{% url 'configuration_manager:create_config' %}",

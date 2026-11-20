@@ -30,7 +30,13 @@ document.addEventListener('DOMContentLoaded', function () {
         devices:              {},
         components:           {},
     };
+    const devicesTree   = JSON.parse(document.getElementById('devices-tree').textContent);
+    const componentTree = JSON.parse(document.getElementById('component-tree').textContent);
 
+    window.createTree.render({
+        devices_tree:   devicesTree,
+        component_tree: componentTree,
+    });
     let currentType    = null;
     let currentId      = null;
     let payload        = null;
@@ -38,9 +44,6 @@ document.addEventListener('DOMContentLoaded', function () {
     let baseEntityName = '';
     let loadSeq        = 0;
 
-    // -----------------------------------------------------------------------
-    // 2a. Доступ к локальному кешу
-    // -----------------------------------------------------------------------
     function bucket(type) {
         return type === 'device' ? pageData.devices : pageData.components;
     }
@@ -64,9 +67,19 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
+    function formatEntityTitle(values, fallbackTitle = 'Без названия') {
+        const shortName   = (values?.short_name  || '').trim();
+        const designation = (values?.designation || '').trim();
+
+        if (shortName && designation) return `${shortName} [${designation}]`;
+        return shortName || designation || fallbackTitle;
+    }
+
     // =======================================================================
-    // 3. Панель кнопок действий (Edit / Save / Delete)
+    // 3. Общие контролы UI (вкладки, поиск, кнопки действий и клик по дереву)
     // =======================================================================
+    window.createTree.initAll();
+
     const actionsCtrl = window.actionButtons.init({
         onEdit: (editMode) => {
             nodes.form.classList.toggle('edit-mode', editMode);
@@ -87,6 +100,21 @@ document.addEventListener('DOMContentLoaded', function () {
         onDelete: handleDelete,
     });
 
+    window.createTree.bindSelection({
+        panelSelector: '.sidebar-panel',
+        canLeave: async () => {
+            if (!actionsCtrl.isEditMode) return true;
+            return await window.createModal.confirm('Изменения не сохранены. Продолжить?');
+        },
+        onSelect: async (type, rawId) => {
+            const id = Number(rawId);
+            const ok = await ensureLoaded(type, id);
+            if (!ok) return false;
+            selectItem(type, id);
+            return true;
+        },
+    });
+
     function resetInterface() {
         currentType    = null;
         currentId      = null;
@@ -103,13 +131,6 @@ document.addEventListener('DOMContentLoaded', function () {
         actionsCtrl.setSelection(false);
     }
 
-    // =======================================================================
-    // 4. Дерево и вкладки
-    // =======================================================================
-    function renderTrees(trees) {
-        if (trees) window.createTree.render(trees);
-    }
-
     function highlightTreeNode(type, id) {
         const targetTab = type === 'component' ? 'components' : 'devices';
 
@@ -120,39 +141,8 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    document.querySelectorAll('.tree-tab').forEach(tab => {
-        tab.addEventListener('click', () => {
-            document.querySelectorAll('.tree-tab, .tree-panel')
-                .forEach(el => el.classList.remove('active'));
-            tab.classList.add('active');
-            document.getElementById(`tab-${tab.dataset.tab}`).classList.add('active');
-        });
-    });
-
-    nodes.treePanel.addEventListener('click', async (e) => {
-        const item = e.target.closest('.tree-leaf');
-        if (!item || item.classList.contains('active')) return;
-
-        if (actionsCtrl.isEditMode) {
-            const ok = await window.createModal.confirm('Изменения не сохранены. Продолжить?');
-            if (!ok) return;
-        }
-
-        const type = item.dataset.type;
-        const id   = Number(item.dataset.id);
-
-        const ok = await ensureLoaded(type, id);
-        if (!ok) return;
-
-        nodes.treePanel.querySelectorAll('.tree-leaf')
-            .forEach(d => d.classList.remove('active'));
-        item.classList.add('active');
-
-        selectItem(type, id);
-    });
-
     // =======================================================================
-    // 5. Загрузка и выбор элемента
+    // 4. Загрузка и выбор элемента
     // =======================================================================
     async function ensureLoaded(type, id) {
         const hasRelations = (pageData.available_relations[type] || []).length > 0;
@@ -163,26 +153,20 @@ document.addEventListener('DOMContentLoaded', function () {
             ? `device_template_id=${id}`
             : `component_template_id=${id}`;
 
-        const data = await window.actionButtons.apiRequest(`${urls.get_template}?${param}`);
+        const data = await window.apiHelper.get(`${urls.get_template}?${param}`);
         if (!data || seq !== loadSeq) return false;
 
         absorbMeta(data);
 
         bucket(type)[id] = {
             panel_title: data.panel_title,
-            values:      data.values      || {},
-            rows:        data.rows        || [],
-            relations:   data.relations   || [],
+            values:      data.values    || {},
+            rows:        data.rows      || [],
+            relations:   data.relations || [],
         };
         return true;
     }
-    function formatEntityTitle(values, fallbackTitle = 'Без названия') {
-        const shortName   = (values?.short_name || '').trim();
-        const designation = (values?.designation || '').trim();
 
-        if (shortName && designation) return `${shortName} [${designation}]`;
-        return shortName || designation || fallbackTitle;
-    }
     function selectItem(type, id, options = {}) {
         const entry = getEntry(type, id);
         if (!entry) {
@@ -228,41 +212,31 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     // =======================================================================
-    // 6. Сохранение и удаление
+    // 5. Сохранение и удаление
     // =======================================================================
     async function handleSave() {
         if (!actionsCtrl.isEditMode || !currentId) return;
 
-        for (const field of payload.fields || []) {
-            if (field.required && !String(payload.values[field.key] ?? '').trim()) {
-                await window.createModal.alert(
-                    `Заполните обязательное поле: «${field.title}»`,
-                    'Внимание'
-                );
-                nodes.metaFields
-                    .querySelector(`[data-field-key="${field.key}"]`)
-                    ?.focus();
-                return;
-            }
-        }
-
-        const relationIds = payload.relations
+        const relationIds = (payload.relations || [])
             .map(r => Number(r.id))
             .filter(id => Number.isInteger(id) && id > 0);
 
-        const result = await window.actionButtons.apiRequest(urls.save_template, {
-            method: 'POST',
-            body: JSON.stringify({
-                object_type:  currentType,
-                object_id:    currentId,
-                values:       payload.values,
-                rows:         payload.rows,
-                relation_ids: relationIds,
-            }),
+        const result = await window.apiHelper.post(urls.save_template, {
+            object_type:  currentType,
+            object_id:    currentId,
+            values:       payload.values,
+            rows:         payload.rows,
+            relation_ids: relationIds,
         });
         if (!result) return;
 
-        const newTitle = formatEntityTitle(payload.values, result.panel_title || baseEntityName);
+        // Убираем незаполненные строки связей из локального состояния после успешного сохранения
+        payload.relations = (payload.relations || []).filter(r => r && r.id);
+
+        const newTitle = formatEntityTitle(
+            payload.values,
+            result.panel_title || baseEntityName
+        );
 
         bucket(currentType)[currentId] = {
             panel_title: newTitle,
@@ -271,10 +245,14 @@ document.addEventListener('DOMContentLoaded', function () {
             relations:   JSON.parse(JSON.stringify(payload.relations)),
         };
 
-        // Сбрасываем кеш связей, если поменялось название или категория объекта
         pageData.available_relations = { device: [], component: [] };
+        if (currentType === 'device') {
+            pageData.components = {};
+        } else {
+            pageData.devices = {};
+        }
 
-        if (result.trees) renderTrees(result.trees);
+        if (result.trees) window.createTree.render(result.trees);
         highlightTreeNode(currentType, currentId);
 
         baseEntityName = newTitle;
@@ -297,12 +275,9 @@ document.addEventListener('DOMContentLoaded', function () {
         );
         if (!confirmed) return;
 
-        const result = await window.actionButtons.apiRequest(urls.delete_template, {
-            method: 'POST',
-            body: JSON.stringify({
-                object_type: currentType,
-                object_id:   currentId,
-            }),
+        const result = await window.apiHelper.post(urls.delete_template, {
+            object_type: currentType,
+            object_id:   currentId,
         });
         if (!result) return;
 
@@ -315,14 +290,12 @@ document.addEventListener('DOMContentLoaded', function () {
             pageData.devices = {};
         }
 
-        if (result.trees) {
-            renderTrees(result.trees);
-        }
+        if (result.trees) window.createTree.render(result.trees);
         resetInterface();
     }
 
     // =======================================================================
-    // 7. Рендер полей и таблиц (делегируется общим модулям)
+    // 6. Рендер полей и таблиц
     // =======================================================================
     function renderMetaFields() {
         window.createForm.render({
@@ -344,17 +317,23 @@ document.addEventListener('DOMContentLoaded', function () {
             isEditMode:    actionsCtrl.isEditMode,
             emptyText:     'Операций в паспорте пока нет.',
             defaultNewRow: { operation: '', content: '', norm: 'Соотв' },
+            mergeByKey:   'order',
+            mergeColumns: ['order', 'operation'],
         });
     }
 
     function renderRelationsTable() {
         const schemaKey = payload.relations_schema_key;
-
+        if (!actionsCtrl.isEditMode) {
+            payload.relations = (payload.relations || []).filter(r => r && r.id);
+        }
         window.createTable.render({
             container:        nodes.relationsWrap,
             columns:          payload.table_schemas[schemaKey],
             items:            payload.relations,
             isEditMode:       actionsCtrl.isEditMode,
+            mergeByKey:       'category_display',   // ← группируем по 2-му столбцу (Категория)
+            mergeColumns:     ['category_display'],
             emptyText:        currentType === 'device'
                 ? 'В состав прибора пока не добавлены компоненты.'
                 : 'Компонент пока не входит ни в один прибор.',
@@ -368,40 +347,22 @@ document.addEventListener('DOMContentLoaded', function () {
                     tr.children[catColIdx].textContent = chosen?.category_display || '—';
                 }
             },
+            onItemLinkClick:  async (row) => {
+                const targetType = currentType === 'device' ? 'component' : 'device';
+                const targetId   = Number(row.id);
+                if (!targetId) return;
+
+                const ok = await ensureLoaded(targetType, targetId);
+                if (!ok) return;
+
+                highlightTreeNode(targetType, targetId);
+                selectItem(targetType, targetId);
+            },
         });
     }
+
     // =======================================================================
-    // Живой поиск по дереву
-    // =======================================================================
-    const searchInput = document.getElementById('treeSearchInput');
-    const searchClear = document.getElementById('treeSearchClear');
-
-    if (searchInput) {
-        const applySearch = () => {
-            const val = searchInput.value;
-            if (searchClear) searchClear.hidden = !val;
-            window.createTree.filter(val, '.sidebar-panel');
-        };
-
-        searchInput.addEventListener('input', applySearch);
-
-        searchInput.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape') {
-                searchInput.value = '';
-                applySearch();
-            }
-        });
-
-        if (searchClear) {
-            searchClear.addEventListener('click', () => {
-                searchInput.value = '';
-                applySearch();
-                searchInput.focus();
-            });
-        }
-    }
-    // =======================================================================
-    // 8. Создание нового объекта
+    // 7. Создание нового объекта
     // =======================================================================
     nodes.addDeviceBtn.addEventListener('click', () => openCreateModal('device'));
     nodes.addCompBtn.addEventListener('click', () => openCreateModal('component'));
@@ -410,14 +371,11 @@ document.addEventListener('DOMContentLoaded', function () {
         if (actionsCtrl.isEditMode) {
             const ok = await window.createModal.confirm('Текущие изменения не сохранены. Продолжить?');
             if (!ok) return;
-        }
-
-        if (actionsCtrl.isEditMode && currentId) {
-            selectItem(currentType, currentId, { editMode: false });
+            if (currentId) selectItem(currentType, currentId, { editMode: false });
         }
 
         if (!pageData.schemas[type] || !pageData.schemas[type].length) {
-            const data = await window.actionButtons.apiRequest(`${urls.get_schema}?type=${type}`);
+            const data = await window.apiHelper.get(`${urls.get_schema}?type=${type}`);
             if (!data) return;
 
             pageData.schemas[type] = data.fields  || [];
@@ -433,18 +391,15 @@ document.addEventListener('DOMContentLoaded', function () {
         });
         if (!values) return;
 
-        const result = await window.actionButtons.apiRequest(urls.create_object, {
-            method: 'POST',
-            body: JSON.stringify({
-                object_type: type,
-                values:      values,
-            }),
+        const result = await window.apiHelper.post(urls.create_object, {
+            object_type: type,
+            values:      values,
         });
         if (!result) return;
 
         pageData.available_relations = { device: [], component: [] };
 
-        if (result.trees) renderTrees(result.trees);
+        if (result.trees) window.createTree.render(result.trees);
 
         const ok = await ensureLoaded(type, result.object_id);
         if (!ok) return;

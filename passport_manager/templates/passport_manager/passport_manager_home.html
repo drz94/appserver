@@ -24,13 +24,8 @@
             </div>
         </div>
 
-        <div class="tree-panel active" id="tab-devices">
-            {% include 'main/tree.html' with tree_data=devices_tree obj_type='device' %}
-        </div>
-
-        <div class="tree-panel" id="tab-components">
-            {% include 'main/tree.html' with tree_data=component_tree obj_type='component' %}
-        </div>
+        <div id="tab-devices" class="tree-panel active"></div>
+        <div id="tab-components" class="tree-panel"></div>
     </div>
 
     <!-- Правая панель -->
@@ -45,15 +40,37 @@
                 Здесь будет отображаться шаблон паспорта выбранного изделия. Выберите прибор или компонент слева для начала работы.
             </div>
 
-            <form id="deviceForm" class="device-config-form" style="display: none;" onsubmit="return false;">
-                <div id="pm-meta-fields"></div>
+        <form id="deviceForm" style="display: none;">
+            <!-- 1. Общие поля (открыты по умолчанию) -->
+            <details open class="form-section">
+                <summary class="form-section-header">
+                    <span>Общие</span>
+                </summary>
+                <div class="form-section-body">
+                    <div id="pm-meta-fields"></div>
+                </div>
+            </details>
 
-                <div class="panel-header data-table-header" id="pm-passport-title">Паспорт</div>
-                <div id="pm-passport-table-wrap"></div>
+            <!-- 2. Таблица паспорта -->
+            <details open class="form-section">
+                <summary class="form-section-header">
+                    <span id="pm-passport-title">Паспорт</span>
+                </summary>
+                <div class="form-section-body">
+                    <div id="pm-passport-table-wrap"></div>
+                </div>
+            </details>
 
-                <div class="panel-header data-table-header" id="pm-relations-title">Состав прибора</div>
-                <div id="pm-relations-table-wrap"></div>
-            </form>
+            <!-- 3. Состав прибора / Входимость -->
+            <details open class="form-section">
+                <summary class="form-section-header">
+                    <span id="pm-relations-title">Связи</span>
+                </summary>
+                <div class="form-section-body">
+                    <div id="pm-relations-table-wrap"></div>
+                </div>
+            </details>
+        </form>
         </div>
     </div>
 </div>
@@ -70,5 +87,7 @@
 {% endblock %}
 
 {% block extra_js %}
+    {{ devices_tree|json_script:"devices-tree" }}
+    {{ component_tree|json_script:"component-tree" }}
 <script src="{% static 'passport_manager/js/passport_manager.js' %}"></script>
 {% endblock %}

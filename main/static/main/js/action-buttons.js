@@ -6,35 +6,6 @@
 (function (global) {
     'use strict';
 
-    // Единый помощник для fetch-запросов с CSRF и обработкой ошибок
-    async function apiRequest(url, options = {}) {
-        const csrfEl = document.querySelector('[name=csrfmiddlewaretoken]');
-        document.body.style.cursor = 'wait';
-        try {
-            const response = await fetch(url, {
-                headers: {
-                    'Content-Type': 'application/json',
-                    ...(csrfEl ? { 'X-CSRFToken': csrfEl.value } : {}),
-                },
-                ...options,
-            });
-            const data = await response.json();
-            if (!response.ok || !data.success) {
-                throw new Error(data.error || 'Ошибка сервера');
-            }
-            return data;
-        } catch (err) {
-            if (global.createModal) {
-                await global.createModal.alert(err.message, 'Ошибка');
-            } else {
-                alert(err.message);
-            }
-            return null;
-        } finally {
-            document.body.style.cursor = 'default';
-        }
-    }
-
     /**
      * Инициализирует панель кнопок действий.
      *
@@ -122,7 +93,6 @@
     }
 
     global.actionButtons = {
-        apiRequest,
         init,
     };
 })(window);

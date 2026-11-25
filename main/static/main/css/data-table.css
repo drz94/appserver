@@ -1,4 +1,4 @@
-/* ==========================================================================
+﻿/* ==========================================================================
    УНИВЕРСАЛЬНЫЕ ТАБЛИЦЫ (Data Tables)
    ========================================================================== */
 
@@ -153,18 +153,17 @@
 /* --- Кнопки + и X --- */
 .table-row-actions-btn {
     position: absolute;
-    right: 5px;
-    bottom: 5px;
+    right: 3px;
+    bottom: 3px;
     display: flex;
-    flex-direction: row;
-    gap: 4px;
+    flex-direction: column;
+    gap: 2px;
     opacity: 0;
     pointer-events: none;
     z-index: 10;
 }
 
-.data-table tbody tr:hover .table-row-actions-btn,
-.data-table tbody tr:focus-within .table-row-actions-btn {
+.data-table tbody tr:hover .table-row-actions-btn {
     opacity: 1;
     pointer-events: auto;
 }

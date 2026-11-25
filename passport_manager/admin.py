@@ -9,6 +9,7 @@ from .models import (
     DeviceTemplate,
     PassportTemplate,
     PassportTemplateRow,
+    PassportTemplateExtraField
 )
 
 from .constants import (
@@ -36,6 +37,11 @@ class ComponentTemplateAdmin(admin.ModelAdmin):
     list_filter   = ('category', 'subcategory')
     search_fields = ('designation', 'short_name')
 
+    
+class PassportTemplateExtraFieldInline(admin.TabularInline):
+    model = PassportTemplateExtraField
+    extra = 0
+    fields = ("name", "default_value")
 
 class PassportTemplateForm(forms.ModelForm):
     """Форма с одним объединённым списком приборов и компонентов."""
@@ -132,7 +138,7 @@ class PassportTemplateAdmin(admin.ModelAdmin):
     form = PassportTemplateForm
     list_display = ('id', 'get_owner_name', 'version')
     list_filter = (OwnerTypeFilter, OwnerSubcategoryFilter)
-    inlines = [PassportTemplateRowInline]
+    inlines = [PassportTemplateRowInline, PassportTemplateExtraFieldInline]
 
     fieldsets = (
         (None, {'fields': ('owner_target', 'version')}),

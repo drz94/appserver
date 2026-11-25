@@ -1,24 +1,28 @@
-/**
- * Универсальный рендерер таблиц по декларативной схеме колонок (window.createTable).
- *
- * Подключение: подключается в базовом layout.html ДО скриптов конкретных страниц.
- *
- * Поддерживаемые типы колонок (поле `type` в описании колонки):
- *   - 'order'    — автоматический порядковый номер строки (1, 2, 3...)
- *   - 'text'     — однострочное текстовое поле (<input type="text">)
- *   - 'textarea' — многострочное поле с авторасширением высоты (<textarea>)
- *   - 'select'   — выпадающий список (если передан массив строк `col.options` — простой select,
- *                  иначе — сгруппированный по категориям список объектов или ссылка в режиме просмотра)
- *   - 'readonly' — обычный текст в обёртке <span> без поля ввода (значение по умолчанию)
- */
 (function (global) {
     'use strict';
 
-    // ---------- Вспомогательный текстовый узел (обёрнутый в <span> для единых отступов) ----------
+    // ---------- Вспомогательный текстовый узел (обёрнутый в <span>) ----------
     function createSpan(text) {
         const span = document.createElement('span');
         span.textContent = text;
         return span;
+    }
+
+    function normalizeOption(opt) {
+        if (opt !== null && typeof opt === 'object') {
+            return { value: String(opt.value), label: String(opt.label) };
+        }
+        return { value: String(opt), label: String(opt) };
+    }
+
+    function buildDefaultRow(columns) {
+        const row = {};
+        (columns || []).forEach(col => {
+            if (col.type !== 'order') {
+                row[col.key] = col.default ?? '';
+            }
+        });
+        return row;
     }
 
     // ---------- Контрол: однострочный input или авторасширяемый textarea ----------
@@ -58,14 +62,7 @@
         return input;
     }
 
-    // ---------- Контрол: простой select из массива строк (col.options) ----------
-    function normalizeOption(opt) {
-        if (opt !== null && typeof opt === 'object') {
-            return { value: String(opt.value), label: String(opt.label) };
-        }
-        return { value: String(opt), label: String(opt) };
-    }
-
+    // ---------- Контрол: простой select из массива (col.options) ----------
     function createSimpleSelect(item, col, isEditMode) {
         const currentVal = item[col.key] ?? '';
         const options = (col.options || []).map(normalizeOption);
@@ -167,13 +164,7 @@
 
         return select;
     }
-    
-    function normalizeOption(opt) {
-        if (opt !== null && typeof opt === 'object') {
-            return { value: String(opt.value), label: String(opt.label) };
-        }
-        return { value: String(opt), label: String(opt) };
-    }
+
     // ---------- Расчёт rowSpan для объединения одинаковых ячеек по вертикали ----------
     function buildSpanMap(items, isEditMode, mergeByKey, mergeColumns) {
         const spanMap = {};
@@ -202,6 +193,30 @@
         return spanMap;
     }
 
+    // ---------- Глобальный слушатель Ctrl+Z для возврата удалённых строк ----------
+    let activeUndoContext = null;
+
+    document.addEventListener('keydown', (e) => {
+        if (!activeUndoContext) return;
+
+        const isUndo = (e.ctrlKey || e.metaKey) && !e.shiftKey && e.code === 'KeyZ';
+        if (!isUndo) return;
+
+        // Не перехватываем Ctrl+Z, если пользователь редактирует текст внутри поля ввода
+        const tag = document.activeElement?.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+
+        const { container, items, rerender } = activeUndoContext;
+        const history = container._deletedHistory;
+        if (!history || !history.length) return;
+
+        e.preventDefault();
+        const last = history.pop();
+        const insertIdx = Math.min(last.index, items.length);
+        items.splice(insertIdx, 0, last.row);
+        rerender();
+    });
+
     // ---------- Главная функция рендера таблицы ----------
     function render(options) {
         const {
@@ -210,7 +225,7 @@
             items            = [],
             isEditMode       = false,
             emptyText        = 'Нет данных',
-            defaultNewRow    = {},
+            defaultNewRow    = null,
             availableOptions = [],
             formatOption     = null,
             onSelectChange   = null,
@@ -223,15 +238,29 @@
         if (!container) return;
         container.innerHTML = '';
 
-        const rerender = () => render(options);
+        if (!isEditMode) {
+            container._deletedHistory = [];
+            if (activeUndoContext?.container === container) {
+                activeUndoContext = null;
+            }
+        } else {
+            container._deletedHistory = container._deletedHistory || [];
+        }
+
+        const rerender    = () => render(options);
+        const rowTemplate = defaultNewRow || buildDefaultRow(columns);
 
         const handleAdd = (idx) => {
-            items.splice(idx + 1, 0, { ...defaultNewRow });
+            items.splice(idx + 1, 0, { ...rowTemplate });
             rerender();
         };
 
         const handleDelete = (idx) => {
-            items.splice(idx, 1);
+            const [removed] = items.splice(idx, 1);
+            if (removed) {
+                container._deletedHistory.push({ index: idx, row: { ...removed } });
+                activeUndoContext = { container, items, rerender };
+            }
             rerender();
         };
 
@@ -276,12 +305,19 @@
             const tr = document.createElement('tr');
             tr.tabIndex = 0;
 
+            if (isEditMode) {
+                tr.addEventListener('focusin', () => {
+                    activeUndoContext = { container, items, rerender };
+                });
+            }
+
             columns.forEach((col, colIdx) => {
                 if (!isEditMode && mergeColumns.includes(col.key) && spanMap[idx] === 0) {
                     return;
                 }
 
                 const td = document.createElement('td');
+
                 if (colIdx === 0) {
                     td.classList.add('col-first');
                 }
@@ -326,7 +362,7 @@
                     wrap.className = 'table-row-actions-btn';
                     wrap.innerHTML = `
                         <button type="button" class="row-actions-btn row-actions-btn--add" title="Добавить">+</button>
-                        <button type="button" class="row-actions-btn row-actions-btn--del" title="Удалить">×</button>
+                        <button type="button" class="row-actions-btn row-actions-btn--del" title="Удалить (Ctrl+Z — вернуть)">×</button>
                     `;
                     wrap.querySelector('.row-actions-btn--add')
                         .addEventListener('click', () => handleAdd(idx));

@@ -11,9 +11,15 @@ from passport_manager.models import (
     ComponentTemplate,
     DeviceTemplate,
     PassportTemplate,
+    PassportTemplateExtraField,
     PassportTemplateRow,
 )
-from passport_manager.services.selectors import SCHEMA_BUILDERS, enrich_fields
+from passport_manager.services.selectors import (
+    SCHEMA_BUILDERS,
+    build_table_schemas,
+    enrich_fields,
+    get_passport_row_keys,
+)
 from passport_manager.services.sources import get_sources
 from passport_manager.services.tree import get_trees_data
 
@@ -115,20 +121,22 @@ def save_template(body: Dict[str, Any]) -> Dict[str, Any]:
     validate_required(ordered_fields, values)
 
     # Нормализуем строки таблицы паспорта перед передачей в core_editor.rows
+    passport_cols = build_table_schemas()["passport"]
+    row_keys = get_passport_row_keys()
+
     prepared_rows: List[Dict[str, Any]] = []
     for idx, r in enumerate(rows, start=1):
-        order_val = str(r.get("order") or idx).strip()
-        op_val = str(r.get("operation") or "").strip()
-        cont_val = str(r.get("content") or "").strip()
-        norm_val = str(r.get("norm") or "Соотв").strip()
-
-        prepared_rows.append({
-            "order": order_val,
-            "operation": op_val,
-            "content": cont_val,
-            "norm": norm_val,
-            "responsible_role": str(r.get("responsible_role") or "").strip(),
-        })
+        row_dict: Dict[str, Any] = {}
+        for col in passport_cols:
+            key = col["key"]
+            raw = r.get(key)
+            if raw is not None and str(raw).strip() != "":
+                row_dict[key] = str(raw).strip()
+            elif key == "order":
+                row_dict[key] = str(idx)
+            else:
+                row_dict[key] = col.get("default", "")
+        prepared_rows.append(row_dict)
 
     try:
         with transaction.atomic():
@@ -148,7 +156,7 @@ def save_template(body: Dict[str, Any]) -> Dict[str, Any]:
                 parent=tpl,
                 rows_data=prepared_rows,
                 row_model=PassportTemplateRow,
-                row_fields=["order", "operation", "content", "norm","responsible_role"],
+                row_fields=row_keys,
                 template_fk="template",
                 require_keys=("operation", "content"),
             )
@@ -157,9 +165,32 @@ def save_template(body: Dict[str, Any]) -> Dict[str, Any]:
                 obj.components.set(relation_ids)
             else:
                 obj.device_templates.set(relation_ids)
+                
+            raw_extra = body.get("extra_rows")
+            if raw_extra is None:
+                raw_extra = [
+                    {"name": f.name, "default_value": f.default_value}
+                    for f in tpl.extra_fields.all()
+                ]
+            elif not isinstance(raw_extra, list):
+                raw_extra = []
 
+            prepared_extra: List[Dict[str, Any]] = []
+            for item in raw_extra:
+                prepared_extra.append({
+                    "name": str(item.get("name") or "").strip(),
+                    "default_value": str(item.get("default_value") or "").strip(),
+                })
+            replace_rows(
+                parent=tpl,
+                rows_data=prepared_extra,
+                row_model=PassportTemplateExtraField,
+                row_fields=["name", "default_value"],
+                template_fk="template",
+                require_keys=("name",),
+            )
     except IntegrityError as exc:
-        raise ConflictError("Нарушена уникальность (такой децимальный номер уже существует)") from exc
+        raise ConflictError("Такой децимальный номер уже существует") from exc
 
     return {
         "template_id": tpl.id,

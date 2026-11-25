@@ -46,6 +46,8 @@ def build_sources(
     return result
 
 
-def clear_cache() -> None:
-    """Сбросить глобальный кэш справочников."""
-    _GLOBAL_CACHE.clear()
+def clear_cache(name=None):
+    if name is None:
+        _GLOBAL_CACHE.clear()
+    else:
+        _GLOBAL_CACHE.pop(name, None)

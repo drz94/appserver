@@ -11,7 +11,6 @@ def replace_rows(
     row_model,
     row_fields,
     template_fk="template",
-    related_name="rows",
     require_keys=(),
 ):
     """Удаляет старые строки parent и создаёт новые из rows_data.
@@ -48,20 +47,9 @@ def replace_rows(
             kwargs[field] = row.get(field, "")
         objects.append(row_model(**kwargs))
 
-    # 3. Заменяем: чистим через related_name, создаём bulk_create
-    related_name = row_model._meta.get_field(template_fk).remote_field.get_accessor_name()
-    getattr(parent, related_name).all().delete()
+    # 3. Заменяем: чистим через queryset, создаём bulk_create
+    row_model.objects.filter(**{template_fk: parent}).delete()
     row_model.objects.bulk_create(objects)
     return objects
 
 
-def _related_name(row_model: Any, fk_name: str) -> str:
-    """Возвращает имя обратного менеджера FK-поля (related_name или model_set)."""
-    try:
-        field = row_model._meta.get_field(fk_name)
-        accessor = field.get_accessor_name()
-        if accessor:
-            return accessor
-    except Exception:
-        pass
-    return f"{row_model._meta.model_name}_set"

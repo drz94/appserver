@@ -52,14 +52,17 @@ class ModelChoiceCharField(models.CharField):
             )
 
     def formfield(self, **kwargs):
+        kwargs.pop("max_length", None)
+        choices = [("", "---------")] + self.get_filtered_choices()
         defaults = {
-            "form_class": forms.TypedChoiceField,
-            "choices": [("", "---------")] + self.get_filtered_choices(),
-            "coerce": str,
-            "empty_value": "",
+         "form_class": forms.TypedChoiceField,
+         "choices": choices,
+         "coerce": str,
+         "empty_value": "",
         }
         defaults.update(kwargs)
-        return super().formfield(**defaults)
+        defaults["widget"] = forms.Select(choices=choices)
+        return super(models.CharField, self).formfield(**defaults)
 
     def deconstruct(self):
         name, path, args, kwargs = super().deconstruct()
@@ -148,6 +151,24 @@ class PassportTemplateRow(models.Model):
     def __str__(self):
         return f"{self.order}. {self.operation} — {self.content[:40]}"
 
+class PassportTemplateExtraField(models.Model):
+    """Дополнительные поля шаблона паспорта (Имя -> Значение по умолчанию)."""
+    template = models.ForeignKey(
+        PassportTemplate,
+        on_delete=models.CASCADE,
+        related_name="extra_fields",
+        verbose_name="Шаблон",
+    )
+    name = models.CharField("Наименование", max_length=200)
+    default_value = models.TextField("По умолчанию", blank=True, default="")
+
+    class Meta:
+        verbose_name = "Дополнительное поле"
+        verbose_name_plural = "Дополнительные поля"
+        ordering = ["id"]
+
+    def __str__(self):
+        return self.name
 
 class DeviceTemplate(models.Model):
     """

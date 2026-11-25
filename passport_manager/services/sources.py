@@ -1,6 +1,6 @@
 """Справочники для passport_manager с кэшированием через core_editor."""
 
-from typing import Any, Dict, List
+from typing import Any, Callable, Dict, List
 
 from core_editor.sources import build_sources, clear_cache
 from passport_manager.constants import (
@@ -11,7 +11,7 @@ from passport_manager.constants import (
     DEVICE_SUBCATEGORIES_BY_CATEGORY,
     DEVICE_SUBCATEGORY_CHOICES,
 )
-from staff.models import Employee
+from passport_manager.models import PassportTemplate
 
 
 def _choices_to_list(choices: Any) -> List[Dict[str, str]]:
@@ -21,52 +21,44 @@ def _choices_to_list(choices: Any) -> List[Dict[str, str]]:
     return result
 
 
-def _device_category_choices() -> List[Dict[str, str]]:
-    return _choices_to_list(DEVICE_CATEGORY_CHOICES)
+def _employees_for_field(field_name: str) -> List[Dict[str, Any]]:
+    """Читает limit_choices_to и целевую модель из поля PassportTemplate."""
+    try:
+        field = PassportTemplate._meta.get_field(field_name)
+        target_model = field.remote_field.model
+        limit = field.get_limit_choices_to() or {}
 
-
-def _device_subcategory_choices() -> List[Dict[str, str]]:
-    return _choices_to_list(DEVICE_SUBCATEGORY_CHOICES)
-
-
-def _component_category_choices() -> List[Dict[str, str]]:
-    return _choices_to_list(COMPONENT_CATEGORY_CHOICES)
-
-
-def _component_subcategory_choices() -> List[Dict[str, str]]:
-    return _choices_to_list(COMPONENT_SUBCATEGORY_CHOICES)
+        qs = target_model.objects.filter(**limit).values("id", "full_name")
+        result: List[Dict[str, Any]] = []
+        for emp in qs:
+            result.append({"value": emp["id"], "label": emp["full_name"]})
+        return result
+    except Exception:
+        return []
 
 
 def _employees_technologist() -> List[Dict[str, Any]]:
-    try:
-        qs = Employee.objects.filter(role="technologist").values("id", "full_name")
-        result: List[Dict[str, Any]] = []
-        for emp in qs:
-            result.append({"value": emp["id"], "label": emp["full_name"]})
-        return result
-    except Exception:
-        return []
+    return _employees_for_field("created_by")
 
 
 def _employees_all() -> List[Dict[str, Any]]:
-    try:
-        qs = Employee.objects.filter(role__in=["technologist", "master"]).values("id", "full_name")
-        result: List[Dict[str, Any]] = []
-        for emp in qs:
-            result.append({"value": emp["id"], "label": emp["full_name"]})
-        return result
-    except Exception:
-        return []
+    return _employees_for_field("updated_by")
 
 
-REGISTRY = {
-    "DEVICE_CATEGORY_CHOICES": _device_category_choices,
-    "DEVICE_SUBCATEGORY_CHOICES": _device_subcategory_choices,
-    "COMPONENT_CATEGORY_CHOICES": _component_category_choices,
-    "COMPONENT_SUBCATEGORY_CHOICES": _component_subcategory_choices,
+_CHOICE_CONSTANTS = {
+    "DEVICE_CATEGORY_CHOICES": DEVICE_CATEGORY_CHOICES,
+    "DEVICE_SUBCATEGORY_CHOICES": DEVICE_SUBCATEGORY_CHOICES,
+    "COMPONENT_CATEGORY_CHOICES": COMPONENT_CATEGORY_CHOICES,
+    "COMPONENT_SUBCATEGORY_CHOICES": COMPONENT_SUBCATEGORY_CHOICES,
+}
+
+REGISTRY: Dict[str, Callable[[], List[Any]]] = {
     "employees_technologist": _employees_technologist,
     "employees_all": _employees_all,
 }
+
+for _name, _choices in _CHOICE_CONSTANTS.items():
+    REGISTRY[_name] = lambda c=_choices: _choices_to_list(c)
 
 
 def get_sources() -> Dict[str, Any]:

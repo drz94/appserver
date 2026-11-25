@@ -9,11 +9,13 @@ document.addEventListener('DOMContentLoaded', function () {
         welcome:        document.getElementById('welcomeMessage'),
         form:           document.getElementById('deviceForm'),
         title:          document.getElementById('device-config-form-title'),
+        extraTitle:     document.getElementById('pm-extra-title'),
         passportTitle:  document.getElementById('pm-passport-title'),
         relationsTitle: document.getElementById('pm-relations-title'),
         metaFields:     document.getElementById('pm-meta-fields'),
         passportWrap:   document.getElementById('pm-passport-table-wrap'),
         relationsWrap:  document.getElementById('pm-relations-table-wrap'),
+        extraWrap:      document.getElementById('pm-extra-table-wrap'),
         addDeviceBtn:   document.getElementById('addDevicePassportBtn'),
         addCompBtn:     document.getElementById('addCompPassportBtn'),
     };
@@ -43,7 +45,6 @@ document.addEventListener('DOMContentLoaded', function () {
     let baseTitle      = 'Начало работы';
     let baseEntityName = '';
     let loadSeq        = 0;
-
     function bucket(type) {
         return type === 'device' ? pageData.devices : pageData.components;
     }
@@ -94,6 +95,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 renderMetaFields();
                 renderPassportTable();
                 renderRelationsTable();
+                renderExtraTable();
             }
         },
         onSave:   handleSave,
@@ -160,10 +162,13 @@ document.addEventListener('DOMContentLoaded', function () {
 
         bucket(type)[id] = {
             panel_title: data.panel_title,
-            values:      data.values    || {},
-            rows:        data.rows      || [],
-            relations:   data.relations || [],
+            values:      data.values     || {},
+            rows:        data.rows       || [],
+            relations:   data.relations  || [],
+            extra_rows:  data.extra_rows || [],
+            extra_section_title:  data.extra_section_title || 'Дополнительные поля', 
         };
+        
         return true;
     }
 
@@ -186,8 +191,10 @@ document.addEventListener('DOMContentLoaded', function () {
             available_relations:  pageData.available_relations[type] || [],
             panel_title:          entry.panel_title,
             values:               { ...(entry.values    || {}) },
-            rows:                 (entry.rows           || []).map(r => ({ ...r })),
-            relations:            (entry.relations      || []).map(r => ({ ...r })),
+            rows:       (entry.rows       || []).map(r => ({ ...r })),
+            relations:  (entry.relations  || []).map(r => ({ ...r })),
+            extra_rows: (entry.extra_rows || []).map(r => ({ ...r })), 
+            extra_section_title: entry.extra_section_title || 'Дополнительные поля', 
         };
 
         baseEntityName = formatEntityTitle(entry.values, entry.panel_title);
@@ -202,7 +209,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
         nodes.passportTitle.textContent  = sectionTitles.passport;
         nodes.relationsTitle.textContent = sectionTitles[payload.relations_schema_key] || 'Связи';
-
+        nodes.extraTitle.textContent     = payload.extra_section_title; 
+        
         nodes.welcome.style.display        = 'none';
         nodes.form.style.display           = 'block';
         nodes.title.firstChild.textContent = baseTitle;
@@ -226,6 +234,7 @@ document.addEventListener('DOMContentLoaded', function () {
             object_id:    currentId,
             values:       payload.values,
             rows:         payload.rows,
+            extra_rows:   payload.extra_rows || [],
             relation_ids: relationIds,
         });
         if (!result) return;
@@ -243,6 +252,8 @@ document.addEventListener('DOMContentLoaded', function () {
             values:      JSON.parse(JSON.stringify(payload.values)),
             rows:        JSON.parse(JSON.stringify(payload.rows)),
             relations:   JSON.parse(JSON.stringify(payload.relations)),
+            extra_rows:  JSON.parse(JSON.stringify(payload.extra_rows || [])),   // ← добавить
+            extra_section_title: payload.extra_section_title,
         };
 
         pageData.available_relations = { device: [], component: [] };
@@ -311,12 +322,11 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function renderPassportTable() {
         window.createTable.render({
-            container:     nodes.passportWrap,
-            columns:       payload.table_schemas.passport,
-            items:         payload.rows,
-            isEditMode:    actionsCtrl.isEditMode,
-            emptyText:     'Операций в паспорте пока нет.',
-            defaultNewRow: { operation: '', content: '', norm: 'Соотв' },
+            container:    nodes.passportWrap,
+            columns:      payload.table_schemas.passport,
+            items:        payload.rows,
+            isEditMode:   actionsCtrl.isEditMode,
+            emptyText:    'Операций в паспорте пока нет.',
             mergeByKey:   'order',
             mergeColumns: ['order', 'operation'],
         });
@@ -360,7 +370,15 @@ document.addEventListener('DOMContentLoaded', function () {
             },
         });
     }
-
+    function renderExtraTable() {
+        window.createTable.render({
+            container:  nodes.extraWrap,
+            columns:    payload.table_schemas.extra,
+            items:      payload.extra_rows,
+            isEditMode: actionsCtrl.isEditMode,
+            emptyText:  'Дополнительных полей нет',
+        });
+    }
     // =======================================================================
     // 7. Создание нового объекта
     // =======================================================================
@@ -408,3 +426,5 @@ document.addEventListener('DOMContentLoaded', function () {
         selectItem(type, result.object_id, { editMode: true });
     }
 });
+
+

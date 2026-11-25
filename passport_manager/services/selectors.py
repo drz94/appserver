@@ -1,7 +1,7 @@
 """Чтение схем, паспортов и связей (только SELECT-операции)."""
 
 from typing import Any, Dict, List
-
+from django.db.models.fields import NOT_PROVIDED
 from core_editor.exceptions import NotFoundError, ValidationError
 from core_editor.schema import extract_values
 from passport_manager.constants import OPERATION_NAMES_FOR_PASSPORT
@@ -10,14 +10,16 @@ from passport_manager.models import (
     ComponentTemplate,
     DeviceTemplate,
     PassportTemplate,
+    PassportTemplateExtraField,
     PassportTemplateRow,
 )
 from passport_manager.services.sources import get_sources
 
 SECTION_TITLES = {
-    "passport": "Паспорт",
-    "device_relations": "Состав прибора",
+    "passport":            "Паспорт",
+    "device_relations":    "Состав прибора",
     "component_relations": "Входимость",
+    "extra":               "Дополнительные поля",   # ← добавить
 }
 
 MODELS_MAP = {
@@ -38,17 +40,31 @@ def field_label(model: Any, field_name: str) -> str:
 
 def _col_from_field(model: Any, field_name: str, width: str, col_type: str = "text", **extra: Any) -> Dict[str, Any]:
     field = model._meta.get_field(field_name)
+
+    default_val: Any = ""
+    if field.default is not NOT_PROVIDED and not callable(field.default):
+        default_val = field.default
+
     col: Dict[str, Any] = {
         "key": field_name,
         "title": str(field.verbose_name),
         "width": width,
         "type": col_type,
+        "default": default_val,
     }
     max_len = getattr(field, "max_length", None)
     if max_len:
         col["maxLength"] = max_len
     col.update(extra)
     return col
+
+
+def get_passport_row_keys() -> List[str]:
+    """Возвращает список всех ключей колонок таблицы паспорта из схемы."""
+    keys: List[str] = []
+    for col in build_table_schemas()["passport"]:
+        keys.append(col["key"])
+    return keys
 
 def _build_role_options() -> List[Dict[str, str]]:
     """Читает отфильтрованные choices из поля responsible_role модели PassportTemplateRow."""
@@ -59,24 +75,30 @@ def _build_role_options() -> List[Dict[str, str]]:
     return options
 
 def build_table_schemas() -> Dict[str, List[Dict[str, Any]]]:
-    widths = ["6%", "15%", "49%", "15%", "15%"]
+    widths = [6, 15, 49, 15, 15]
+
     return {
         "passport": [
-            _col_from_field(PassportTemplateRow, "order", widths[0], "textarea"),
-            _col_from_field(PassportTemplateRow, "operation", widths[1], "select", options=OPERATION_NAMES_FOR_PASSPORT),
-            _col_from_field(PassportTemplateRow, "content", widths[2], "textarea"),
-            _col_from_field(PassportTemplateRow, "norm", widths[3], "text"),
-            _col_from_field(PassportTemplateRow, "responsible_role", widths[4], "select",options=_build_role_options())
+            _col_from_field(PassportTemplateRow, "order", f"{widths[0]}%", "textarea"),
+            _col_from_field(PassportTemplateRow, "operation", f"{widths[1]}%", "select", options=OPERATION_NAMES_FOR_PASSPORT),
+            _col_from_field(PassportTemplateRow, "content", f"{widths[2]}%", "textarea"),
+            _col_from_field(PassportTemplateRow, "norm", f"{widths[3]}%", "text"),
+            _col_from_field(PassportTemplateRow, "responsible_role", f"{widths[4]}%", "select", options=_build_role_options()),
         ],
         "device_relations": [
-            {"key": "order", "title": "№", "width": widths[0], "type": "order"},
-            {"key": "category_display", "title": field_label(ComponentTemplate, "category"), "width": widths[1], "type": "readonly"},
-            {"key": "id", "title": "Наименование", "width": widths[2] + widths[3]+widths[4], "type": "select"},
+            {"key": "order", "title": "№", "width": f"{widths[0]}%", "type": "order"},
+            {"key": "category_display", "title": field_label(ComponentTemplate, "category"), "width": f"{widths[1]}%", "type": "readonly"},
+            {"key": "id", "title": "Наименование", "width": f"{widths[2]+widths[3]+widths[4]}%", "type": "select"},
         ],
         "component_relations": [
-            {"key": "order", "title": "№", "width": widths[0], "type": "order"},
-            {"key": "category_display", "title": field_label(DeviceTemplate, "category"), "width": widths[1], "type": "readonly"},
-            {"key": "id", "title": "Наименование", "width": widths[2] + widths[3]+widths[4], "type": "select"},
+            {"key": "order", "title": "№", "width": f"{widths[0]}%", "type": "order"},
+            {"key": "category_display", "title": field_label(DeviceTemplate, "category"), "width": f"{widths[1]}%", "type": "readonly"},
+            {"key": "id", "title": "Наименование", "width": f"{widths[2]+widths[3]+widths[4]}%", "type": "select"},
+        ],
+         "extra": [
+            {"key": "order", "title": "№", "width": f"{widths[0]}%", "type": "order"},
+            _col_from_field(PassportTemplateExtraField, "name", f"{widths[1]}%", "text"),
+            _col_from_field(PassportTemplateExtraField, "default_value", f"{widths[2]+widths[3]+widths[4]}%", "textarea"),
         ],
     }
 
@@ -164,6 +186,7 @@ def get_template_details(device_id: Any = None, component_id: Any = None) -> Dic
     fields = enrich_fields(SCHEMA_BUILDERS[obj_type](), sources)
     values = extract_values(fields, obj, related_obj=tpl, related_target="PassportTemplate")
 
+
     if obj_type == "device":
         relations_title = SECTION_TITLES["device_relations"]
         relations_key = "device_relations"
@@ -183,17 +206,23 @@ def get_template_details(device_id: Any = None, component_id: Any = None) -> Dic
             DeviceTemplate.objects.all().order_by("category", "subcategory", "short_name")
         )
 
+    row_keys = get_passport_row_keys()
     rows_data: List[Dict[str, Any]] = []
     if tpl:
         for r in tpl.rows.all():
-            rows_data.append({
-                "id": r.id,
-                "order": r.order,
-                "operation": r.operation,
-                "content": r.content,
-                "norm": r.norm,
-            })
+            row_item: Dict[str, Any] = {"id": r.id}
+            for key in row_keys:
+                row_item[key] = getattr(r, key, "")
+            rows_data.append(row_item)
 
+    extra_rows_data: List[Dict[str, Any]] = []
+    if tpl:
+        for item in tpl.extra_fields.all():
+            extra_rows_data.append({
+                "id": item.id,
+                "name": item.name,
+                "default_value": item.default_value,
+            })
     return {
         "object_type": obj_type,
         "object_id": obj.id,
@@ -209,4 +238,6 @@ def get_template_details(device_id: Any = None, component_id: Any = None) -> Dic
         "relations": relations,
         "available_relations": available_relations,
         "sources": sources,
+        "extra_section_title": SECTION_TITLES["extra"],
+        "extra_rows": extra_rows_data,
     }

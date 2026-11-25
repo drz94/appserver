@@ -1,28 +1,26 @@
-#production/models.py
-from django.db import models
+"""Модели производства: экземпляры приборов/компонентов, рабочие паспорта и путевой листок."""
 
-STATUS_CHOICES = [
-    ('in_progress', 'В процессе сборки'),
-    ('completed', 'Изготовлен'),
-    ('stored', 'Сдан'),
-    ('broken', 'Неисправность'),
-]
+from django.db import models
+from django import forms
+from staff.models import Employee
+from passport_manager.models import ModelChoiceCharField
+from production.constants import DEVICE_STATUS_CHOICES
+
+        
 class ComponentInstance(models.Model):
-    """
-    Реальная составная часть прибора
-    Создаёт: Цех
-    Связи: FK -> ComponentTemplate;
-           OneToMany <- Passport (related_name='passports').
-    """
+    """Реальная составная часть прибора."""
+
     template = models.ForeignKey(
-        'passport_manager.ComponentTemplate',
+        "passport_manager.ComponentTemplate",
         on_delete=models.PROTECT,
         verbose_name="Тип компонента",
     )
     serial_number = models.CharField("Заводской номер", max_length=50)
     status = models.CharField(
-        "Статус", max_length=20,
-        choices=STATUS_CHOICES, default='in_progress'
+        "Статус",
+        max_length=20,
+        choices=DEVICE_STATUS_CHOICES,
+        default="in_progress",
     )
     created_at = models.DateTimeField("Дата начала сборки", auto_now_add=True)
     updated_at = models.DateTimeField("Дата последнего изменения", auto_now=True)
@@ -33,25 +31,37 @@ class ComponentInstance(models.Model):
         unique_together = [("template", "serial_number")]
 
     def __str__(self):
-        return f"{self.template.name} зав. №{self.serial_number}"
+        name = self.template.short_name or self.template.designation
+        return f"{name} зав. №{self.serial_number}"
 
-      
+
 class DeviceInstance(models.Model):
-    """
-    Реальный прибор. состоящий из компонентов
-    Создаёт: Цех
-    Связи: FK -> DeviceTemplate;
-           M2M -> ComponentInstance
-           OneToMany <- Passport (related_name='passports').
-    """
+    """Реальный прибор, состоящий из компонентов."""
 
-    template = models.ForeignKey('passport_manager.DeviceTemplate', on_delete=models.PROTECT, verbose_name="Тип")
-    serial_number = models.CharField("Заводской номер", max_length=50, unique=True)
-    status = models.CharField("Текущий статус прибора", max_length=20, choices=STATUS_CHOICES, default='in_progress')
+    template = models.ForeignKey(
+        "passport_manager.DeviceTemplate",
+        on_delete=models.PROTECT,
+        verbose_name="Тип прибора",
+    )
+    serial_number = models.CharField("Заводской номер", max_length=50)
+    status = models.CharField(
+        "Текущий статус прибора",
+        max_length=20,
+        choices=DEVICE_STATUS_CHOICES,
+        default="in_progress",
+    )
     created_at = models.DateTimeField("Дата начала сборки", auto_now_add=True)
     updated_at = models.DateTimeField("Дата последнего изменения", auto_now=True)
-    components = models.ManyToManyField(ComponentInstance, verbose_name="Установленные компоненты", blank=True)
-    actual_calibrations = models.JSONField("расчёты", default=dict, blank=True) # данные для расчёта акутроником
+    components = models.ManyToManyField(
+        ComponentInstance,
+        verbose_name="Установленные компоненты",
+        blank=True,
+    )
+    actual_calibrations = models.JSONField(
+        "Расчёты",
+        default=dict,
+        blank=True,
+    )
 
     class Meta:
         verbose_name = "Производство: Прибор"
@@ -59,41 +69,41 @@ class DeviceInstance(models.Model):
         unique_together = [("template", "serial_number")]
 
     def __str__(self):
-        return f"{self.template.device_key} зав. №{self.serial_number} [{self.get_status_display()}]"
+        name = self.template.short_name or self.template.designation
+        return f"{name} зав. №{self.serial_number} [{self.get_status_display()}]"
 
 
 class Passport(models.Model):
-    """
-    Заполненный паспорт конкретного компонента или прибора
-    Создаётся автоматически из PassportTemplate при создании ComponentInstance/DeviceInstance.
-    Создаёт: сигнал
-    Связи: FK -> ComponentInstance / DeviceInstance;
-           OneToMany -> PassportRow.
-    """
+    """Заполненный паспорт конкретного компонента или прибора."""
+
     component = models.ForeignKey(
-        'production.ComponentInstance',
-        null=True, blank=True,
+        "production.ComponentInstance",
+        null=True,
+        blank=True,
         on_delete=models.SET_NULL,
-        related_name='passports',
+        related_name="passports",
+        verbose_name="Компонент",
     )
     device = models.ForeignKey(
-        'production.DeviceInstance',
-        null=True, blank=True,
+        "production.DeviceInstance",
+        null=True,
+        blank=True,
         on_delete=models.SET_NULL,
-        related_name='passports',
+        related_name="passports",
+        verbose_name="Прибор",
     )
-
     template = models.ForeignKey(
-        'passport_manager.PassportTemplate',
-        null=True, blank=True,
+        "passport_manager.PassportTemplate",
+        null=True,
+        blank=True,
         on_delete=models.SET_NULL,
-        related_name='passports',
+        related_name="passports",
         verbose_name="Шаблон",
     )
-
-    title       = models.CharField("Заголовок паспорта", max_length=200, blank=True)
+    template_version = models.PositiveIntegerField("Версия шаблона", default=0)
+    title = models.CharField("Заголовок паспорта", max_length=200, blank=True)
     serial_main = models.CharField("Заводской номер изделия", max_length=50, blank=True)
-    meta        = models.JSONField("Доп. метаданные", default=dict, blank=True)
+    meta = models.JSONField("Доп. метаданные", default=dict, blank=True)
     updated_at = models.DateTimeField("Дата последнего изменения", auto_now=True)
 
     class Meta:
@@ -101,11 +111,12 @@ class Passport(models.Model):
         verbose_name_plural = "Паспорта"
 
     def __str__(self):
-        who = self.component or self.device or "—"
-        return f"Паспорт для {who}"
+        return f"Паспорт для {self.owner}"
+
     @property
     def owner(self):
         return self.component or self.device or "—"
+
     @property
     def progress(self):
         total = self.rows.count()
@@ -114,58 +125,133 @@ class Passport(models.Model):
         done = self.rows.filter(is_ok=True).count()
         return f"{done} / {total}"
 
+
 class PassportRow(models.Model):
-    """
-    заполненная строка из template + поля с исполнителями
-    Создаёт: сигнал
-    Связи: FK -> Passport.
-    """
+    """Рабочая строка паспорта с отметками исполнителя и БТК."""
+
     passport = models.ForeignKey(
         Passport,
         on_delete=models.CASCADE,
-        related_name='rows',
+        related_name="rows",
+        verbose_name="Паспорт",
     )
     component = models.ForeignKey(
-        'ComponentInstance',
-        null=True, blank=True,
+        "ComponentInstance",
+        null=True,
+        blank=True,
         on_delete=models.CASCADE,
-        related_name='passport_rows',
+        related_name="passport_rows",
     )
     device = models.ForeignKey(
-        'DeviceInstance',
-        null=True, blank=True,
+        "DeviceInstance",
+        null=True,
+        blank=True,
         on_delete=models.CASCADE,
-        related_name='passport_rows',
+        related_name="passport_rows",
     )
-    order     = models.PositiveIntegerField("№ п/п", default=1)
+    order = models.CharField("№ п/п", max_length=10, default="1")
     operation = models.CharField("Наименование операции", max_length=200)
-    content   = models.CharField("Содержание операции", max_length=500, blank=True)
-    norm      = models.CharField("По документации", max_length=200, blank=True)
-    actual    = models.CharField("Фактическое", max_length=200, blank=True)
-    is_ok = models.BooleanField("Соответствует норме", null=True, blank=True, default=False)
+    content = models.CharField("Содержание операции", max_length=500, blank=True)
+    norm = models.CharField("По документации", max_length=200, blank=True)
+    actual = models.CharField("Фактическое", max_length=200, blank=True)
+    is_ok = models.BooleanField("Соответствует норме", default=False)
+
+    responsible_role = ModelChoiceCharField(
+        source_model="staff.Employee",
+        max_length=20,
+        blank=True,
+        default="",
+        verbose_name="Требуемая роль",
+    )
     executor = models.ForeignKey(
-            'staff.Employee',
-            null=True, blank=True,
-            on_delete=models.SET_NULL,
-            related_name='+',
-            limit_choices_to={'role__in': ['assembler_pcb', 'assembler_mech', 'assembler_dev', 'optics','tester']},
-            verbose_name="Исполнитель",
-        )
+        "staff.Employee",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+        limit_choices_to={
+            "role__in": [
+                "assembler_pcb",
+                "assembler_mech",
+                "assembler_dev",
+                "optics",
+                "tester",
+                "master",
+            ]
+        },
+        verbose_name="Исполнитель",
+    )
     executor_date = models.DateField("Дата (исполнитель)", null=True, blank=True)
-    btk      = models.ForeignKey(
-            'staff.Employee',
-            null=True, blank=True,
-            on_delete=models.SET_NULL,
-            related_name='+',
-            limit_choices_to={'role': 'btk'},
-            verbose_name="БТК",
-        )
-    btk_date      = models.DateField("Дата (БТК)", null=True, blank=True)
+
+    btk = models.ForeignKey(
+        "staff.Employee",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+        limit_choices_to={"role": "btk"},
+        verbose_name="БТК",
+    )
+    btk_date = models.DateField("Дата (БТК)", null=True, blank=True)
 
     class Meta:
         verbose_name = "Строка паспорта"
         verbose_name_plural = "Строки паспорта"
-        ordering = ['order', 'id']
+        ordering = ["order", "id"]
 
     def __str__(self):
-        return f"{self.order}. {self.operation} — {self.content[:40]}"
+        return ""
+
+
+class PassportExtraField(models.Model):
+    """Дополнительные поля паспорта (копируются из PassportTemplateExtraField, редактируются в цехе)."""
+
+    passport = models.ForeignKey(
+        Passport,
+        on_delete=models.CASCADE,
+        related_name="extra_fields",
+        verbose_name="Паспорт",
+    )
+    name = models.CharField("Наименование", max_length=200)
+    value = models.TextField("Значение", blank=True, default="")
+
+    class Meta:
+        verbose_name = "Дополнительное поле паспорта"
+        verbose_name_plural = "Дополнительные поля паспорта"
+        ordering = ["id"]
+
+    def __str__(self):
+        return self.name
+
+
+class RouteSheetRow(models.Model):
+    """Строка путевого листка прибора (свободная история работ, доработок и замен)."""
+
+    device = models.ForeignKey(
+        DeviceInstance,
+        on_delete=models.CASCADE,
+        related_name="route_rows",
+        verbose_name="Прибор",
+    )
+    order = models.PositiveIntegerField("№", default=1)
+    operation = models.CharField("Наименование операции", max_length=300)
+    note = models.CharField("Отметка о выполнении", max_length=300, blank=True, default="")
+    date = models.DateField("Дата", null=True, blank=True)
+    executor = models.ForeignKey(
+        "staff.Employee",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+        verbose_name="Исполнитель",
+    )
+    is_done = models.BooleanField("Выполнено", default=False)
+
+    class Meta:
+        verbose_name = "Запись путевого листка"
+        verbose_name_plural = "Путевой листок"
+        ordering = ["order", "id"]
+
+    def __str__(self):
+        status = "Выполнено" if self.is_done else "Нет"
+        return f"№{self.order} {self.operation} [{status}]"

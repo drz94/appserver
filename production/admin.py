@@ -1,5 +1,6 @@
 from django import forms
 from django.contrib import admin
+from production.services.sources import get_employees_queryset
 
 from production.models import (
     ComponentInstance,
@@ -21,7 +22,7 @@ class PassportRowForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         role = getattr(self.instance, "responsible_role", None)
         if role and "executor" in self.fields:
-            self.fields["executor"].queryset = Employee.objects.filter(role=role)
+            self.fields["executor"].queryset = get_employees_queryset(role)
 
 
 class PassportRowInline(admin.TabularInline):

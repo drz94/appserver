@@ -19,18 +19,13 @@
         <div class="panel-header">
             <span>Изделия</span>
             <div class="tree-tabs">
-                <button type="button" class="tree-tab active" data-tab="devices">По приборам</button>
-                <button type="button" class="tree-tab" data-tab="components">По компонентам</button>
+                <button type="button" class="tree-tab active" data-tab="devices">Приборы</button>
+                <button type="button" class="tree-tab" data-tab="components">Компоненты</button>
             </div>
         </div>
 
-        <div class="tree-panel active" id="tab-devices">
-            {% include 'main/tree.html' with tree_data=devices_tree obj_type='device' %}
-        </div>
-
-        <div class="tree-panel" id="tab-components">
-            {% include 'main/tree.html' with tree_data=component_tree obj_type='component' %}
-        </div>
+        <div id="tab-devices" class="tree-panel active"></div>
+        <div id="tab-components" class="tree-panel"></div>
     </div>
 
     <!-- Правая панель -->
@@ -45,34 +40,43 @@
                 Здесь будет отображаться шаблон паспорта выбранного изделия. Выберите прибор или компонент слева для начала работы.
             </div>
 
-        <form id="deviceForm" style="display: none;">
+                <form id="deviceForm" style="display: none;">
             <!-- 1. Общие поля (открыты по умолчанию) -->
             <details open class="form-section">
                 <summary class="form-section-header">
                     <span>Общие</span>
                 </summary>
                 <div class="form-section-body">
-                    <div id="pm-meta-fields"></div>
+                    <div id="pr-meta-fields"></div>
                 </div>
             </details>
 
             <!-- 2. Таблица паспорта -->
             <details open class="form-section">
                 <summary class="form-section-header">
-                    <span id="pm-passport-title">Паспорт</span>
+                    <span id="pr-passport-title">Паспорт</span>
                 </summary>
                 <div class="form-section-body">
-                    <div id="pm-passport-table-wrap"></div>
+                    <div id="pr-passport-table-wrap"></div>
                 </div>
             </details>
 
+            <details open class="form-section">
+                <summary class="form-section-header">
+                    <span id="pr-extra-title">Дополнительные поля</span>
+                </summary>
+                <div class="form-section-body">
+                    <div id="pr-extra-table-wrap"></div>
+                </div>
+            </details>
+           
             <!-- 3. Состав прибора / Входимость -->
             <details open class="form-section">
                 <summary class="form-section-header">
-                    <span id="pm-relations-title">Связи</span>
+                    <span id="pr-relations-title">Связи</span>
                 </summary>
                 <div class="form-section-body">
-                    <div id="pm-relations-table-wrap"></div>
+                    <div id="pr-relations-table-wrap"></div>
                 </div>
             </details>
         </form>
@@ -80,13 +84,8 @@
     </div>
 </div>
 
-<script id="pm-urls" type="application/json">
+<script id="pr-urls" type="application/json">
 {
-    "get_template": "{% url 'passport_manager:template_rows' %}",
-    "save_template": "{% url 'passport_manager:save_template' %}",
-    "delete_template": "{% url 'passport_manager:delete_template' %}",
-    "create_object": "{% url 'passport_manager:create_object' %}",
-    "get_schema": "{% url 'passport_manager:get_schema' %}"
 }
 </script>
 {% endblock %}

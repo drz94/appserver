@@ -12,4 +12,8 @@ urlpatterns = [
     path('delete-template/', views.delete_template_api, name='delete_template'),
     path('create-object/', views.create_object_api, name='create_object'),
     path('get-schema/', views.get_schema_api, name='get_schema'),
+    path("check-attachment/", views.check_attachment_url_api, name="check_attachment_url"),
+    path("<int:attachment_id>/", views.download_attachment_view, name="download_attachment"),
+    path("browse-attachments/", views.browse_attachments_api, name="browse_attachments"),
+
 ]

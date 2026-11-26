@@ -10,6 +10,7 @@ from passport_manager.models import (
     ComponentTemplate,
     DeviceTemplate,
     PassportTemplate,
+    PassportAttachment,
     PassportTemplateExtraField,
     PassportTemplateRow,
 )
@@ -19,7 +20,8 @@ SECTION_TITLES = {
     "passport":            "Паспорт",
     "device_relations":    "Состав прибора",
     "component_relations": "Входимость",
-    "extra":               "Дополнительные поля",   # ← добавить
+    "extra":               "Дополнительные поля",
+    "attachments":         "Вложения",
 }
 
 MODELS_MAP = {
@@ -97,8 +99,14 @@ def build_table_schemas() -> Dict[str, List[Dict[str, Any]]]:
         ],
          "extra": [
             {"key": "order", "title": "№", "width": f"{widths[0]}%", "type": "order"},
-            _col_from_field(PassportTemplateExtraField, "name", f"{widths[1]}%", "text"),
+            _col_from_field(PassportTemplateExtraField, "name", f"{widths[1]}%", "textarea"),
             _col_from_field(PassportTemplateExtraField, "default_value", f"{widths[2]+widths[3]+widths[4]}%", "textarea"),
+        ],
+        "attachments": [
+            {"key": "order", "title": "№", "width": f"{widths[0]}%", "type": "order"},
+            _col_from_field(PassportAttachment,"attach_type", f"{widths[1]}%", "select", options=get_sources()["DOC_TYPE_CHOICES"], ),
+            _col_from_field(PassportAttachment, "url", f"{widths[2]}%", "filedialog"),
+            _col_from_field(PassportAttachment, "note", f"{widths[3]+widths[4]}%", "textarea"),
         ],
     }
 
@@ -223,6 +231,16 @@ def get_template_details(device_id: Any = None, component_id: Any = None) -> Dic
                 "name": item.name,
                 "default_value": item.default_value,
             })
+    attachments_data: List[Dict[str, Any]] = []
+
+    if tpl:
+        for a in tpl.attachments.all().order_by("attach_type", "id"):
+            attachments_data.append({
+                "id":          a.id,
+                "attach_type": a.attach_type,
+                "url":         a.url,
+                "note":        a.note,
+            })
     return {
         "object_type": obj_type,
         "object_id": obj.id,
@@ -240,4 +258,6 @@ def get_template_details(device_id: Any = None, component_id: Any = None) -> Dic
         "sources": sources,
         "extra_section_title": SECTION_TITLES["extra"],
         "extra_rows": extra_rows_data,
+        "attachments_section_title": SECTION_TITLES["attachments"],
+        "attachments": attachments_data,
     }

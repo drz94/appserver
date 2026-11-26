@@ -22,10 +22,7 @@
             <h1 class="page-title">{% block page_header %}{{ header|default:title }}{% endblock %}</h1>
             <div class="btn-group">
                 <div class="btn header-search">
-                    <svg class="header-search-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2">
-                        <circle cx="11" cy="11" r="7"></circle>
-                        <line x1="20" y1="20" x2="16.65" y2="16.65"></line>
-                    </svg>
+                    <img src="{% static 'main/img/search.svg' %}" class="header-search-icon" alt="">
                     <input type="text"
                            id="treeSearchInput"
                            class="header-search-input"

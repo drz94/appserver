@@ -12,12 +12,14 @@ document.addEventListener('DOMContentLoaded', function () {
         extraTitle:     document.getElementById('pm-extra-title'),
         passportTitle:  document.getElementById('pm-passport-title'),
         relationsTitle: document.getElementById('pm-relations-title'),
+        attachmentsTitle: document.getElementById('pm-attachments-title'),
         metaFields:     document.getElementById('pm-meta-fields'),
         passportWrap:   document.getElementById('pm-passport-table-wrap'),
         relationsWrap:  document.getElementById('pm-relations-table-wrap'),
         extraWrap:      document.getElementById('pm-extra-table-wrap'),
         addDeviceBtn:   document.getElementById('addDevicePassportBtn'),
         addCompBtn:     document.getElementById('addCompPassportBtn'),
+        attachmentsWrap:  document.getElementById('pm-attachments-wrap'),
     };
 
     // =======================================================================
@@ -96,6 +98,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 renderPassportTable();
                 renderRelationsTable();
                 renderExtraTable();
+                renderAttachmentsTable();
             }
         },
         onSave:   handleSave,
@@ -167,6 +170,8 @@ document.addEventListener('DOMContentLoaded', function () {
             relations:   data.relations  || [],
             extra_rows:  data.extra_rows || [],
             extra_section_title:  data.extra_section_title || 'Дополнительные поля', 
+            attachments:               data.attachments               || [],
+            attachments_section_title: data.attachments_section_title || 'Вложения',
         };
         
         return true;
@@ -195,6 +200,8 @@ document.addEventListener('DOMContentLoaded', function () {
             relations:  (entry.relations  || []).map(r => ({ ...r })),
             extra_rows: (entry.extra_rows || []).map(r => ({ ...r })), 
             extra_section_title: entry.extra_section_title || 'Дополнительные поля', 
+            attachments:               (entry.attachments || []).map(r => ({ ...r })),
+            attachments_section_title: entry.attachments_section_title || 'Вложения',
         };
 
         baseEntityName = formatEntityTitle(entry.values, entry.panel_title);
@@ -210,6 +217,7 @@ document.addEventListener('DOMContentLoaded', function () {
         nodes.passportTitle.textContent  = sectionTitles.passport;
         nodes.relationsTitle.textContent = sectionTitles[payload.relations_schema_key] || 'Связи';
         nodes.extraTitle.textContent     = payload.extra_section_title; 
+        nodes.attachmentsTitle.textContent = payload.attachments_section_title;
         
         nodes.welcome.style.display        = 'none';
         nodes.form.style.display           = 'block';
@@ -235,13 +243,14 @@ document.addEventListener('DOMContentLoaded', function () {
             values:       payload.values,
             rows:         payload.rows,
             extra_rows:   payload.extra_rows || [],
+            attachments:  payload.attachments || [],  
             relation_ids: relationIds,
         });
         if (!result) return;
 
         // Убираем незаполненные строки связей из локального состояния после успешного сохранения
         payload.relations = (payload.relations || []).filter(r => r && r.id);
-
+        payload.attachments = result.attachments;
         const newTitle = formatEntityTitle(
             payload.values,
             result.panel_title || baseEntityName
@@ -252,8 +261,10 @@ document.addEventListener('DOMContentLoaded', function () {
             values:      JSON.parse(JSON.stringify(payload.values)),
             rows:        JSON.parse(JSON.stringify(payload.rows)),
             relations:   JSON.parse(JSON.stringify(payload.relations)),
-            extra_rows:  JSON.parse(JSON.stringify(payload.extra_rows || [])),   // ← добавить
+            extra_rows:  JSON.parse(JSON.stringify(payload.extra_rows || [])),   
             extra_section_title: payload.extra_section_title,
+            attachments: JSON.parse(JSON.stringify(payload.attachments || [])),
+            attachments_section_title: payload.attachments_section_title,
         };
 
         pageData.available_relations = { device: [], component: [] };
@@ -378,6 +389,55 @@ document.addEventListener('DOMContentLoaded', function () {
             isEditMode: actionsCtrl.isEditMode,
             emptyText:  'Дополнительных полей нет',
         });
+    }
+
+    function renderAttachmentsTable() {
+        if (!actionsCtrl.isEditMode) {
+            payload.attachments.sort((a, b) =>
+                (a.attach_type || '').localeCompare(b.attach_type || '')
+            );
+        }
+
+        window.createTable.render({
+            container:       nodes.attachmentsWrap,
+            columns:         payload.table_schemas.attachments,
+            items:           payload.attachments,
+            isEditMode:      actionsCtrl.isEditMode,
+            mergeByKey:      'attach_type',
+            mergeColumns:    ['attach_type'],
+            emptyText:       'Вложений нет',
+            browseUrl:       urls.browse_attachments,
+            onFileLinkClick: (row) => openAttachment(row),
+        });
+}
+
+    async function openAttachment(row) {
+        if (!row || !row.url) return;
+
+        // Если строку только что добавили и еще не нажали "Сохранить", у нее нет row.id
+        if (!row.id) {
+            await window.createModal.alert(
+                'Сначала сохраните паспорт, чтобы открыть новое вложение.',
+                'Внимание'
+            );
+            return;
+        }
+
+        // Проверяем доступность файла на сервере (ваша текущая логика — она удобна, чтобы не открывать пустую вкладку с 404)
+        const result = await window.apiHelper.post(urls.check_attachment_url, { url: row.url });
+        if (!result) return;
+
+        if (!result.exists) {
+            await window.createModal.alert(
+                `${result.reason || ''}`,
+                'Файл не найден'
+            );
+            return;
+        }
+
+        // Открываем через Django-вьюху, а не по прямому сетевому пути
+        const downloadUrl = urls.download_attachment.replace('/0/', `/${row.id}/`);
+        window.open(downloadUrl, '_blank', 'noopener');
     }
     // =======================================================================
     // 7. Создание нового объекта

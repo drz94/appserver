@@ -207,11 +207,185 @@
     }
 
     // =======================================================================
+    // 4. Модалка выбора файла на сервере (проводник по сетевой папке)
+    // =======================================================================
+    function showFileBrowser({
+        browseUrl,
+        initialPath = '',
+        title       = 'Обзор',
+        extensions  = null,
+    }) {
+        return new Promise((resolve) => {
+            const { dialog, body, actions, cleanup } = createDialogShell(title, '720px');
+            dialog.style.width = 'min(720px, 92vw)';
+
+            let startDir = '';
+            if (initialPath && initialPath.includes('\\')) {
+                startDir = initialPath.substring(0, initialPath.lastIndexOf('\\'));
+            }
+
+            // 1. Текущий путь + кнопка uparrow.svg справа внутри поля
+            const pathWrap = document.createElement('div');
+            pathWrap.className = 'fb-path-wrap';
+            pathWrap.innerHTML = `
+                <input type="text" class="fb-path-input" readonly>
+                <button type="button" class="fb-up-btn" title="Наверх" disabled>
+                    <img src="/static/main/img/uparrow.svg" alt="Вверх">
+                </button>
+            `;
+            body.appendChild(pathWrap);
+
+            const pathInput = pathWrap.querySelector('.fb-path-input');
+            const upBtn     = pathWrap.querySelector('.fb-up-btn');
+
+            // 2. Поиск по точному шаблону .btn.header-search
+            const searchWrap = document.createElement('div');
+            searchWrap.className = 'btn header-search fb-search';
+            searchWrap.innerHTML = `
+                <img src="/static/main/img/search.svg" class="header-search-icon" alt="">
+                <input type="text" class="header-search-input" placeholder="Поиск в папке..." autocomplete="off">
+                <button type="button" class="header-search-clear" title="Очистить" hidden>×</button>
+            `;
+            body.appendChild(searchWrap);
+
+            const filterInput = searchWrap.querySelector('.header-search-input');
+            const clearBtn    = searchWrap.querySelector('.header-search-clear');
+
+            searchWrap.addEventListener('click', (e) => {
+                if (e.target !== clearBtn) filterInput.focus();
+            });
+
+            // 3. Белый список папок и файлов
+            const listBox = document.createElement('div');
+            listBox.className = 'fb-list';
+            body.appendChild(listBox);
+
+            // Футер
+            const cancelBtn = document.createElement('button');
+            cancelBtn.type = 'button';
+            cancelBtn.className = 'btn';
+            cancelBtn.textContent = 'Отмена';
+            actions.appendChild(cancelBtn);
+
+            let currentData = null;
+
+            const finish = (selectedPath) => {
+                cleanup();
+                resolve(selectedPath);
+            };
+
+            cancelBtn.addEventListener('click', () => finish(null));
+            dialog.addEventListener('cancel', (e) => {
+                e.preventDefault();
+                finish(null);
+            });
+
+            function makeRow(iconHtml, name, onClick) {
+                const item = document.createElement('div');
+                item.className = 'fb-row';
+
+                const iconSpan = document.createElement('span');
+                iconSpan.className = 'fb-row-icon';
+                iconSpan.innerHTML = iconHtml;
+
+                const nameSpan = document.createElement('span');
+                nameSpan.className = 'fb-row-name';
+                nameSpan.textContent = name;
+
+                item.append(iconSpan, nameSpan);
+                item.addEventListener('click', onClick);
+                return item;
+            }
+
+            function renderList() {
+                const q = filterInput.value.trim().toLowerCase();
+                clearBtn.hidden = !filterInput.value;
+
+                if (!currentData) return;
+
+                const fragment = document.createDocumentFragment();
+
+                if (currentData.error) {
+                    const err = document.createElement('div');
+                    err.className = 'fb-error';
+                    err.textContent = currentData.error;
+                    fragment.appendChild(err);
+                    listBox.replaceChildren(fragment);
+                    return;
+                }
+
+                const folders = (currentData.folders || []).filter(f =>
+                    f.name.toLowerCase().includes(q)
+                );
+                const files = (currentData.files || []).filter(f => {
+                    const matchQuery = f.name.toLowerCase().includes(q);
+                    if (!matchQuery) return false;
+                    if (!Array.isArray(extensions) || !extensions.length) return true;
+                    const lower = f.name.toLowerCase();
+                    return extensions.some(ext => lower.endsWith(ext.toLowerCase()));
+                });
+
+                if (!folders.length && !files.length) {
+                    const empty = document.createElement('div');
+                    empty.className = 'fb-empty';
+                    empty.textContent = 'Пусто';
+                    fragment.appendChild(empty);
+                    listBox.replaceChildren(fragment);
+                    return;
+                }
+
+                const folderIcon = '<img src="/static/main/img/folder.svg" alt="">';
+                const fileIcon   = '<img src="/static/main/img/file.svg" alt="">';
+
+                folders.forEach(folder => {
+                    fragment.appendChild(makeRow(folderIcon, folder.name, () => loadDir(folder.path)));
+                });
+
+                files.forEach(file => {
+                    fragment.appendChild(makeRow(fileIcon, file.name, () => finish(file.path)));
+                });
+
+                listBox.replaceChildren(fragment);
+            }
+
+            async function loadDir(dirPath) {
+                listBox.classList.add('is-loading');
+                const res = await global.apiHelper.post(browseUrl, { path: dirPath });
+                listBox.classList.remove('is-loading');
+
+                if (!res) {
+                    finish(null);
+                    return;
+                }
+                currentData = res;
+                pathInput.value = res.current_path || '';
+                upBtn.disabled = !res.parent_path;
+                filterInput.value = '';
+                renderList();
+            }
+
+            upBtn.addEventListener('click', () => {
+                if (currentData?.parent_path) loadDir(currentData.parent_path);
+            });
+            filterInput.addEventListener('input', renderList);
+            clearBtn.addEventListener('click', () => {
+                filterInput.value = '';
+                renderList();
+                filterInput.focus();
+            });
+
+            dialog.showModal();
+            loadDir(startDir);
+        });
+    }
+
+    // =======================================================================
     // Публичный API
     // =======================================================================
     global.createModal = {
-        alert:   showAlert,
-        confirm: showConfirm,
-        form:    showForm,
+        alert:       showAlert,
+        confirm:     showConfirm,
+        form:        showForm,
+        fileBrowser: showFileBrowser,
     };
 })(window);

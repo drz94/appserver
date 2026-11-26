@@ -46,10 +46,6 @@ COMPONENT_CATEGORIES = {
         },
     },
 }
-
-# ============================================================
-# Производные (генерируются, не пишутся руками)
-# ============================================================
 def _choices(categories):
     """[(code, label), ...] — для выпадающего списка категорий."""
     return [(code, data['label']) for code, data in categories.items()]
@@ -77,19 +73,9 @@ COMPONENT_CATEGORY_CHOICES           = _choices(COMPONENT_CATEGORIES)
 COMPONENT_SUBCATEGORY_CHOICES        = _sub_choices(COMPONENT_CATEGORIES)
 COMPONENT_SUBCATEGORIES_BY_CATEGORY  = _subs_by_category(COMPONENT_CATEGORIES)
 
-# ============================================================
-# Алиасы для обратной совместимости (удалить после переезда)
-# ============================================================
-CATEGORY_CHOICES               = COMPONENT_CATEGORY_CHOICES
-CATEGORY_OPTICS                = 'optics'
-CATEGORY_UNITS                 = 'units'
-CATEGORY_LABELS                = {c: d['label'] for c, d in COMPONENT_CATEGORIES.items()}
-COMPONENT_TYPE_CHOICES         = COMPONENT_SUBCATEGORY_CHOICES
-COMPONENT_TYPE_CATEGORY        = {
-    sub: cat
-    for cat, data in COMPONENT_CATEGORIES.items()
-    for sub in data['subcategories']
-}
-COMPONENT_TYPES_BY_CATEGORY    = COMPONENT_SUBCATEGORIES_BY_CATEGORY
-DEVICE_TYPE_CHOICES            = DEVICE_SUBCATEGORY_CHOICES
-DEVICE_TYPE_LABELS             = {c: d['label'] for c, d in DEVICE_CATEGORIES['devices']['subcategories'].items()}
+DOC_TYPE_CHOICES = [
+    ("drawing", "Сборочный чертёж"),
+    ("scheme",  "Схема"),
+    ("spec",    "Спецификация"),
+    ("other",   "Другое"),
+]

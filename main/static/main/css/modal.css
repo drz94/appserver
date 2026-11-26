@@ -44,3 +44,180 @@
     padding: 10px 0;
     text-align: center;
 }
+
+/* ==========================================================================
+   СЕРВЕРНЫЙ ПРОВОДНИК ФАЙЛОВ (FileBrowser & FileDialog)
+   ========================================================================== */
+
+/* Строка текущего пути с плавающей кнопкой "Вверх" справа */
+.fb-path-wrap {
+    position: relative;
+    width: 100%;
+    margin-bottom: 10px;
+}
+
+.fb-path-input {
+    width: 100%;
+    background: #fff;
+    color: var(--primary-color);
+    border: var(--btn-border);
+    border-radius: var(--btn-radius);
+    font-family: inherit;
+    font-size: var(--font-size-common);
+    padding: 10px 40px 10px 15px;
+    outline: none;
+}
+
+.fb-up-btn {
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    padding: 4px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: border-color 0.15s ease, opacity 0.15s ease;
+}
+
+.fb-up-btn img {
+    width: 18px;
+    height: 18px;
+    display: block;
+}
+
+.fb-up-btn:hover:not(:disabled) {
+    border-color: var(--primary-color);
+}
+
+.fb-up-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+
+/* Строка поиска на базе .btn.header-search на всю ширину модалки */
+.btn.header-search.fb-search {
+    width: 100%;
+    margin-bottom: 12px;
+}
+
+.btn.header-search.fb-search .header-search-input {
+    width: 100%;
+    flex: 1;
+}
+
+/* Белый список папок и файлов */
+.fb-list {
+    background: #fff;
+    color: var(--primary-color);
+    height: 360px;          /* фиксированная высота — окно не прыгает */
+    overflow-y: auto;
+    border: var(--common-border);
+    border-radius: var(--item-radius);
+    transition: opacity 0.12s ease;
+}
+
+.fb-list.is-loading {
+    opacity: 0.6;
+    pointer-events: none;
+}
+
+.fb-row {
+    padding: 9px 14px;
+    cursor: pointer;
+    border-bottom: 1px solid #eef0f3;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: var(--font-size-common);
+    transition: background-color 0.12s ease;
+}
+
+.fb-row:last-child {
+    border-bottom: none;
+}
+
+.fb-row:hover {
+    background-color: #eef3f8;
+}
+
+.fb-row-icon {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+.fb-row-icon img {
+    width: 18px;
+    height: 18px;
+    display: block;
+    object-fit: contain;
+}
+.fb-row-name {
+    word-break: break-word;
+}
+
+.fb-empty,
+.fb-error {
+    padding: 14px;
+    font-size: var(--font-size-common);
+}
+
+.fb-empty {
+    opacity: 0.65;
+}
+
+.fb-error {
+    color: var(--color-btn-delete);
+}
+
+/* Контрол filedialog внутри таблиц и форм */
+.filedialog-wrap {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    width: 100%;
+}
+
+.filedialog-input {
+    flex: 1;
+    min-width: 0;
+    cursor: pointer;
+    resize: none;
+    overflow: hidden;
+}
+
+.filedialog-btn {
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    padding: 3px 5px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: border-color 0.15s ease;
+}
+
+.filedialog-btn img {
+    width: 18px;
+    height: 18px;
+    display: block;
+}
+
+.filedialog-btn:hover:not(:disabled) {
+    border-color: var(--accent-color);
+}
+
+.filedialog-link {
+    word-break: break-word;
+    white-space: normal;
+    display: inline-block;
+}

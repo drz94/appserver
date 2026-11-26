@@ -13,6 +13,7 @@ from passport_manager.models import (
     PassportTemplate,
     PassportTemplateExtraField,
     PassportTemplateRow,
+    PassportAttachment
 )
 from passport_manager.services.selectors import (
     SCHEMA_BUILDERS,
@@ -189,6 +190,34 @@ def save_template(body: Dict[str, Any]) -> Dict[str, Any]:
                 template_fk="template",
                 require_keys=("name",),
             )
+            raw_attachments = body.get("attachments")
+            if raw_attachments is None:
+                raw_attachments = [
+                    {"attach_type": a.attach_type, "url": a.url, "note": a.note}
+                    for a in tpl.attachments.all()
+                ]
+            elif not isinstance(raw_attachments, list):
+                raw_attachments = []
+
+            prepared_attachments: List[Dict[str, Any]] = []
+            for item in raw_attachments:
+                url = str(item.get("url") or "").strip()
+                if not url:
+                    continue   # пустые строки отбрасываем
+                prepared_attachments.append({
+                    "attach_type": str(item.get("attach_type") or "").strip(),
+                    "url":         url,
+                    "note":        str(item.get("note") or "").strip(),
+                })
+
+            replace_rows(
+                parent=tpl,
+                rows_data=prepared_attachments,
+                row_model=PassportAttachment,
+                row_fields=["attach_type", "url", "note"],
+                template_fk="template",
+                require_keys=(),      # url уже проверили выше
+            )
     except IntegrityError as exc:
         raise ConflictError("Такой децимальный номер уже существует") from exc
 
@@ -196,6 +225,7 @@ def save_template(body: Dict[str, Any]) -> Dict[str, Any]:
         "template_id": tpl.id,
         "panel_title": obj.short_name or obj.designation,
         "trees": get_trees_data(),
+        "attachments": [{"id": a.id, "attach_type": a.attach_type, "url": a.url, "note": a.note} for a in tpl.attachments.all()]
     }
 
 

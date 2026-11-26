@@ -37,11 +37,11 @@
 
         <div class="main-panel-content">
             <div id="welcomeMessage" class="welcome-message">
-                Здесь будет отображаться шаблон паспорта выбранного изделия. Выберите прибор или компонент слева для начала работы.
+                Здесь будет отображаться паспорт выбранного изделия. Выберите тип прибора или компонента слева для начала работы.
             </div>
 
         <form id="deviceForm" style="display: none;">
-            <!-- 1. Общие поля (открыты по умолчанию) -->
+  
             <details open class="form-section">
                 <summary class="form-section-header">
                     <span>Общие</span>
@@ -51,7 +51,6 @@
                 </div>
             </details>
 
-            <!-- 2. Таблица паспорта -->
             <details open class="form-section">
                 <summary class="form-section-header">
                     <span id="pm-passport-title">Паспорт</span>
@@ -69,8 +68,16 @@
                     <div id="pm-extra-table-wrap"></div>
                 </div>
             </details>
-           
-            <!-- 3. Состав прибора / Входимость -->
+            
+            <details open class="form-section">
+                <summary class="form-section-header">
+                    <span id="pm-attachments-title">Вложения</span>
+                </summary>
+                <div class="form-section-body">
+                    <div id="pm-attachments-wrap"></div>
+                </div>
+            </details>
+            
             <details open class="form-section">
                 <summary class="form-section-header">
                     <span id="pm-relations-title">Связи</span>
@@ -90,7 +97,10 @@
     "save_template": "{% url 'passport_manager:save_template' %}",
     "delete_template": "{% url 'passport_manager:delete_template' %}",
     "create_object": "{% url 'passport_manager:create_object' %}",
-    "get_schema": "{% url 'passport_manager:get_schema' %}"
+    "get_schema": "{% url 'passport_manager:get_schema' %}",
+    "check_attachment_url": "{% url 'passport_manager:check_attachment_url' %}",
+    "download_attachment": "{% url 'passport_manager:download_attachment' 0 %}",
+    "browse_attachments": "{% url 'passport_manager:browse_attachments' %}"
 }
 </script>
 {% endblock %}

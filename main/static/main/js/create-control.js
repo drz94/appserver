@@ -168,6 +168,76 @@
 
             return box;
         }
+        if (field.type === 'filedialog') {
+            const wrap = document.createElement('div');
+            wrap.style.cssText = 'display:flex; gap:4px; align-items:center; width:100%;';
+
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.className = 'form-control';
+            input.dataset.fieldKey = field.key;
+            input.readOnly = true;
+            input.disabled = !isEditMode || Boolean(field.readonly);
+            input.placeholder = field.placeholder || 'Выберите файл...';
+            input.value = val;
+            input.style.cssText = 'cursor:pointer; flex:1; min-width:0;';
+
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.title = 'Обзор';
+            btn.disabled = !isEditMode || Boolean(field.readonly);
+            btn.style.cssText = [
+                'background: transparent',
+                'border: 1px solid transparent',
+                'border-radius: 4px',
+                'padding: 4px 6px',
+                'cursor: pointer',
+                'display: inline-flex',
+                'align-items: center',
+                'justify-content: center',
+                'flex-shrink: 0',
+                'transition: border-color 0.15s ease',
+            ].join(';');
+
+            const icon = document.createElement('img');
+            icon.src = field.iconUrl || '/static/main/img/folder.svg';
+            icon.alt = 'Обзор';
+            icon.style.cssText = 'width:18px; height:18px; display:block;';
+            btn.appendChild(icon);
+
+            btn.addEventListener('mouseenter', () => {
+                if (!btn.disabled) btn.style.borderColor = 'var(--border-color, #888)';
+            });
+            btn.addEventListener('mouseleave', () => {
+                btn.style.borderColor = 'transparent';
+            });
+
+            const openPicker = async () => {
+                if (!isEditMode || field.readonly) return;
+                if (!field.browseUrl || !global.createModal?.fileBrowser) {
+                    console.warn('filedialog: не задан browseUrl в схеме поля', field.key);
+                    return;
+                }
+
+                const chosen = await global.createModal.fileBrowser({
+                    browseUrl:   field.browseUrl,
+                    initialPath: values[field.key] || '',
+                    title:       field.dialogTitle || `Выбор файла: ${field.title}`,
+                    extensions:  field.extensions || null,
+                });
+
+                if (chosen) {
+                    values[field.key] = chosen;
+                    input.value = chosen;
+                }
+            };
+
+            input.addEventListener('click', openPicker);
+            btn.addEventListener('click', openPicker);
+
+            wrap.append(input, btn);
+            return wrap;
+        }
         const input = document.createElement('input');
         input.className = 'form-control';
         input.dataset.fieldKey = field.key;

@@ -7,6 +7,7 @@ from .constants import (
     COMPONENT_SUBCATEGORY_CHOICES,
     DEVICE_CATEGORY_CHOICES,
     DEVICE_SUBCATEGORY_CHOICES,
+    DOC_TYPE_CHOICES
 )
 ##вспомогательный класс
 from django import forms
@@ -250,3 +251,35 @@ class ComponentTemplate(models.Model):
     def __str__(self):
         return self.short_name or self.designation
 
+class PassportAttachment(models.Model):
+    """Вложение к шаблону паспорта — внешняя ссылка (чертёж, схема и т.п.)."""
+
+    template = models.ForeignKey(
+        PassportTemplate,
+        on_delete=models.CASCADE,
+        related_name="attachments",
+        verbose_name="Шаблон",
+    )
+    attach_type = models.CharField(
+        "Тип",
+        max_length=20,
+        choices=DOC_TYPE_CHOICES,
+        blank=True,
+        default="",
+    )
+    url = models.CharField(
+        "Ссылка",
+        max_length=1000,
+        blank=True,
+        default="",
+        # CharField, а не URLField: file:// и UNC (\\server\share) URLField не примет
+    )
+    note = models.TextField("Примечание", blank=True, default="")
+
+    class Meta:
+        verbose_name = "Вложение"
+        verbose_name_plural = "Вложения"
+        ordering = ["id"]
+
+    def __str__(self):
+        return f"{self.get_attach_type_display() or '—'}: {self.url[:60]}"

@@ -89,7 +89,93 @@
 
         return select;
     }
+    // ---------- Контрол: filedialog ----------
+    function createFileDialogControl(row, col, idx, opts) {
+        const { columns = [], isEditMode, browseUrl, onFileLinkClick } = opts;
+        const currentVal = row[col.key] ?? '';
 
+        if (!isEditMode) {
+            if (!currentVal) return createSpan('—');
+
+            if (onFileLinkClick) {
+                const link = document.createElement('a');
+                link.href = '#';
+                link.className = 'table-item-link filedialog-link';
+                link.title = 'Открыть файл';
+                link.textContent = currentVal;
+                link.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    onFileLinkClick(row, idx);
+                });
+                return link;
+            }
+            return createSpan(currentVal);
+        }
+        const resolveDialogTitle = () => {
+            if (col.dialogTitle) return col.dialogTitle;
+
+            // Ищем колонку-селект (по явному ключу titleFromKey или первую select-колонку в строке)
+            const typeCol = col.titleFromKey
+                ? columns.find(c => c.key === col.titleFromKey)
+                : columns.find(c => c.type === 'select' && Array.isArray(c.options));
+
+            if (typeCol && row[typeCol.key]) {
+                const found = typeCol.options
+                    .map(normalizeOption)
+                    .find(o => o.value === String(row[typeCol.key]));
+                if (found && found.label) {
+                    return `Выберите: ${found.label}`;
+                }
+            }
+
+            return `Выберите: ${col.title}`;
+        };
+        const wrap = document.createElement('div');
+        wrap.className = 'filedialog-wrap';
+
+        const textarea = document.createElement('textarea');
+        textarea.className = 'filedialog-input';
+        textarea.rows = 1;
+        textarea.readOnly = true;
+        textarea.placeholder = 'Выберите файл...';
+        textarea.value = currentVal;
+
+        const autoResize = () => {
+            textarea.style.height = 'auto';
+            textarea.style.height = textarea.scrollHeight + 'px';
+        };
+        requestAnimationFrame(autoResize);
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'filedialog-btn';
+        btn.title = 'Обзор';
+        btn.innerHTML = `<img src="${col.iconUrl || '/static/main/img/folder.svg'}" alt="Обзор">`;
+
+        const openPicker = async () => {
+            const url = col.browseUrl || browseUrl;
+            if (!url || !global.createModal?.fileBrowser) return;
+
+            const chosen = await global.createModal.fileBrowser({
+                browseUrl:   url,
+                initialPath: row[col.key] || '',
+                title:       resolveDialogTitle(),
+                extensions:  col.extensions || null,
+            });
+
+            if (chosen) {
+                row[col.key] = chosen;
+                textarea.value = chosen;
+                autoResize();
+            }
+        };
+
+        textarea.addEventListener('click', openPicker);
+        btn.addEventListener('click', openPicker);
+
+        wrap.append(textarea, btn);
+        return wrap;
+    }
     // ---------- Контрол: сгруппированный select объектов или ссылка при просмотре ----------
     function createGroupedSelect(row, col, idx, opts) {
         const {
@@ -229,6 +315,8 @@
             availableOptions = [],
             formatOption     = null,
             onSelectChange   = null,
+            onFileLinkClick  = null, // <-- добавить
+            browseUrl        = null, // <-- добавить
             onItemLinkClick  = null,
             renderCustomCell = null,
             mergeByKey       = null,
@@ -343,6 +431,13 @@
                                 onSelectChange,
                                 onItemLinkClick,
                             });
+                    } else if (col.type === 'filedialog') {
+                        cellContent = createFileDialogControl(item, col, idx, {
+                            columns, // <-- добавить
+                            isEditMode,
+                            browseUrl,
+                            onFileLinkClick,
+                        });
                     } else if (col.type === 'text' || col.type === 'textarea') {
                         cellContent = createTextControl(item, col, isEditMode);
                     } else {

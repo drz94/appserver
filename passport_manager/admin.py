@@ -1,187 +1,198 @@
-# passport_manager/admin.py
 from django import forms
 from django.contrib import admin
 from django.db import transaction
-from django.db.models import Q
 
 from .models import (
     ComponentTemplate,
     DeviceTemplate,
-    PassportTemplate,
-    PassportTemplateRow,
-    PassportTemplateExtraField,
     PassportAttachment,
+    PassportTemplate,
+    PassportTemplateExtraField,
+    PassportTemplateRow,
 )
+from .services.passport_service import clone_passport_data
+from .services.sources import invalidate_sources_cache
 
-from .constants import (
-    DEVICE_SUBCATEGORY_CHOICES,
-    COMPONENT_SUBCATEGORY_CHOICES,
-)
-class PassportTemplateRowInline(admin.TabularInline):
+
+# =====================================================================
+# 1. Инлайны таблиц, привязанные к obj.passport_template
+# =====================================================================
+
+class PassportChildInline(admin.TabularInline):
+    """Позволяет редактировать дочерние таблицы PassportTemplate прямо внутри прибора/компонента."""
+    extra = 0
+
+    def __init__(self, parent_model, admin_site):
+        # Подменяем родительскую модель на PassportTemplate, так как FK таблиц ссылается на него
+        super().__init__(PassportTemplate, admin_site)
+
+    def get_formset(self, request, obj=None, **kwargs):
+        BaseFormSet = super().get_formset(request, obj, **kwargs)
+
+        class PassportBoundFormSet(BaseFormSet):
+            def __init__(self, *args, **fs_kwargs):
+                parent = fs_kwargs.get("instance")
+                if parent is not None and not isinstance(parent, PassportTemplate):
+                    fs_kwargs["instance"] = getattr(parent, "passport_template", None) or PassportTemplate()
+                super().__init__(*args, **fs_kwargs)
+
+        return PassportBoundFormSet
+
+
+class PassportTemplateRowInline(PassportChildInline):
     model = PassportTemplateRow
-    extra = 0
-    fields = ('order', 'operation', 'content', 'norm', 'responsible_role')
-    ordering = ('order', 'id')
+    fields = ("order", "operation", "content", "norm", "responsible_role")
+    ordering = ("order", "id")
 
 
-@admin.register(DeviceTemplate)
-class DeviceTemplateAdmin(admin.ModelAdmin):
-    list_display      = ('designation', 'short_name', 'denotation', 'category','subcategory')
-    list_filter       = ('category','subcategory')
-    search_fields     = ('designation', 'short_name', 'denotation')
-    filter_horizontal = ('components',)
-
-
-@admin.register(ComponentTemplate)
-class ComponentTemplateAdmin(admin.ModelAdmin):
-    list_display  = ('designation', 'short_name', 'subcategory', 'category')
-    list_filter   = ('category', 'subcategory')
-    search_fields = ('designation', 'short_name')
-
-    
-class PassportTemplateExtraFieldInline(admin.TabularInline):
+class PassportTemplateExtraFieldInline(PassportChildInline):
     model = PassportTemplateExtraField
-    extra = 0
     fields = ("name", "default_value")
+    ordering = ("id",)
 
-class PassportAttachmentInline(admin.TabularInline):
+
+class PassportAttachmentInline(PassportChildInline):
     model = PassportAttachment
-    extra = 0
     fields = ("attach_type", "url", "note")
-    ordering = ("id",)    
-    
-class PassportTemplateForm(forms.ModelForm):
-    """Форма с одним объединённым списком приборов и компонентов."""
-    owner_target = forms.ChoiceField(
+    ordering = ("id",)
+
+
+# =====================================================================
+# 2. Единая форма прибора/компонента + поля паспорта + "Наследовать из"
+# =====================================================================
+
+class BaseEntityPassportForm(forms.ModelForm):
+    copy_from = forms.ModelChoiceField(
+        queryset=None,
         required=False,
-        label="Паспорт для:",
-        help_text=(
-            "изделия с паспортами скрыты"
-        ),
+        label="Наследовать из",
+        help_text="Выберите прототип, чтобы скопировать его паспорт, таблицы и связи.",
     )
 
-    class Meta:
-        model = PassportTemplate
-        fields = '__all__'
+    # Поля самого PassportTemplate, вынесенные на форму изделия
+    version = PassportTemplate._meta.get_field("version").formfield(initial=1)
+    created_by = PassportTemplate._meta.get_field("created_by").formfield()
+    created_at = PassportTemplate._meta.get_field("created_at").formfield(
+        widget=admin.widgets.AdminDateWidget()
+    )
+    updated_by = PassportTemplate._meta.get_field("updated_by").formfield()
+    updated_at = PassportTemplate._meta.get_field("updated_at").formfield(
+        widget=admin.widgets.AdminDateWidget()
+    )
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-
-        devices = DeviceTemplate.objects.filter(
-            Q(passport_template__isnull=True) | Q(passport_template=self.instance)
-        ).order_by('designation')
-
-        components = ComponentTemplate.objects.filter(
-            Q(passport_template__isnull=True) | Q(passport_template=self.instance)
-        ).order_by('designation')
-
-        choices = [('', '— выберите изделие —')]
-
-        choices.extend([
-            (
-                f"device_{d.id}",
-                f"[Прибор] {d.short_name or d.designation}"
-                f"{f' ({d.denotation})' if d.denotation else ''}",
-            )
-            for d in devices
-        ])
-        choices.extend([
-            (
-                f"component_{c.id}",
-                f"[Компонент] {c.short_name or c.designation}"
-                f"{f' ({c.designation})' if c.short_name else ''}",
-            )
-            for c in components
-        ])
-
-        self.fields['owner_target'].choices = choices
-
+        model_cls = self._meta.model
+        qs = model_cls.objects.filter(passport_template__isnull=False).order_by("short_name", "designation")
         if self.instance and self.instance.pk:
-            if hasattr(self.instance, 'device_template') and self.instance.device_template:
-                self.initial['owner_target'] = f"device_{self.instance.device_template.id}"
-            elif hasattr(self.instance, 'component_template') and self.instance.component_template:
-                self.initial['owner_target'] = f"component_{self.instance.component_template.id}"
+            qs = qs.exclude(pk=self.instance.pk)
+        self.fields["copy_from"].queryset = qs
 
-class OwnerTypeFilter(admin.SimpleListFilter):
-    title = "Тип изделия"
-    parameter_name = "owner_type"
-
-    def lookups(self, request, model_admin):
-        return (('device', 'Прибор'), ('component', 'Компонент'))
-
-    def queryset(self, request, queryset):
-        if self.value() == 'device':
-            return queryset.filter(device_template__isnull=False)
-        if self.value() == 'component':
-            return queryset.filter(component_template__isnull=False)
-        return queryset
+        # Заполняем поля паспорта при открытии существующего изделия
+        tpl = getattr(self.instance, "passport_template", None) if self.instance and self.instance.pk else None
+        if tpl:
+            self.initial["version"] = tpl.version
+            self.initial["created_by"] = tpl.created_by_id
+            self.initial["created_at"] = tpl.created_at
+            self.initial["updated_by"] = tpl.updated_by_id
+            self.initial["updated_at"] = tpl.updated_at
 
 
-class OwnerSubcategoryFilter(admin.SimpleListFilter):
-    title = "Подкатегория"
-    parameter_name = "subcategory"
-
-    def lookups(self, request, model_admin):
-        owner_type = request.GET.get('owner_type')
-        if owner_type == 'device':
-            return list(DEVICE_SUBCATEGORY_CHOICES)
-        if owner_type == 'component':
-            return list(COMPONENT_SUBCATEGORY_CHOICES)
-        # тип не выбран — фильтр пустой (только «Все»)
-        return []
-
-    def queryset(self, request, queryset):
-        value = self.value()
-        if not value:
-            return queryset
-        return queryset.filter(
-            Q(device_template__subcategory=value) |
-            Q(component_template__subcategory=value)
-        )
+class DeviceTemplateAdminForm(BaseEntityPassportForm):
+    class Meta:
+        model = DeviceTemplate
+        exclude = ("passport_template",)
 
 
-@admin.register(PassportTemplate)
-class PassportTemplateAdmin(admin.ModelAdmin):
-    form = PassportTemplateForm
-    list_display = ('id', 'get_owner_name', 'version')
-    list_filter = (OwnerTypeFilter, OwnerSubcategoryFilter)
-    inlines = [PassportTemplateRowInline, PassportTemplateExtraFieldInline, PassportAttachmentInline]
+class ComponentTemplateAdminForm(BaseEntityPassportForm):
+    class Meta:
+        model = ComponentTemplate
+        exclude = ("passport_template",)
 
-    fieldsets = (
-        (None, {'fields': ('owner_target', 'version')}),
-        ("Разработчики паспорта", {'fields': ('created_by', 'created_at', 'updated_by', 'updated_at')}),
-    )
+
+# =====================================================================
+# 3. Админки приборов и компонентов
+# =====================================================================
+
+class BaseEntityPassportAdmin(admin.ModelAdmin):
+    list_filter = ("category", "subcategory")
+    inlines = [
+        PassportTemplateRowInline,
+        PassportTemplateExtraFieldInline,
+        PassportAttachmentInline,
+    ]
 
     def get_queryset(self, request):
-        return super().get_queryset(request).select_related(
-            'device_template', 'component_template'
-        )
+        return super().get_queryset(request).select_related("passport_template")
 
-    def get_owner_name(self, obj):
-        if getattr(obj, 'device_template', None):
-            owner = obj.device_template
-            prefix = "Паспорт прибора"
-        elif getattr(obj, 'component_template', None):
-            owner = obj.component_template
-            prefix = "Паспорт компонента"
-        else:
-            return "Ошибка"
-        name = owner.short_name or ""
-        return f"{prefix} {name} [{owner.designation}]".strip()
-    get_owner_name.short_description = "Наименование"
-
+    @transaction.atomic
     def save_model(self, request, obj, form, change):
         super().save_model(request, obj, form, change)
-        target = form.cleaned_data.get('owner_target')
-        with transaction.atomic():
-            DeviceTemplate.objects.filter(passport_template=obj).update(passport_template=None)
-            ComponentTemplate.objects.filter(passport_template=obj).update(passport_template=None)
-            if target:
-                if target.startswith('device_'):
-                    DeviceTemplate.objects.filter(
-                        id=int(target.replace('device_', ''))
-                    ).update(passport_template=obj)
-                elif target.startswith('component_'):
-                    ComponentTemplate.objects.filter(
-                        id=int(target.replace('component_', ''))
-                    ).update(passport_template=obj)
+
+        tpl = obj.passport_template or PassportTemplate()
+        tpl.version = form.cleaned_data.get("version") or 1
+        tpl.created_by = form.cleaned_data.get("created_by")
+        tpl.created_at = form.cleaned_data.get("created_at")
+        tpl.updated_by = form.cleaned_data.get("updated_by")
+        tpl.updated_at = form.cleaned_data.get("updated_at")
+        tpl.save()
+
+        if obj.passport_template_id != tpl.id:
+            obj.passport_template = tpl
+            obj.save(update_fields=["passport_template"])
+
+        invalidate_sources_cache()
+
+    def save_related(self, request, form, formsets, change):
+        # 1. Всегда вызываем super — он создаст new_objects/changed_objects/deleted_objects
+        super().save_related(request, form, formsets, change)
+
+        # 2. Если выбрано "Наследовать из" — заменяем данные паспорта скопированными
+        copy_from = form.cleaned_data.get("copy_from")
+        if copy_from:
+            tpl = form.instance.passport_template
+            clone_passport_data(copy_from, form.instance, tpl)
+            invalidate_sources_cache()
+
+    def delete_model(self, request, obj):
+        tpl = obj.passport_template
+        super().delete_model(request, obj)
+        if tpl:
+            tpl.delete()
+        invalidate_sources_cache()
+
+
+@admin.register(DeviceTemplate)
+class DeviceTemplateAdmin(BaseEntityPassportAdmin):
+    form = DeviceTemplateAdminForm
+    list_display = ("designation", "short_name", "denotation", "category", "subcategory")
+    search_fields = ("designation", "short_name", "denotation")
+    filter_horizontal = ("components",)
+
+    fieldsets = (
+        ("Основное", {
+            "fields": ("category", "subcategory", "denotation", "designation", "short_name", "copy_from"),
+        }),
+        ("Состав прибора", {
+            "fields": ("components",),
+        }),
+        ("Паспорт", {
+            "fields": ("version", ("created_by", "created_at"), ("updated_by", "updated_at")),
+        }),
+    )
+
+
+@admin.register(ComponentTemplate)
+class ComponentTemplateAdmin(BaseEntityPassportAdmin):
+    form = ComponentTemplateAdminForm
+    list_display = ("designation", "short_name", "subcategory", "category")
+    search_fields = ("designation", "short_name")
+
+    fieldsets = (
+        ("Основное", {
+            "fields": ("category", "subcategory", "designation", "short_name", "copy_from"),
+        }),
+        ("Паспорт", {
+            "fields": ("version", ("created_by", "created_at"), ("updated_by", "updated_at")),
+        }),
+    )

@@ -5,21 +5,23 @@ document.addEventListener('DOMContentLoaded', function () {
     // 1. DOM nodes
     // =======================================================================
     const nodes = {
-        treePanel:      document.querySelector('.sidebar-panel'),
-        welcome:        document.getElementById('welcomeMessage'),
-        form:           document.getElementById('deviceForm'),
-        title:          document.getElementById('device-config-form-title'),
-        extraTitle:     document.getElementById('pm-extra-title'),
-        passportTitle:  document.getElementById('pm-passport-title'),
-        relationsTitle: document.getElementById('pm-relations-title'),
-        attachmentsTitle: document.getElementById('pm-attachments-title'),
-        metaFields:     document.getElementById('pm-meta-fields'),
-        passportWrap:   document.getElementById('pm-passport-table-wrap'),
-        relationsWrap:  document.getElementById('pm-relations-table-wrap'),
-        extraWrap:      document.getElementById('pm-extra-table-wrap'),
-        addDeviceBtn:   document.getElementById('addDevicePassportBtn'),
-        addCompBtn:     document.getElementById('addCompPassportBtn'),
-        attachmentsWrap:  document.getElementById('pm-attachments-wrap'),
+        treePanel:       document.querySelector('.sidebar-panel'),
+        welcome:         document.getElementById('welcomeMessage'),
+        form:            document.getElementById('deviceForm'),
+        title:           document.getElementById('device-config-form-title'),
+        metaFields:      document.getElementById('pm-meta-fields'),
+        tablesContainer: document.getElementById('pm-tables-container'),
+        relationsTitle:  document.getElementById('pm-relations-title'),
+        relationsWrap:   document.getElementById('pm-relations-table-wrap'),
+        addDeviceBtn:    document.getElementById('addDevicePassportBtn'),
+        addCompBtn:      document.getElementById('addCompPassportBtn'),
+    };
+
+    const RELATION_SCHEMA_KEYS = new Set(['device_relations', 'component_relations']);
+
+    // Обработчики кликов по ссылкам файлов (ссылаются по имени из schema.ui.fileClickHandler)
+    const fileClickHandlers = {
+        openAttachment: (row) => openAttachment(row),
     };
 
     // =======================================================================
@@ -31,9 +33,11 @@ document.addEventListener('DOMContentLoaded', function () {
         schemas:              { device: [], component: [] },
         relations_schema_key: { device: 'device_relations', component: 'component_relations' },
         available_relations:  { device: [], component: [] },
+        relations_loaded:     { device: false, component: false },
         devices:              {},
         components:           {},
     };
+
     const devicesTree   = JSON.parse(document.getElementById('devices-tree').textContent);
     const componentTree = JSON.parse(document.getElementById('component-tree').textContent);
 
@@ -41,12 +45,21 @@ document.addEventListener('DOMContentLoaded', function () {
         devices_tree:   devicesTree,
         component_tree: componentTree,
     });
+    nodes.treePanel.querySelectorAll('details').forEach((d) => {
+        if (!d.parentElement.closest('details')) {
+            d.open = true;
+        }
+    });
     let currentType    = null;
     let currentId      = null;
     let payload        = null;
     let baseTitle      = 'Начало работы';
     let baseEntityName = '';
     let loadSeq        = 0;
+
+    // -----------------------------------------------------------------------
+    // 2a. Доступ к локальному кешу
+    // -----------------------------------------------------------------------
     function bucket(type) {
         return type === 'device' ? pageData.devices : pageData.components;
     }
@@ -55,12 +68,21 @@ document.addEventListener('DOMContentLoaded', function () {
         return bucket(type)?.[id] || null;
     }
 
+    function cloneTables(tablesObj) {
+        const copy = {};
+        for (const [key, rows] of Object.entries(tablesObj || {})) {
+            copy[key] = Array.isArray(rows) ? rows.map(r => ({ ...r })) : [];
+        }
+        return copy;
+    }
+
     function absorbMeta(data) {
         if (data.table_schemas) pageData.table_schemas = data.table_schemas;
         if (data.sources)       pageData.sources       = data.sources;
 
         if (data.available_relations && data.object_type) {
             pageData.available_relations[data.object_type] = data.available_relations;
+            pageData.relations_loaded[data.object_type]    = true;
         }
         if (data.relations_schema_key && data.object_type) {
             pageData.relations_schema_key[data.object_type] = data.relations_schema_key;
@@ -95,10 +117,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
             if (payload) {
                 renderMetaFields();
-                renderPassportTable();
+                renderDynamicTables();
                 renderRelationsTable();
-                renderExtraTable();
-                renderAttachmentsTable();
             }
         },
         onSave:   handleSave,
@@ -150,8 +170,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // 4. Загрузка и выбор элемента
     // =======================================================================
     async function ensureLoaded(type, id) {
-        const hasRelations = (pageData.available_relations[type] || []).length > 0;
-        if (getEntry(type, id) && hasRelations) return true;
+        if (getEntry(type, id) && pageData.relations_loaded[type]) return true;
 
         const seq   = ++loadSeq;
         const param = type === 'device'
@@ -165,15 +184,11 @@ document.addEventListener('DOMContentLoaded', function () {
 
         bucket(type)[id] = {
             panel_title: data.panel_title,
-            values:      data.values     || {},
-            rows:        data.rows       || [],
-            relations:   data.relations  || [],
-            extra_rows:  data.extra_rows || [],
-            extra_section_title:  data.extra_section_title || 'Дополнительные поля', 
-            attachments:               data.attachments               || [],
-            attachments_section_title: data.attachments_section_title || 'Вложения',
+            values:      data.values    || {},
+            tables:      data.tables    || {},
+            relations:   data.relations || [],
         };
-        
+
         return true;
     }
 
@@ -187,38 +202,30 @@ document.addEventListener('DOMContentLoaded', function () {
         currentType = type;
         currentId   = id;
 
+        const relKey    = pageData.relations_schema_key[type]
+            || (type === 'device' ? 'device_relations' : 'component_relations');
+        const relSchema = pageData.table_schemas[relKey] || {};
+
         payload = {
             table_schemas:        pageData.table_schemas,
             sources:              pageData.sources,
             fields:               pageData.schemas[type],
-            relations_schema_key: pageData.relations_schema_key[type]
-                || (type === 'device' ? 'device_relations' : 'component_relations'),
+            relations_schema_key: relKey,
             available_relations:  pageData.available_relations[type] || [],
             panel_title:          entry.panel_title,
-            values:               { ...(entry.values    || {}) },
-            rows:       (entry.rows       || []).map(r => ({ ...r })),
-            relations:  (entry.relations  || []).map(r => ({ ...r })),
-            extra_rows: (entry.extra_rows || []).map(r => ({ ...r })), 
-            extra_section_title: entry.extra_section_title || 'Дополнительные поля', 
-            attachments:               (entry.attachments || []).map(r => ({ ...r })),
-            attachments_section_title: entry.attachments_section_title || 'Вложения',
+            values:               { ...(entry.values || {}) },
+            tables:               cloneTables(entry.tables),
+            relations:            (entry.relations || []).map(r => ({ ...r })),
         };
 
         baseEntityName = formatEntityTitle(entry.values, entry.panel_title);
         const typeStr  = type === 'device' ? 'прибора' : 'компонента';
         baseTitle      = `Паспорт ${typeStr}: ${baseEntityName}`;
 
-        const sectionTitles = {
-            passport:            'Паспорт',
-            device_relations:    'Состав прибора',
-            component_relations: 'Входимость',
-        };
+        if (nodes.relationsTitle) {
+            nodes.relationsTitle.textContent = relSchema.title || 'Связи';
+        }
 
-        nodes.passportTitle.textContent  = sectionTitles.passport;
-        nodes.relationsTitle.textContent = sectionTitles[payload.relations_schema_key] || 'Связи';
-        nodes.extraTitle.textContent     = payload.extra_section_title; 
-        nodes.attachmentsTitle.textContent = payload.attachments_section_title;
-        
         nodes.welcome.style.display        = 'none';
         nodes.form.style.display           = 'block';
         nodes.title.firstChild.textContent = baseTitle;
@@ -241,16 +248,16 @@ document.addEventListener('DOMContentLoaded', function () {
             object_type:  currentType,
             object_id:    currentId,
             values:       payload.values,
-            rows:         payload.rows,
-            extra_rows:   payload.extra_rows || [],
-            attachments:  payload.attachments || [],  
+            tables:       payload.tables,
             relation_ids: relationIds,
         });
         if (!result) return;
 
-        // Убираем незаполненные строки связей из локального состояния после успешного сохранения
         payload.relations = (payload.relations || []).filter(r => r && r.id);
-        payload.attachments = result.attachments;
+        if (result.tables) {
+            payload.tables = cloneTables(result.tables);
+        }
+
         const newTitle = formatEntityTitle(
             payload.values,
             result.panel_title || baseEntityName
@@ -258,16 +265,14 @@ document.addEventListener('DOMContentLoaded', function () {
 
         bucket(currentType)[currentId] = {
             panel_title: newTitle,
-            values:      JSON.parse(JSON.stringify(payload.values)),
-            rows:        JSON.parse(JSON.stringify(payload.rows)),
-            relations:   JSON.parse(JSON.stringify(payload.relations)),
-            extra_rows:  JSON.parse(JSON.stringify(payload.extra_rows || [])),   
-            extra_section_title: payload.extra_section_title,
-            attachments: JSON.parse(JSON.stringify(payload.attachments || [])),
-            attachments_section_title: payload.attachments_section_title,
+            values:      { ...payload.values },
+            tables:      cloneTables(payload.tables),
+            relations:   (payload.relations || []).map(r => ({ ...r })),
         };
 
         pageData.available_relations = { device: [], component: [] };
+        pageData.relations_loaded    = { device: false, component: false };
+
         if (currentType === 'device') {
             pageData.components = {};
         } else {
@@ -305,6 +310,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         delete bucket(currentType)[currentId];
         pageData.available_relations = { device: [], component: [] };
+        pageData.relations_loaded    = { device: false, component: false };
 
         if (currentType === 'device') {
             pageData.components = {};
@@ -331,39 +337,94 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    function renderPassportTable() {
-        window.createTable.render({
-            container:    nodes.passportWrap,
-            columns:      payload.table_schemas.passport,
-            items:        payload.rows,
-            isEditMode:   actionsCtrl.isEditMode,
-            emptyText:    'Операций в паспорте пока нет.',
-            mergeByKey:   'order',
-            mergeColumns: ['order', 'operation'],
-        });
+    /**
+     * Находит секцию таблицы в DOM по [data-table-section="key"]
+     * либо автоматически создаёт её внутри #pm-tables-container.
+     */
+    function resolveTableSection(key, title) {
+        let section = nodes.form.querySelector(`[data-table-section="${key}"]`);
+
+        if (!section && nodes.tablesContainer) {
+            section = document.createElement('details');
+            section.open = true;
+            section.className = 'form-section';
+            section.dataset.tableSection = key;
+            section.innerHTML = `
+                <summary class="form-section-header">
+                    <span data-table-title></span>
+                </summary>
+                <div class="form-section-body">
+                    <div data-table-wrap></div>
+                </div>
+            `;
+            nodes.tablesContainer.appendChild(section);
+        }
+
+        if (!section) return null;
+
+        const titleEl = section.querySelector('[data-table-title]');
+        const wrapEl  = section.querySelector('[data-table-wrap]');
+        if (titleEl) titleEl.textContent = title;
+
+        return wrapEl;
+    }
+
+    function renderDynamicTables() {
+        const schemas = payload.table_schemas || {};
+
+        for (const [key, schema] of Object.entries(schemas)) {
+            if (RELATION_SCHEMA_KEYS.has(key)) continue;
+
+            const wrap = resolveTableSection(key, schema.title || key);
+            if (!wrap) continue;
+
+            if (!Array.isArray(payload.tables[key])) {
+                payload.tables[key] = [];
+            }
+
+            const items = payload.tables[key];
+            const ui    = schema.ui || {};
+
+            if (!actionsCtrl.isEditMode && ui.sortBy) {
+                items.sort((a, b) =>
+                    String(a[ui.sortBy] || '').localeCompare(String(b[ui.sortBy] || ''))
+                );
+            }
+
+            window.createTable.render({
+                ...ui,
+                container:       wrap,
+                columns:         schema.columns || [],
+                items:           items,
+                isEditMode:      actionsCtrl.isEditMode,
+                browseUrl:       ui.browseUrlKey ? urls[ui.browseUrlKey] : null,
+                onFileLinkClick: ui.fileClickHandler
+                    ? fileClickHandlers[ui.fileClickHandler]
+                    : null,
+            });
+        }
     }
 
     function renderRelationsTable() {
         const schemaKey = payload.relations_schema_key;
+        const schema    = payload.table_schemas[schemaKey] || {};
+        const cols      = schema.columns || [];
+        const ui        = schema.ui || {};
+
         if (!actionsCtrl.isEditMode) {
             payload.relations = (payload.relations || []).filter(r => r && r.id);
         }
+
         window.createTable.render({
+            ...ui,
             container:        nodes.relationsWrap,
-            columns:          payload.table_schemas[schemaKey],
+            columns:          cols,
             items:            payload.relations,
             isEditMode:       actionsCtrl.isEditMode,
-            mergeByKey:       'category_display',   // ← группируем по 2-му столбцу (Категория)
-            mergeColumns:     ['category_display'],
-            emptyText:        currentType === 'device'
-                ? 'В состав прибора пока не добавлены компоненты.'
-                : 'Компонент пока не входит ни в один прибор.',
             defaultNewRow:    { id: '' },
             availableOptions: payload.available_relations || [],
             onSelectChange:   (chosen, idx, tr) => {
-                const catColIdx = payload.table_schemas[schemaKey]
-                    .findIndex(c => c.key === 'category_display');
-
+                const catColIdx = cols.findIndex(c => c.key === 'category_display');
                 if (tr && catColIdx !== -1) {
                     tr.children[catColIdx].textContent = chosen?.category_display || '—';
                 }
@@ -381,40 +442,10 @@ document.addEventListener('DOMContentLoaded', function () {
             },
         });
     }
-    function renderExtraTable() {
-        window.createTable.render({
-            container:  nodes.extraWrap,
-            columns:    payload.table_schemas.extra,
-            items:      payload.extra_rows,
-            isEditMode: actionsCtrl.isEditMode,
-            emptyText:  'Дополнительных полей нет',
-        });
-    }
-
-    function renderAttachmentsTable() {
-        if (!actionsCtrl.isEditMode) {
-            payload.attachments.sort((a, b) =>
-                (a.attach_type || '').localeCompare(b.attach_type || '')
-            );
-        }
-
-        window.createTable.render({
-            container:       nodes.attachmentsWrap,
-            columns:         payload.table_schemas.attachments,
-            items:           payload.attachments,
-            isEditMode:      actionsCtrl.isEditMode,
-            mergeByKey:      'attach_type',
-            mergeColumns:    ['attach_type'],
-            emptyText:       'Вложений нет',
-            browseUrl:       urls.browse_attachments,
-            onFileLinkClick: (row) => openAttachment(row),
-        });
-}
 
     async function openAttachment(row) {
         if (!row || !row.url) return;
 
-        // Если строку только что добавили и еще не нажали "Сохранить", у нее нет row.id
         if (!row.id) {
             await window.createModal.alert(
                 'Сначала сохраните паспорт, чтобы открыть новое вложение.',
@@ -423,22 +454,18 @@ document.addEventListener('DOMContentLoaded', function () {
             return;
         }
 
-        // Проверяем доступность файла на сервере (ваша текущая логика — она удобна, чтобы не открывать пустую вкладку с 404)
         const result = await window.apiHelper.post(urls.check_attachment_url, { url: row.url });
         if (!result) return;
 
         if (!result.exists) {
-            await window.createModal.alert(
-                `${result.reason || ''}`,
-                'Файл не найден'
-            );
+            await window.createModal.alert(`${result.reason || ''}`, 'Файл не найден');
             return;
         }
 
-        // Открываем через Django-вьюху, а не по прямому сетевому пути
         const downloadUrl = urls.download_attachment.replace('/0/', `/${row.id}/`);
         window.open(downloadUrl, '_blank', 'noopener');
     }
+
     // =======================================================================
     // 7. Создание нового объекта
     // =======================================================================
@@ -451,8 +478,9 @@ document.addEventListener('DOMContentLoaded', function () {
             if (!ok) return;
             if (currentId) selectItem(currentType, currentId, { editMode: false });
         }
+        const sourceKey = type === 'device' ? 'existing_devices' : 'existing_components';
 
-        if (!pageData.schemas[type] || !pageData.schemas[type].length) {
+        if (!pageData.schemas[type]?.length || !pageData.sources?.[sourceKey]) {
             const data = await window.apiHelper.get(`${urls.get_schema}?type=${type}`);
             if (!data) return;
 
@@ -460,12 +488,26 @@ document.addEventListener('DOMContentLoaded', function () {
             pageData.sources       = data.sources || pageData.sources;
         }
 
+        const baseFields = (pageData.schemas[type] || []).filter(
+            (f) => f.target !== 'PassportTemplate'
+        );
+
+        const createFields = [
+            {
+                key:     'copy_from_id',
+                title:   'Скопировать из',
+                type:    'fk',
+                source:  sourceKey,
+                options: pageData.sources[sourceKey] || [],
+            },
+            ...baseFields,
+        ];
+
         const values = await window.createModal.form({
-            title:       type === 'device' ? 'Создание прибора' : 'Создание компонента',
-            fields:      pageData.schemas[type],
-            sources:     pageData.sources,
-            filterField: (f) => f.target !== 'PassportTemplate',
-            submitText:  'Создать',
+            title:      type === 'device' ? 'Создание прибора' : 'Создание компонента',
+            fields:     createFields,
+            sources:    pageData.sources,
+            submitText: 'Создать',
         });
         if (!values) return;
 
@@ -476,6 +518,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!result) return;
 
         pageData.available_relations = { device: [], component: [] };
+        pageData.relations_loaded    = { device: false, component: false };
 
         if (result.trees) window.createTree.render(result.trees);
 
@@ -486,5 +529,3 @@ document.addEventListener('DOMContentLoaded', function () {
         selectItem(type, result.object_id, { editMode: true });
     }
 });
-
-

@@ -57,7 +57,40 @@
 
         return baseOptions.filter(o => allowedValues.includes(o.value));
     }
+    function populateSelectOptions(selectEl, options, selectedValue = '') {
+        selectEl.innerHTML = '';
 
+        const emptyOpt = document.createElement('option');
+        emptyOpt.value = '';
+        emptyOpt.textContent = '— Не выбрано —';
+        selectEl.appendChild(emptyOpt);
+
+        const groups = new Map();
+
+        (options || []).forEach((opt) => {
+            const val = String(opt.value ?? '');
+            const optionEl = document.createElement('option');
+            optionEl.value = val;
+            optionEl.textContent = opt.label ?? val;
+            if (val === String(selectedValue ?? '')) {
+                optionEl.selected = true;
+            }
+
+            const groupName = opt.group || opt.category_display || '';
+            if (!groupName) {
+                selectEl.appendChild(optionEl);
+                return;
+            }
+
+            if (!groups.has(groupName)) {
+                const optgroup = document.createElement('optgroup');
+                optgroup.label = groupName;
+                groups.set(groupName, optgroup);
+                selectEl.appendChild(optgroup);
+            }
+            groups.get(groupName).appendChild(optionEl);
+        });
+    }
     function createControl(field, { allFields, values, sources, isEditMode, container }) {
         const val = values[field.key] ?? '';
 
@@ -66,15 +99,12 @@
             select.className = 'form-control';
             select.dataset.fieldKey = field.key;
             select.disabled = !isEditMode;
-            select.innerHTML = '<option value="">— Не выбрано —</option>';
 
-            getFilteredOptions(field, allFields, values, sources).forEach(opt => {
-                const option = document.createElement('option');
-                option.value = opt.value;
-                option.textContent = opt.label;
-                if (String(opt.value) === String(val)) option.selected = true;
-                select.appendChild(option);
-            });
+            populateSelectOptions(
+                select,
+                getFilteredOptions(field, allFields, values, sources),
+                val
+            );
 
             select.addEventListener('change', (e) => {
                 values[field.key] = e.target.value;
@@ -88,13 +118,11 @@
                     const childField = allFields.find(f => f.key === childKey);
 
                     if (childSelect && childField) {
-                        childSelect.innerHTML = '<option value="">— Не выбрано —</option>';
-                        getFilteredOptions(childField, allFields, values, sources).forEach(opt => {
-                            const option = document.createElement('option');
-                            option.value = opt.value;
-                            option.textContent = opt.label;
-                            childSelect.appendChild(option);
-                        });
+                        populateSelectOptions(
+                            childSelect,
+                            getFilteredOptions(childField, allFields, values, sources),
+                            ''
+                        );
                     }
                 }
             });

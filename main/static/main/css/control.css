@@ -123,3 +123,13 @@ input[type="number"].form-control:disabled::-webkit-outer-spin-button {
 input[type="number"].form-control:disabled {
     -moz-appearance: textfield;
 }
+
+select.form-control optgroup {
+    font-weight: bold;
+    font-style: italic;
+}
+
+select.form-control option {
+    font-weight: normal;
+    font-style: normal;
+}

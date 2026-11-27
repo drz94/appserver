@@ -1,59 +1,64 @@
 {% load static %}
 <!DOCTYPE html>
 <html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AppServer | {% block title %}{{ title }}{% endblock %}</title>
-	<link rel="stylesheet" href="{% static 'main/css/main.css'%}?v=1">
-    <link rel="stylesheet" href="{% static 'main/css/theme.css'%}?v=1">
-    <link rel="stylesheet" href="{% static 'main/css/tree.css'%}?v=1">
-    <link rel="stylesheet" href="{% static 'main/css/data-table.css' %}?v=1">
-    <link rel="stylesheet" href="{% static 'main/css/modal.css' %}?v=1">
-    <link rel="stylesheet" href="{% static 'main/css/control.css' %}?v=1">
-    {% block extra_css %}
-    {% endblock %}
-    <link rel="icon" href="{% static 'main/img/favicon.png'%}">
-</head>
-<body>
-
-    <div class="container">
-        <header class="header">
-            <h1 class="page-title">{% block page_header %}{{ header|default:title }}{% endblock %}</h1>
-            <div class="btn-group">
-                <div class="btn header-search">
-                    <img src="{% static 'main/img/search.svg' %}" class="header-search-icon" alt="">
-                    <input type="text"
-                           id="treeSearchInput"
-                           class="header-search-input"
-                           placeholder="Поиск..."
-                           autocomplete="off">
-                    <button type="button" id="treeSearchClear" class="header-search-clear" title="Очистить" hidden>×</button>
-                </div>
-                {% block header_buttons %}{% endblock %}
-                    {% if request.path != '/' %} <!--если не главная, добавляем кнопку "домой"-->
-                    <a id="homeBtn" href="{% url 'main:home' %}" class="btn">На главную</a>
-                    {% endif %}
-            </div>
-        </header>
-        <main class="content">
-            {% block body %}
-            {% endblock %}
-        </main>
-        {% block footer %}
-            <footer class="footer">
-                <p>{{ header }} • Оптолинк • Версия {{version}}</p>
-            </footer>
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>AppServer | {% block title %}{{ title }}{% endblock %}</title>
+        <link rel="stylesheet" href="{% static 'main/css/main.css'%}?v=1">
+        <link rel="stylesheet" href="{% static 'main/css/theme.css'%}?v=1">
+        <link rel="stylesheet" href="{% static 'main/css/tree.css'%}?v=1">
+        <link rel="stylesheet" href="{% static 'main/css/data-table.css' %}?v=1">
+        <link rel="stylesheet" href="{% static 'main/css/modal.css' %}?v=1">
+        <link rel="stylesheet" href="{% static 'main/css/control.css' %}?v=1">
+        <link rel="stylesheet" href="{% static 'main/css/totop.css' %}?v=1">
+        {% block extra_css %}
         {% endblock %}
-    </div>
+        <link rel="icon" href="{% static 'main/img/favicon.png'%}">
+    </head>
+    <body>
 
-    {% block extra_js %}
-    {% endblock %}
-    <script src="{% static 'main/js/create-tree.js' %}"></script>
-    <script src="{% static 'main/js/create-table.js' %}"></script>
-    <script src="{% static 'main/js/create-modal.js' %}"></script>
-    <script src="{% static 'main/js/create-control.js' %}"></script>
-    <script src="{% static 'main/js/action-buttons.js' %}"></script>
-    <script src="{% static 'main/js/api-helper.js' %}"></script>
-</body>
+        <div class="container">
+            <header class="header">
+                <h1 class="page-title">{% block page_header %}{{ header|default:title }}{% endblock %}</h1>
+                <div class="btn-group">
+                    <div class="btn header-search">
+                        <img src="{% static 'main/img/search.svg' %}" class="header-search-icon" alt="">
+                        <input type="text"
+                               id="treeSearchInput"
+                               class="header-search-input"
+                               placeholder="Поиск..."
+                               autocomplete="off">
+                        <button type="button" id="treeSearchClear" class="header-search-clear" title="Очистить" hidden>×</button>
+                    </div>
+                    {% block header_buttons %}{% endblock %}
+                        {% if request.path != '/' %} <!--если не главная, добавляем кнопку "домой"-->
+                        <a id="homeBtn" href="{% url 'main:home' %}" class="btn">На главную</a>
+                        {% endif %}
+                </div>
+            </header>
+            <main class="content">
+                {% block body %}
+                {% endblock %}
+            </main>
+            {% block footer %}
+                <footer class="footer">
+                    <p>{{ header }} • Оптолинк • Версия {{version}}</p>
+                </footer>
+            {% endblock %}
+        </div>
+
+        {% block extra_js %}
+        {% endblock %}
+        <script src="{% static 'main/js/create-tree.js' %}"></script>
+        <script src="{% static 'main/js/create-table.js' %}"></script>
+        <script src="{% static 'main/js/create-modal.js' %}"></script>
+        <script src="{% static 'main/js/create-control.js' %}"></script>
+        <script src="{% static 'main/js/action-buttons.js' %}"></script>
+        <script src="{% static 'main/js/api-helper.js' %}"></script>
+        <script src="{% static 'main/js/totop.js' %}"></script>
+        <button type="button" id="toTopBtn" class="to-top-btn" title="Наверх" aria-label="Наверх">
+            <img src="{% static 'main/img/totop.svg' %}" alt="">
+        </button>
+    </body>
 </html>

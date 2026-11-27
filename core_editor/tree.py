@@ -42,10 +42,10 @@ def build_tree(
             else:
                 clean_keys.append(empty_label)
 
-        # Спускаемся или создаём ветки по всем уровням, кроме последнего
+        # Спускаемся или создаём ветки по всем уровням пути
         path: Tuple[str, ...] = ()
         parent = root
-        for key in clean_keys[:-1]:
+        for key in clean_keys:
             path = path + (key,)
             node = index.get(path)
             if node is None:
@@ -54,7 +54,7 @@ def build_tree(
                 index[path] = node
             parent = node
 
-        # Лист кладём в последний уровень
+        # Лист кладём в самую глубокую ветку (subcategory)
         leaf = {
             "type": "leaf",
             "id": id_fn(item),

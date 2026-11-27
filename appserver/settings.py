@@ -35,7 +35,6 @@ INSTALLED_APPS = [
     'configuration_manager',
     'report_viewer',
     'calculate_file',
-    'file_browser',
     'production',
     'passport_manager',
     'staff',

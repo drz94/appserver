@@ -6,24 +6,25 @@ from django.db import IntegrityError, transaction
 
 from core_editor.exceptions import ConflictError, NotFoundError, ValidationError
 from core_editor.schema import apply_fields, validate_required
-from core_editor.rows import replace_rows
-from passport_manager.models import (
-    ComponentTemplate,
-    DeviceTemplate,
-    PassportTemplate,
-    PassportTemplateExtraField,
-    PassportTemplateRow,
-    PassportAttachment
-)
-from passport_manager.services.selectors import (
-    SCHEMA_BUILDERS,
-    build_table_schemas,
-    enrich_fields,
-    get_passport_row_keys,
-)
-from passport_manager.services.sources import get_sources
+from core_editor.tables import extract_tables, save_tables
+from passport_manager.models import ComponentTemplate, DeviceTemplate, PassportTemplate
+from passport_manager.services.selectors import SCHEMA_BUILDERS, enrich_fields
+from passport_manager.services.sources import get_sources, invalidate_sources_cache
 from passport_manager.services.tree import get_trees_data
+from passport_manager.table_schema import passport_tables_schema
 
+
+
+def clone_passport_data(source_obj: Any, target_obj: Any, target_tpl: PassportTemplate) -> None:
+    if source_obj.passport_template:
+        tables_spec = passport_tables_schema()
+        copied_tables = extract_tables(source_obj.passport_template, tables_spec)
+        save_tables(target_tpl, copied_tables, tables_spec)
+
+    if isinstance(source_obj, DeviceTemplate):
+        target_obj.components.set(source_obj.components.all())
+    elif isinstance(source_obj, ComponentTemplate):
+        target_obj.device_templates.set(source_obj.device_templates.all())
 
 def _get_model(obj_type: str) -> Any:
     if obj_type == "device":
@@ -72,6 +73,8 @@ def create_object(body: Dict[str, Any]) -> Dict[str, Any]:
 
     validate_required(split["main"], values)
 
+    copy_from_id = values.get("copy_from_id")
+
     try:
         with transaction.atomic():
             obj = model_cls()
@@ -81,6 +84,13 @@ def create_object(body: Dict[str, Any]) -> Dict[str, Any]:
             tpl = PassportTemplate.objects.create(version=1)
             obj.passport_template = tpl
             obj.save(update_fields=["passport_template"])
+
+            if copy_from_id and str(copy_from_id).isdigit():
+                source_obj = model_cls.objects.filter(id=int(copy_from_id)).first()
+                if source_obj:
+                    clone_passport_data(source_obj, obj, tpl)
+
+        invalidate_sources_cache()
     except IntegrityError as exc:
         raise ConflictError("Такой децимальный номер уже существует") from exc
 
@@ -95,7 +105,7 @@ def save_template(body: Dict[str, Any]) -> Dict[str, Any]:
     obj_type = body.get("object_type")
     obj_id = body.get("object_id")
     values = body.get("values")
-    rows = body.get("rows")
+    tables_payload = body.get("tables")
     raw_relations = body.get("relation_ids")
 
     if obj_type not in SCHEMA_BUILDERS or not obj_id:
@@ -103,15 +113,14 @@ def save_template(body: Dict[str, Any]) -> Dict[str, Any]:
 
     if not isinstance(values, dict):
         values = {}
-    if not isinstance(rows, list):
-        rows = []
+    if not isinstance(tables_payload, dict):
+        tables_payload = {}
     if not isinstance(raw_relations, list):
         raw_relations = []
 
-    relation_ids: List[int] = []
-    for x in raw_relations:
-        if str(x).isdigit():
-            relation_ids.append(int(x))
+    relation_ids: List[int] = [
+        int(x) for x in raw_relations if str(x).isdigit()
+    ]
 
     model_cls = _get_model(obj_type)
     sources = get_sources()
@@ -120,24 +129,6 @@ def save_template(body: Dict[str, Any]) -> Dict[str, Any]:
     split = _split_fields_by_target(ordered_fields)
 
     validate_required(ordered_fields, values)
-
-    # Нормализуем строки таблицы паспорта перед передачей в core_editor.rows
-    passport_cols = build_table_schemas()["passport"]
-    row_keys = get_passport_row_keys()
-
-    prepared_rows: List[Dict[str, Any]] = []
-    for idx, r in enumerate(rows, start=1):
-        row_dict: Dict[str, Any] = {}
-        for col in passport_cols:
-            key = col["key"]
-            raw = r.get(key)
-            if raw is not None and str(raw).strip() != "":
-                row_dict[key] = str(raw).strip()
-            elif key == "order":
-                row_dict[key] = str(idx)
-            else:
-                row_dict[key] = col.get("default", "")
-        prepared_rows.append(row_dict)
 
     try:
         with transaction.atomic():
@@ -153,71 +144,17 @@ def save_template(body: Dict[str, Any]) -> Dict[str, Any]:
             obj.save()
             tpl.save()
 
-            replace_rows(
+            updated_tables = save_tables(
                 parent=tpl,
-                rows_data=prepared_rows,
-                row_model=PassportTemplateRow,
-                row_fields=row_keys,
-                template_fk="template",
-                require_keys=("operation", "content"),
+                tables_payload=tables_payload,
+                tables_spec=passport_tables_schema(),
             )
 
             if obj_type == "device":
                 obj.components.set(relation_ids)
             else:
                 obj.device_templates.set(relation_ids)
-                
-            raw_extra = body.get("extra_rows")
-            if raw_extra is None:
-                raw_extra = [
-                    {"name": f.name, "default_value": f.default_value}
-                    for f in tpl.extra_fields.all()
-                ]
-            elif not isinstance(raw_extra, list):
-                raw_extra = []
 
-            prepared_extra: List[Dict[str, Any]] = []
-            for item in raw_extra:
-                prepared_extra.append({
-                    "name": str(item.get("name") or "").strip(),
-                    "default_value": str(item.get("default_value") or "").strip(),
-                })
-            replace_rows(
-                parent=tpl,
-                rows_data=prepared_extra,
-                row_model=PassportTemplateExtraField,
-                row_fields=["name", "default_value"],
-                template_fk="template",
-                require_keys=("name",),
-            )
-            raw_attachments = body.get("attachments")
-            if raw_attachments is None:
-                raw_attachments = [
-                    {"attach_type": a.attach_type, "url": a.url, "note": a.note}
-                    for a in tpl.attachments.all()
-                ]
-            elif not isinstance(raw_attachments, list):
-                raw_attachments = []
-
-            prepared_attachments: List[Dict[str, Any]] = []
-            for item in raw_attachments:
-                url = str(item.get("url") or "").strip()
-                if not url:
-                    continue   # пустые строки отбрасываем
-                prepared_attachments.append({
-                    "attach_type": str(item.get("attach_type") or "").strip(),
-                    "url":         url,
-                    "note":        str(item.get("note") or "").strip(),
-                })
-
-            replace_rows(
-                parent=tpl,
-                rows_data=prepared_attachments,
-                row_model=PassportAttachment,
-                row_fields=["attach_type", "url", "note"],
-                template_fk="template",
-                require_keys=(),      # url уже проверили выше
-            )
     except IntegrityError as exc:
         raise ConflictError("Такой децимальный номер уже существует") from exc
 
@@ -225,7 +162,7 @@ def save_template(body: Dict[str, Any]) -> Dict[str, Any]:
         "template_id": tpl.id,
         "panel_title": obj.short_name or obj.designation,
         "trees": get_trees_data(),
-        "attachments": [{"id": a.id, "attach_type": a.attach_type, "url": a.url, "note": a.note} for a in tpl.attachments.all()]
+        "tables": updated_tables,
     }
 
 

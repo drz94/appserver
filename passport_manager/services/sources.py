@@ -12,7 +12,7 @@ from passport_manager.constants import (
     DEVICE_SUBCATEGORY_CHOICES,
     DOC_TYPE_CHOICES,
 )
-from passport_manager.models import PassportTemplate
+from passport_manager.models import ComponentTemplate, DeviceTemplate, PassportTemplate
 
 
 def _choices_to_list(choices: Any) -> List[Dict[str, str]]:
@@ -54,9 +54,24 @@ _CHOICE_CONSTANTS = {
     "DOC_TYPE_CHOICES": DOC_TYPE_CHOICES,
 }
 
+def _existing_objects(model_cls: Any) -> List[Dict[str, Any]]:
+    result = []
+    qs = model_cls.objects.all().order_by("category", "subcategory", "short_name", "designation")
+    for obj in qs:
+        label = f"{obj.short_name} [{obj.designation}]" if obj.short_name else obj.designation
+        result.append({
+            "value": obj.id,
+            "label": label,
+            "group": obj.get_category_display() or "Без категории",
+        })
+    return result
+
+
 REGISTRY: Dict[str, Callable[[], List[Any]]] = {
     "employees_technologist": _employees_technologist,
     "employees_all": _employees_all,
+    "existing_devices": lambda: _existing_objects(DeviceTemplate),
+    "existing_components": lambda: _existing_objects(ComponentTemplate),
 }
 
 for _name, _choices in _CHOICE_CONSTANTS.items():

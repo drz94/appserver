@@ -23,7 +23,6 @@
     position: relative;
 }
 
-/* Отступ и вертикальная линия для вложенных подкатегорий */
 .tree-subcat {
     padding-left: 16px;
 }
@@ -31,11 +30,17 @@
 .tree-subcat::before {
     content: "";
     position: absolute;
-    top: 0;
-    bottom: 6px;
-    left: 14px;
-    border-left: 1px solid var(--accent-color);
-    opacity: 0.4;
+    top: 24px;
+    bottom: 2px;
+    left: 32px;
+    width: 1px;
+    background: var(--accent-color);
+    pointer-events: none;
+    z-index: 0;
+}
+
+.tree-subcat:not([open])::before {
+    display: none;
 }
 
 /* Заголовки раскрывающихся списков */
@@ -52,7 +57,9 @@
     border-radius: var(--item-radius);
     outline: none;
     color: var(--text-color);
-    transition: color 0.15s ease;
+    position: relative;
+    z-index: 1;
+    background: inherit;
 }
 
 .tree-cat > summary::-webkit-details-marker,
@@ -60,7 +67,6 @@
     display: none;
 }
 
-/* Кастомная стрелка */
 .tree-cat > summary::before,
 .tree-subcat > summary::before {
     content: "›";
@@ -79,6 +85,7 @@
 .tree-subcat[open] > summary::before {
     transform: rotate(90deg);
 }
+
 .tree-cat > summary:hover,
 .tree-subcat > summary:hover {
     color: var(--accent-color);
@@ -99,22 +106,7 @@
     color: var(--text-color);
     outline: 2px solid transparent;
     position: relative;
-    transition: background-color 0.15s ease, color 0.15s ease, outline-color 0.15s ease;
-}
-
-/* Вертикальная линия внутри подкатегории вдоль списка изделий */
-.tree-subcat > .tree-leaf::before {
-    content: "";
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: -8px;
-    border-left: 1px solid var(--accent-color);
-    opacity: 0.4;
-}
-
-.tree-subcat > .tree-leaf:last-child::before {
-    bottom: 6px;
+    z-index: 1;
 }
 
 .tree-leaf-title {
@@ -127,7 +119,6 @@
     color: var(--accent-color);
 }
 
-/* Активный / выбранный элемент (белый фон, темный текст, голубая обводка) */
 .tree-leaf:focus,
 .tree-leaf.active {
     outline: 2px solid var(--accent-color);
@@ -142,7 +133,6 @@
 .tree-tabs {
     display: flex;
     gap: 6px;
-    
 }
 
 .tree-tab {
@@ -153,7 +143,6 @@
     border-radius: var(--item-radius);
     font-size: var(--font-size-common);
     cursor: pointer;
-    transition: 0.2s;
 }
 
 .tree-tab.active {

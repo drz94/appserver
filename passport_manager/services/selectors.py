@@ -134,7 +134,22 @@ def get_schema_for_type(obj_type: str) -> Dict[str, Any]:
         "sources": sources,
     }
 
+def _build_panel_title(obj, obj_type: str) -> str:
 
+    short = obj.short_name or obj.designation
+    subcategory = obj.get_subcategory_display() or ""
+    designation = obj.designation or ""
+    denotation = getattr(obj, "denotation", "") or "" 
+
+    base = f"{short} [{designation}]" if short and designation else (short or designation)
+
+    parts = [subcategory]
+    if denotation and denotation != designation:
+        parts.append(denotation)
+    parts.append(base)
+
+    return " ".join(p for p in parts if p)
+    
 def get_template_details(device_id: Any = None, component_id: Any = None) -> Dict[str, Any]:
     if device_id:
         obj_type = "device"
@@ -183,7 +198,7 @@ def get_template_details(device_id: Any = None, component_id: Any = None) -> Dic
         "object_type": obj_type,
         "object_id": obj.id,
         "template_id": tpl.id if tpl else None,
-        "panel_title": obj.short_name or obj.designation,
+        "panel_title": _build_panel_title(obj, obj_type),
         "fields": fields,
         "values": values,
         "tables": extract_tables(tpl, tables_spec),

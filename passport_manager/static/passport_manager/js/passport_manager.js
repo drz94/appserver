@@ -92,14 +92,6 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
-    function formatEntityTitle(values, fallbackTitle = 'Без названия') {
-        const shortName   = (values?.short_name  || '').trim();
-        const designation = (values?.designation || '').trim();
-
-        if (shortName && designation) return `${shortName} [${designation}]`;
-        return shortName || designation || fallbackTitle;
-    }
-
     // =======================================================================
     // 3. Общие контролы UI (вкладки, поиск, кнопки действий и клик по дереву)
     // =======================================================================
@@ -218,7 +210,7 @@ document.addEventListener('DOMContentLoaded', function () {
             relations:            (entry.relations || []).map(r => ({ ...r })),
         };
 
-        baseEntityName = formatEntityTitle(entry.values, entry.panel_title);
+        baseEntityName = entry.panel_title;   
         const typeStr  = type === 'device' ? 'прибора' : 'компонента';
         baseTitle      = `Паспорт ${typeStr}: ${baseEntityName}`;
 
@@ -258,10 +250,7 @@ document.addEventListener('DOMContentLoaded', function () {
             payload.tables = cloneTables(result.tables);
         }
 
-        const newTitle = formatEntityTitle(
-            payload.values,
-            result.panel_title || baseEntityName
-        );
+        const newTitle = result.panel_title || baseEntityName;
 
         bucket(currentType)[currentId] = {
             panel_title: newTitle,

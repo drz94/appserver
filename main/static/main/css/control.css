@@ -64,10 +64,6 @@ select.form-control:disabled {
     padding-bottom: 16px;
 }
 
-.form-section:last-child {
-    border-bottom: none;
-    margin-bottom: 0;
-}
 
 .form-section-header {
     list-style: none;

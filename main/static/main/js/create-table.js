@@ -27,12 +27,12 @@
 
     // ---------- Контрол: однострочный input или авторасширяемый textarea ----------
     function createTextControl(row, col, isEditMode, onChange) {
-        const isMultiline = col.type === 'textarea';
+        const isMultiline = col.type === 'textarea' || col.type === 'readonly';
         const input = document.createElement(isMultiline ? 'textarea' : 'input');
 
         if (!isMultiline) input.type = 'text';
         if (col.maxLength) input.maxLength = col.maxLength;
-        input.disabled = !isEditMode;
+        input.disabled = !isEditMode || col.type === 'readonly' || Boolean(col.readonly);
         input.value = row[col.key] ?? '';
 
         if (isMultiline) {
@@ -42,7 +42,9 @@
 
             const autoResize = () => {
                 input.style.height = 'auto';
-                input.style.height = input.scrollHeight + 'px';
+                if (input.scrollHeight > 0) {
+                    input.style.height = input.scrollHeight + 'px';
+                }
             };
 
             input.addEventListener('input', (e) => {
@@ -89,6 +91,7 @@
 
         return select;
     }
+
     // ---------- Контрол: filedialog ----------
     function createFileDialogControl(row, col, idx, opts) {
         const { columns = [], isEditMode, browseUrl, onFileLinkClick } = opts;
@@ -111,10 +114,10 @@
             }
             return createSpan(currentVal);
         }
+
         const resolveDialogTitle = () => {
             if (col.dialogTitle) return col.dialogTitle;
 
-            // Ищем колонку-селект (по явному ключу titleFromKey или первую select-колонку в строке)
             const typeCol = col.titleFromKey
                 ? columns.find(c => c.key === col.titleFromKey)
                 : columns.find(c => c.type === 'select' && Array.isArray(c.options));
@@ -130,6 +133,7 @@
 
             return `Выберите: ${col.title}`;
         };
+
         const wrap = document.createElement('div');
         wrap.className = 'filedialog-wrap';
 
@@ -142,7 +146,9 @@
 
         const autoResize = () => {
             textarea.style.height = 'auto';
-            textarea.style.height = textarea.scrollHeight + 'px';
+            if (textarea.scrollHeight > 0) {
+                textarea.style.height = textarea.scrollHeight + 'px';
+            }
         };
         requestAnimationFrame(autoResize);
 
@@ -176,6 +182,7 @@
         wrap.append(textarea, btn);
         return wrap;
     }
+
     // ---------- Контрол: сгруппированный select объектов или ссылка при просмотре ----------
     function createGroupedSelect(row, col, idx, opts) {
         const {
@@ -310,23 +317,28 @@
             columns          = [],
             items            = [],
             isEditMode       = false,
+            readonly         = false,
+            allowAddDelete   = true,
             emptyText        = 'Нет данных',
             defaultNewRow    = null,
             availableOptions = [],
             formatOption     = null,
             onSelectChange   = null,
-            onFileLinkClick  = null, // <-- добавить
-            browseUrl        = null, // <-- добавить
+            onFileLinkClick  = null,
+            browseUrl        = null,
             onItemLinkClick  = null,
             renderCustomCell = null,
             mergeByKey       = null,
             mergeColumns     = [],
         } = options;
 
+        const effectiveEditMode = Boolean(isEditMode) && !Boolean(readonly);
+        const canModifyRows     = effectiveEditMode && Boolean(allowAddDelete);
+
         if (!container) return;
         container.innerHTML = '';
 
-        if (!isEditMode) {
+        if (!canModifyRows) {
             container._deletedHistory = [];
             if (activeUndoContext?.container === container) {
                 activeUndoContext = null;
@@ -358,7 +370,7 @@
             emptyBox.className = 'data-table-empty';
             emptyBox.innerHTML = `<span>${emptyText}</span>`;
 
-            if (isEditMode) {
+            if (canModifyRows) {
                 const addBtn = document.createElement('button');
                 addBtn.type = 'button';
                 addBtn.className = 'row-actions-btn row-actions-btn--add';
@@ -387,20 +399,20 @@
 
         // 3. Тело таблицы
         const tbody = document.createElement('tbody');
-        const spanMap = buildSpanMap(items, isEditMode, mergeByKey, mergeColumns);
+        const spanMap = buildSpanMap(items, effectiveEditMode, mergeByKey, mergeColumns);
 
         items.forEach((item, idx) => {
             const tr = document.createElement('tr');
             tr.tabIndex = 0;
 
-            if (isEditMode) {
+            if (canModifyRows) {
                 tr.addEventListener('focusin', () => {
                     activeUndoContext = { container, items, rerender };
                 });
             }
 
             columns.forEach((col, colIdx) => {
-                if (!isEditMode && mergeColumns.includes(col.key) && spanMap[idx] === 0) {
+                if (!effectiveEditMode && mergeColumns.includes(col.key) && spanMap[idx] === 0) {
                     return;
                 }
 
@@ -410,11 +422,16 @@
                     td.classList.add('col-first');
                 }
 
-                if (!isEditMode && mergeColumns.includes(col.key) && spanMap[idx]) {
+                if (!effectiveEditMode && mergeColumns.includes(col.key) && spanMap[idx]) {
                     td.rowSpan = spanMap[idx];
                     td.style.verticalAlign = 'middle';
                 }
 
+                const cellEditMode = effectiveEditMode && !Boolean(col.readonly) && col.type !== 'readonly';
+
+                if (!effectiveEditMode) {
+                    td.classList.add('cell-disabled');
+                }
                 let cellContent = renderCustomCell ? renderCustomCell(item, col, idx) : null;
 
                 if (!cellContent) {
@@ -422,24 +439,33 @@
                         cellContent = createSpan(String(idx + 1));
                     } else if (col.type === 'select') {
                         cellContent = Array.isArray(col.options)
-                            ? createSimpleSelect(item, col, isEditMode)
+                            ? createSimpleSelect(item, col, cellEditMode)
                             : createGroupedSelect(item, col, idx, {
                                 items,
                                 available: availableOptions,
-                                isEditMode,
+                                isEditMode: cellEditMode,
                                 formatOption,
                                 onSelectChange,
                                 onItemLinkClick,
                             });
                     } else if (col.type === 'filedialog') {
                         cellContent = createFileDialogControl(item, col, idx, {
-                            columns, // <-- добавить
-                            isEditMode,
+                            columns,
+                            isEditMode: cellEditMode,
                             browseUrl,
                             onFileLinkClick,
                         });
-                    } else if (col.type === 'text' || col.type === 'textarea') {
-                        cellContent = createTextControl(item, col, isEditMode);
+                    } else if (col.type === 'text' || col.type === 'textarea' || col.type === 'readonly') {
+                        cellContent = createTextControl(item, col, cellEditMode);
+                    } else if (col.type === 'checkbox') {
+                        const checkbox = document.createElement('input');
+                        checkbox.type = 'checkbox';
+                        checkbox.disabled = !cellEditMode;
+                        checkbox.checked = Boolean(item[col.key]);
+                        checkbox.addEventListener('change', (e) => {
+                            item[col.key] = e.target.checked;
+                        });
+                        cellContent = checkbox;
                     } else {
                         cellContent = createSpan(item[col.key] || '—');
                     }
@@ -450,7 +476,7 @@
             });
 
             // 4. Плавающие кнопки действий (+ / ×)
-            if (isEditMode) {
+            if (canModifyRows) {
                 const lastTd = tr.lastElementChild;
                 if (lastTd) {
                     const wrap = document.createElement('div');

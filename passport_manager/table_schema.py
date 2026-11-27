@@ -25,7 +25,7 @@ def passport_tables_schema():
             "order_by": ("id",),
             "require_keys": ("operation", "content"),
             "ui": {
-                "emptyText": "Операций в паспорте пока нет.",
+                "emptyText": "В паспорте нет операций",
                 "mergeByKey": "order",
                 "mergeColumns": ["order", "operation"],
             },
@@ -45,7 +45,7 @@ def passport_tables_schema():
             "order_by": ("id",),
             "require_keys": ("name",),
             "ui": {
-                "emptyText": "Дополнительных полей нет",
+                "emptyText": "Отсутствуют",
             },
             "columns": [
                 {"key": "order", "title": "№", "width": f"{w[0]}%", "type": "order"},
@@ -55,13 +55,13 @@ def passport_tables_schema():
         },
         {
             "key": "attachments",
-            "title": "Вложения",
+            "title": "Конструкторская документация",
             "model": PassportAttachment,
             "related_name": "attachments",
             "order_by": ("attach_type", "id"),
             "skip_if_empty": "url",
             "ui": {
-                "emptyText": "Вложений нет",
+                "emptyText": "Отсутствует",
                 "mergeByKey": "attach_type",
                 "mergeColumns": ["attach_type"],
                 "sortBy": "attach_type",

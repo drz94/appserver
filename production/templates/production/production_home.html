@@ -3,8 +3,8 @@
 
 {% block title %}{{ title }}{% endblock %}
 {% block header_buttons %}
-    <button class="btn" id="addCompPassportBtn">+ Компонент</button>
-    <button class="btn" id="addDevicePassportBtn">+ Прибор</button>
+    <button class="btn" id="addCompBtn">+ Компонент</button>
+    <button class="btn" id="addDeviceBtn">+ Прибор</button>
 {% endblock %}
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'production/css/production.css' %}">
@@ -17,7 +17,7 @@
     <!-- Левая панель -->
     <div class="panel sidebar-panel">
         <div class="panel-header">
-            <span>Изделия</span>
+            <span>Производство</span>
             <div class="tree-tabs">
                 <button type="button" class="tree-tab active" data-tab="devices">Приборы</button>
                 <button type="button" class="tree-tab" data-tab="components">Компоненты</button>
@@ -37,59 +37,52 @@
 
         <div class="main-panel-content">
             <div id="welcomeMessage" class="welcome-message">
-                Здесь будет отображаться шаблон паспорта выбранного изделия. Выберите прибор или компонент слева для начала работы.
+                Здесь будут отображаться сопроводительные документы изделия.
+                Выберите прибор или компонент слева для начала работы.
             </div>
 
-                <form id="deviceForm" style="display: none;">
-            <!-- 1. Общие поля (открыты по умолчанию) -->
-            <details open class="form-section">
-                <summary class="form-section-header">
-                    <span>Общие</span>
-                </summary>
-                <div class="form-section-body">
-                    <div id="pr-meta-fields"></div>
-                </div>
-            </details>
+            <form id="deviceForm" style="display: none;">
+                <details open class="form-section">
+                    <summary class="form-section-header">
+                        <span>Общие сведения</span>
+                    </summary>
+                    <div class="form-section-body">
+                        <div id="pr-meta-fields"></div>
+                    </div>
+                </details>
 
-            <!-- 2. Таблица паспорта -->
-            <details open class="form-section">
-                <summary class="form-section-header">
-                    <span id="pr-passport-title">Паспорт</span>
-                </summary>
-                <div class="form-section-body">
-                    <div id="pr-passport-table-wrap"></div>
-                </div>
-            </details>
+                <div id="pr-tables-container"></div>
 
-            <details open class="form-section">
-                <summary class="form-section-header">
-                    <span id="pr-extra-title">Дополнительные поля</span>
-                </summary>
-                <div class="form-section-body">
-                    <div id="pr-extra-table-wrap"></div>
-                </div>
-            </details>
-           
-            <!-- 3. Состав прибора / Входимость -->
-            <details open class="form-section">
-                <summary class="form-section-header">
-                    <span id="pr-relations-title">Связи</span>
-                </summary>
-                <div class="form-section-body">
-                    <div id="pr-relations-table-wrap"></div>
-                </div>
-            </details>
-        </form>
+                <details open class="form-section">
+                    <summary class="form-section-header">
+                        <span id="pr-relations-title">Состав</span>
+                    </summary>
+                    <div class="form-section-body">
+                        <div id="pr-relations-table-wrap"></div>
+                    </div>
+                </details>
+
+            </form>
+
         </div>
     </div>
 </div>
 
 <script id="pr-urls" type="application/json">
 {
+    "get_instance": "{% url 'production:get_instance' %}",
+    "get_schema": "{% url 'production:get_schema' %}",
+    "create_instance": "{% url 'production:create_instance' %}",
+    "save_instance": "{% url 'production:save_instance' %}",
+    "delete_instance": "{% url 'production:delete_instance' %}",
+    "check_attachment_url": "{% url 'passport_manager:check_attachment_url' %}",
+    "download_attachment": "{% url 'passport_manager:download_attachment' 0 %}"
 }
 </script>
 {% endblock %}
 
 {% block extra_js %}
-<script src="{% static 'passport_manager/js/passport_manager.js' %}"></script>
+    {{ devices_tree|json_script:"devices-tree" }}
+    {{ component_tree|json_script:"component-tree" }}
+    <script src="{% static 'production/js/production.js' %}"></script>
 {% endblock %}

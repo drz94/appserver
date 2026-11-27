@@ -1,6 +1,6 @@
 from django import forms
 from django.contrib import admin
-from production.services.sources import get_employees_queryset
+from production.services.sources import _employees_qs as get_employees_queryset
 
 from production.models import (
     ComponentInstance,

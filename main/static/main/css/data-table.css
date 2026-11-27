@@ -186,22 +186,24 @@
 .row-actions-btn--add { background: var(--color-btn-save); }
 .row-actions-btn--del { background: var(--color-btn-delete); }
 
-/* --- Disabled строки (режим просмотра) --- */
-.data-table tbody tr:has(td input:disabled) td,
-.data-table tbody tr:has(td select:disabled) td,
-.data-table tbody tr:has(td textarea:disabled) td,
-.data-table tbody tr:has(td a.table-item-link) td {
+/* --- Заблокированные ячейки (режим просмотра и readonly-колонки) --- */
+.data-table tbody td.cell-disabled {
     background-color: var(--color-disabled-row-bg);
     color: var(--color-disabled-row-text);
 }
 
-.data-table td input:disabled,
-.data-table td select:disabled,
-.data-table td textarea:disabled {
+.data-table td.cell-disabled input,
+.data-table td.cell-disabled select,
+.data-table td.cell-disabled textarea {
     background-color: transparent;
     color: var(--color-disabled-row-text);
     opacity: 1;
     cursor: default;
+}
+
+/* Ссылки внутри заблокированных ячеек (вложения и переходы) остаются кликабельными */
+.data-table td.cell-disabled a.table-item-link {
+    cursor: pointer;
 }
 
 /* --- Пустая заглушка --- */

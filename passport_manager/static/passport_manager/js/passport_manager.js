@@ -232,23 +232,18 @@ document.addEventListener('DOMContentLoaded', function () {
     async function handleSave() {
         if (!actionsCtrl.isEditMode || !currentId) return;
 
-        const relationIds = (payload.relations || [])
-            .map(r => Number(r.id))
-            .filter(id => Number.isInteger(id) && id > 0);
-
         const result = await window.apiHelper.post(urls.save_template, {
-            object_type:  currentType,
-            object_id:    currentId,
-            values:       payload.values,
-            tables:       payload.tables,
-            relation_ids: relationIds,
+            object_type: currentType,
+            object_id:   currentId,
+            values:      payload.values,
+            tables:      payload.tables,
+            relations:   payload.relations,
         });
         if (!result) return;
 
-        payload.relations = (payload.relations || []).filter(r => r && r.id);
-        if (result.tables) {
-            payload.tables = cloneTables(result.tables);
-        }
+        payload.relations = (payload.relations || []).filter(
+            r => r && r.id && r.category && r.subcategory
+        );
 
         const newTitle = result.panel_title || baseEntityName;
 
@@ -410,14 +405,8 @@ document.addEventListener('DOMContentLoaded', function () {
             columns:          cols,
             items:            payload.relations,
             isEditMode:       actionsCtrl.isEditMode,
-            defaultNewRow:    { id: '' },
+            defaultNewRow:    { id: '', category: '', subcategory: '' },
             availableOptions: payload.available_relations || [],
-            onSelectChange:   (chosen, idx, tr) => {
-                const catColIdx = cols.findIndex(c => c.key === 'category_display');
-                if (tr && catColIdx !== -1) {
-                    tr.children[catColIdx].textContent = chosen?.category_display || '—';
-                }
-            },
             onItemLinkClick:  async (row) => {
                 const targetType = currentType === 'device' ? 'component' : 'device';
                 const targetId   = Number(row.id);

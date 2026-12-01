@@ -131,7 +131,9 @@ def save_tables(
                     continue
 
                 val = raw_row.get(c_key)
-                if val is not None and str(val).strip() != "":
+                if isinstance(val, bool):
+                    row_dict[c_key] = val
+                elif val is not None and str(val).strip() != "":
                     row_dict[c_key] = str(val).strip()
                 elif c_key == "order":
                     row_dict[c_key] = str(idx)

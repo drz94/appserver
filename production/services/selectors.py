@@ -2,97 +2,103 @@
 from typing import Any, Dict, List
 
 from core_editor.exceptions import NotFoundError, ValidationError
+from core_editor.relations import (
+    attach_parent_category,
+    build_cascade_relation_schema,
+    serialize_relation_items,
+)
 from core_editor.schema import extract_values
 from core_editor.tables import enrich_table_schemas, extract_tables
+from passport_manager.constants import (
+    COMPONENT_CATEGORY_CHOICES,
+    COMPONENT_SUBCATEGORIES_BY_CATEGORY,
+    COMPONENT_SUBCATEGORY_CHOICES,
+)
 from production.form_schema import component_instance_fields, device_instance_fields
 from production.models import ComponentInstance, DeviceInstance
 from production.services.sources import get_sources
 from production.table_schema import production_tables_schema
 
 SCHEMA_BUILDERS = {
-    "device": device_instance_fields,
+    "device":    device_instance_fields,
     "component": component_instance_fields,
 }
 
-def build_relation_schemas() -> Dict[str, Dict[str, Any]]:
+COMPONENT_LINK_STATUS_OPTIONS = [
+    {"value": "installed", "label": "Установлен"},
+    {"value": "removed",   "label": "Снят"},
+]
+
+STATUS_EXTRA_COL = [
+    {
+        "key":     "status",
+        "title":   "Статус",
+        "width":   "16%",
+        "type":    "select",
+        "options": COMPONENT_LINK_STATUS_OPTIONS,
+        "default": "installed",
+    }
+]
+
+
+# ---------------------------------------------------------------------------
+# Схемы связей (Состав прибора / Входимость)
+# ---------------------------------------------------------------------------
+
+def build_relation_schemas(sources: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
     return {
-        "device_relations": {
-            "title": "Установленные компоненты",
-            "ui": {
-                "emptyText": "В прибор пока не установлены компоненты.",
-                "mergeByKey": "category_display",
-                "mergeColumns": ["category_display"],
-            },
-            "columns": [
-                {"key": "order", "title": "№", "width": "6%", "type": "order"},
-                {"key": "category_display", "title": "Категория", "width": "24%", "type": "readonly"},
-                {"key": "id", "title": "Компонент (зав. №)", "width": "70%", "type": "select"},
-            ],
-        },
-        "component_relations": {
-            "title": "Входит в состав прибора",
-            "ui": {
-                "emptyText": "Компонент пока не установлен ни в один прибор.",
-                "mergeByKey": "category_display",
-                "mergeColumns": ["category_display"],
-                "readonly": True,
-            },
-            "columns": [
-                {"key": "order", "title": "№", "width": "6%", "type": "order"},
-                {"key": "category_display", "title": "Категория", "width": "24%", "type": "readonly"},
-                {"key": "id", "title": "Прибор (зав. №)", "width": "70%", "type": "select"},
-            ],
-        },
+        "device_relations": build_cascade_relation_schema(
+            title="Установленные компоненты",
+            empty_text="В прибор пока не установлены компоненты.",
+            cat_options=sources.get("INSTANCE_COMPONENT_CATEGORY_CHOICES", []),
+            subcat_options=sources.get("INSTANCE_COMPONENT_SUBCATEGORY_CHOICES", []),
+            extra_columns=STATUS_EXTRA_COL,
+            allow_duplicates=True,
+        ),
+        "component_relations": build_cascade_relation_schema(
+            title="Входит в состав прибора",
+            empty_text="Компонент пока не установлен ни в один прибор.",
+            cat_options=sources.get("INSTANCE_DEVICE_CATEGORY_CHOICES", []),
+            subcat_options=sources.get("INSTANCE_DEVICE_SUBCATEGORY_CHOICES", []),
+            readonly=True,
+            extra_columns=STATUS_EXTRA_COL,
+            allow_duplicates=True,
+        ),
     }
 
 
-def enrich_fields(fields_schema: List[Dict[str, Any]], sources: Dict[str, Any]) -> List[Dict[str, Any]]:
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+def enrich_fields(
+    fields_schema: List[Dict[str, Any]],
+    sources: Dict[str, Any],
+) -> List[Dict[str, Any]]:
+    """Подмешивает `options` в поля по ключу `source` из реестра `sources`."""
     enriched: List[Dict[str, Any]] = []
+
     for raw_field in fields_schema:
         field = dict(raw_field)
         source_key = field.get("source")
         if source_key and source_key in sources:
             field["options"] = sources[source_key]
         enriched.append(field)
+
     return enriched
 
 
-def _serialize_instances(queryset: Any) -> List[Dict[str, Any]]:
-    result: List[Dict[str, Any]] = []
-    for item in queryset:
-        tpl = item.template
-        short = tpl.short_name or tpl.designation
-        result.append({
-            "id": item.id,
-            "category_display": tpl.get_category_display(),
-            "subcategory_display": tpl.get_subcategory_display(),
-            "short_name": f"{short} зав. №{item.serial_number}",
-            "designation": tpl.designation,
-        })
-    return result
-
-
-def get_schema_for_type(obj_type: str) -> Dict[str, Any]:
-    if obj_type not in SCHEMA_BUILDERS:
-        raise ValidationError("Неверный тип объекта")
-
-    sources = get_sources()
-    fields = enrich_fields(SCHEMA_BUILDERS[obj_type](), sources)
-    values = {f["key"]: "" for f in fields}
-
-    return {
-        "fields": fields,
-        "values": values,
-        "sources": sources,
-    }
-
-
-def extract_instance_tables(obj: Any, passport: Any, tables_spec: List[Dict[str, Any]]) -> Dict[str, List[Dict[str, Any]]]:
+def extract_instance_tables(
+    obj: Any,
+    passport: Any,
+    tables_spec: List[Dict[str, Any]],
+) -> Dict[str, List[Dict[str, Any]]]:
     """Собирает таблицы из разных владельцев (рабочий паспорт, сам прибор, шаблон паспорта)."""
     tpl_passport = getattr(obj.template, "passport_template", None)
+
     owners_map = {
-        "passport": passport,
-        "instance": obj,
+        "passport":          passport,
+        "instance":          obj,
         "template_passport": tpl_passport,
     }
 
@@ -101,11 +107,13 @@ def extract_instance_tables(obj: Any, passport: Any, tables_spec: List[Dict[str,
         owner_obj = owners_map.get(spec.get("owner", "passport"))
         extracted = extract_tables(owner_obj, [spec])
         result[spec["key"]] = extracted[spec["key"]]
+
     return result
-    
+
+
 def _panel_title(obj: Any, obj_type: str) -> str:
     """Заголовок правой панели — по подкатегории (ОИУС / Катушка / ...)."""
-    tpl = obj.template
+    tpl   = obj.template
     short = tpl.short_name or tpl.designation
     subcategory = tpl.get_subcategory_display() or tpl.subcategory
 
@@ -114,66 +122,146 @@ def _panel_title(obj: Any, obj_type: str) -> str:
 
     return f"{subcategory} {short} [{tpl.designation}] №{obj.serial_number}"
 
-def get_instance_details(device_id: Any = None, component_id: Any = None) -> Dict[str, Any]:
+
+def _serialize_instance_row(item: Any, status: str = "") -> Dict[str, Any]:
+    tpl   = item.template
+    short = tpl.short_name or tpl.designation
+    row = {
+        "id":                  item.id,
+        "category":            tpl.category or "",
+        "category_display":    tpl.get_category_display(),
+        "subcategory":         tpl.subcategory or "",
+        "subcategory_display": tpl.get_subcategory_display(),
+        "short_name":          f"{short} зав. №{item.serial_number}",
+        "designation":         tpl.designation,
+    }
+    if status:
+        row["status"] = status
+    return row
+
+
+# ---------------------------------------------------------------------------
+# Публичные API
+# ---------------------------------------------------------------------------
+
+def get_schema_for_type(obj_type: str) -> Dict[str, Any]:
+    """Схема полей для модалки создания (пустые значения)."""
+    if obj_type not in SCHEMA_BUILDERS:
+        raise ValidationError("Неверный тип объекта")
+
+    sources = get_sources()
+    fields  = enrich_fields(SCHEMA_BUILDERS[obj_type](), sources)
+    values  = {f["key"]: "" for f in fields}
+
+    return {
+        "fields":  fields,
+        "values":  values,
+        "sources": sources,
+    }
+
+
+def get_instance_details(
+    device_id: Any = None,
+    component_id: Any = None,
+) -> Dict[str, Any]:
+    """Полная карточка экземпляра: поля, значения, таблицы, связи."""
     if device_id:
         obj_type = "device"
         try:
-            obj = DeviceInstance.objects.select_related("template__passport_template").get(id=device_id)
+            obj = (
+                DeviceInstance.objects
+                .select_related("template__passport_template")
+                .get(id=device_id)
+            )
         except DeviceInstance.DoesNotExist:
             raise NotFoundError(f"Прибор с ID {device_id} не найден")
     elif component_id:
         obj_type = "component"
         try:
-            obj = ComponentInstance.objects.select_related("template__passport_template").get(id=component_id)
+            obj = (
+                ComponentInstance.objects
+                .select_related("template__passport_template")
+                .get(id=component_id)
+            )
         except ComponentInstance.DoesNotExist:
             raise NotFoundError(f"Компонент с ID {component_id} не найден")
     else:
         raise ValidationError("Не указан ID изделия")
 
-    tpl = obj.template
+    tpl      = obj.template
     passport = obj.passports.order_by("-id").first()
-    sources = get_sources()
+    sources  = get_sources()
 
-    # В карточке просмотра убираем поля, предназначенные только для модалки создания
     fields = [
         f for f in enrich_fields(SCHEMA_BUILDERS[obj_type](), sources)
         if not f.get("create_only")
     ]
     values = extract_values(fields, obj, related_obj=tpl, related_target="template")
 
-    if obj_type == "device":
-        relations_key = "device_relations"
-        relations = _serialize_instances(
-            obj.components.select_related("template").order_by("template__category", "template__short_name", "serial_number")
-        )
-        available_relations = _serialize_instances(
-            ComponentInstance.objects.select_related("template").order_by("template__category", "template__short_name", "serial_number")
-        )
-        type_label = "Прибор"
-    else:
-        relations_key = "component_relations"
-        relations = _serialize_instances(
-            obj.deviceinstance_set.select_related("template").order_by("template__category", "template__short_name", "serial_number")
-        )
-        available_relations = []
-        type_label = "Компонент"
-
-    tables_spec = production_tables_schema(obj_type)
+    tables_spec   = production_tables_schema(obj_type)
     table_schemas = {
         **enrich_table_schemas(tables_spec, sources),
-        **build_relation_schemas(),
+        **build_relation_schemas(sources),
     }
 
+    if obj_type == "device":
+        relations_key = "device_relations"
+        allowed_tpls  = obj.template.components.all()
+
+        links = obj.component_links.select_related("component__template").order_by("id")
+        relations = [_serialize_instance_row(link.component, link.status) for link in links]
+
+        available_qs = (
+            ComponentInstance.objects
+            .select_related("template")
+            .filter(template__in=allowed_tpls)
+            .order_by("template__category", "template__short_name", "serial_number")
+        )
+        available_relations = serialize_relation_items(
+            available_qs,
+            template_getter=lambda x: x.template,
+            short_name_fn=lambda x, t: f"{t.short_name or t.designation} зав. №{x.serial_number}",
+        )
+
+        allowed_cats = set(allowed_tpls.values_list("category", flat=True))
+        allowed_subs = set(allowed_tpls.values_list("subcategory", flat=True))
+
+        dev_cat_options = [
+            {"value": val, "label": str(label)}
+            for val, label in COMPONENT_CATEGORY_CHOICES
+            if val in allowed_cats
+        ]
+        dev_subcat_options = [
+            item for item in attach_parent_category(
+                COMPONENT_SUBCATEGORY_CHOICES, COMPONENT_SUBCATEGORIES_BY_CATEGORY
+            )
+            if item["value"] in allowed_subs
+        ]
+
+        table_schemas["device_relations"] = build_cascade_relation_schema(
+            title="Установленные компоненты",
+            empty_text="В прибор пока не установлены компоненты.",
+            cat_options=dev_cat_options,
+            subcat_options=dev_subcat_options,
+            extra_columns=STATUS_EXTRA_COL,
+            allow_duplicates=True,
+        )
+    else:
+        relations_key = "component_relations"
+        links = obj.device_links.select_related("device__template").order_by("id")
+        relations = [_serialize_instance_row(link.device, link.status) for link in links]
+        available_relations = []
+
     return {
-        "object_type": obj_type,
-        "object_id": obj.id,
-        "panel_title": _panel_title(obj, obj_type),
-        "fields": fields,
-        "values": values,
-        "tables": extract_instance_tables(obj, passport, tables_spec),
-        "table_schemas": table_schemas,
-        "relations": relations,
-        "available_relations": available_relations,
+        "object_type":          obj_type,
+        "object_id":            obj.id,
+        "panel_title":          _panel_title(obj, obj_type),
+        "fields":               fields,
+        "values":               values,
+        "tables":               extract_instance_tables(obj, passport, tables_spec),
+        "table_schemas":        table_schemas,
+        "relations":            relations,
+        "available_relations":  available_relations,
         "relations_schema_key": relations_key,
-        "sources": sources,
+        "sources":              sources,
     }

@@ -3,6 +3,7 @@ from django.contrib import admin
 from production.services.sources import _employees_qs as get_employees_queryset
 
 from production.models import (
+    AssemblyHistory,
     ComponentInstance,
     DeviceInstance,
     Passport,
@@ -45,7 +46,14 @@ class PassportRowInline(admin.TabularInline):
     )
     readonly_fields = ("order", "operation", "content", "norm", "responsible_role")
     ordering = ("order", "id")
+    
+class AssemblyHistoryInline(admin.TabularInline):
+    """История установки/снятия компонентов в составе прибора."""
 
+    model = AssemblyHistory
+    extra = 0
+    fields = ("device", "component", "status", "updated_at")
+    readonly_fields = ("updated_at",)
 
 class PassportExtraFieldInline(admin.TabularInline):
     model = PassportExtraField
@@ -89,7 +97,7 @@ class ComponentInstanceAdmin(admin.ModelAdmin):
     def get_inlines(self, request, obj):
         if obj is None:
             return []
-        return [PassportInline, PassportRowInline]
+        return [PassportInline, PassportRowInline, AssemblyHistoryInline]
 
     def passport_progress(self, obj):
         p = obj.passports.first()
@@ -102,12 +110,11 @@ class DeviceInstanceAdmin(admin.ModelAdmin):
     list_display = ("template", "serial_number", "status", "passport_progress", "created_at")
     list_filter = ("status", "template__category")
     search_fields = ("serial_number", "template__short_name", "template__designation")
-    filter_horizontal = ("components",)
 
     def get_inlines(self, request, obj):
         if obj is None:
             return []
-        return [PassportInline, RouteSheetRowInline, PassportRowInline]
+        return [PassportInline, RouteSheetRowInline, PassportRowInline,AssemblyHistoryInline]
 
     def passport_progress(self, obj):
         p = obj.passports.first()

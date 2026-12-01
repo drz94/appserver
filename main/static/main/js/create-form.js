@@ -36,27 +36,35 @@
         });
     }
 
-    function getFilteredOptions(field, allFields, values, sources) {
-        const baseOptions = field.options || [];
-        if (!field.depends_on) return baseOptions;
-
-        const parentField = allFields.find(f => f.key === field.depends_on);
-        const parentValue = values[field.depends_on];
-        if (!parentValue) return [];
-
-        const sourceName = parentField?.affects?.source_map;
-        if (!sourceName) return baseOptions;
-
-        const map = (sources || {})[sourceName] || {};
-        const allowed = map[parentValue];
-        if (!allowed) return [];
-
-        const allowedValues = Array.isArray(allowed)
-            ? allowed.map(a => Array.isArray(a) ? a[0] : (typeof a === 'object' ? a.value : a))
-            : [];
-
-        return baseOptions.filter(o => allowedValues.includes(o.value));
+    function getCascadeKeys(field) {
+        return Array.isArray(field.depends_on)
+            ? field.depends_on
+            : (field.depends_on ? [field.depends_on] : []);
     }
+
+    function getFilteredOptions(field, allFields, values, sources) {
+        const controllingKeys = getCascadeKeys(field);
+        if (!controllingKeys.length) return field.options || [];
+
+        const parentField = allFields.find(f => f.key === controllingKeys[0]);
+        const filterKeys = Array.isArray(field.filter_by)
+            ? field.filter_by
+            : (parentField?.affects?.filter_by ? [parentField.affects.filter_by] : controllingKeys);
+
+        const helperField = {
+            options:      field.options || [],
+            source_map:   field.source_map || parentField?.affects?.source_map || null,
+            filterByKeys: filterKeys,
+        };
+
+        return global.cascadeHelper.filterOptions(
+            controllingKeys,
+            helperField,
+            values,
+            sources
+        );
+    }
+    
     function populateSelectOptions(selectEl, options, selectedValue = '') {
         selectEl.innerHTML = '';
 
@@ -91,14 +99,14 @@
             groups.get(groupName).appendChild(optionEl);
         });
     }
-    function createControl(field, { allFields, values, sources, isEditMode, container }) {
+        function createControl(field, { allFields, values, sources, isEditMode, container }) {
         const val = values[field.key] ?? '';
-
         if (field.type === 'enum' || field.type === 'fk') {
             const select = document.createElement('select');
             select.className = 'form-control';
             select.dataset.fieldKey = field.key;
-            select.disabled = !isEditMode;
+            const parentEmpty = field.depends_on && !String(values[field.depends_on] ?? '').trim();
+            select.disabled = !isEditMode || parentEmpty;
 
             populateSelectOptions(
                 select,
@@ -109,21 +117,25 @@
             select.addEventListener('change', (e) => {
                 values[field.key] = e.target.value;
 
-                // Точечное обновление зависимого выпадающего списка без перерисовки формы
-                if (field.affects?.field && container) {
-                    const childKey = field.affects.field;
+                // Рекурсивно сбрасываем и обновляем всю цепочку зависимых списков (category -> subcategory -> template_id)
+                let currField = field;
+                while (currField?.affects?.field && container) {
+                    const childKey = currField.affects.field;
                     values[childKey] = '';
 
                     const childSelect = container.querySelector(`select[data-field-key="${childKey}"]`);
-                    const childField = allFields.find(f => f.key === childKey);
+                    const childField  = allFields.find(f => f.key === childKey);
 
                     if (childSelect && childField) {
+                        const isLocked = childField.depends_on && !String(values[childField.depends_on] ?? '').trim();
+                        childSelect.disabled = !isEditMode || isLocked;
                         populateSelectOptions(
                             childSelect,
                             getFilteredOptions(childField, allFields, values, sources),
                             ''
                         );
                     }
+                    currField = childField;
                 }
             });
 
@@ -176,6 +188,7 @@
                 });
 
                 label.appendChild(radio);
+                label.appendChild(document.createTextNode(optLabel));
                 group.appendChild(label);
             });
 

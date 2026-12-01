@@ -7,6 +7,7 @@ from django.db import IntegrityError, transaction
 from core_editor.exceptions import ConflictError, NotFoundError, ValidationError
 from core_editor.schema import apply_fields, validate_required
 from core_editor.tables import extract_tables, save_tables
+from core_editor.relations import extract_valid_relation_ids
 from passport_manager.models import ComponentTemplate, DeviceTemplate, PassportTemplate
 from passport_manager.services.selectors import SCHEMA_BUILDERS, enrich_fields
 from passport_manager.services.sources import get_sources, invalidate_sources_cache
@@ -118,9 +119,10 @@ def save_template(body: Dict[str, Any]) -> Dict[str, Any]:
     if not isinstance(raw_relations, list):
         raw_relations = []
 
-    relation_ids: List[int] = [
-        int(x) for x in raw_relations if str(x).isdigit()
-    ]
+    relation_ids = extract_valid_relation_ids(
+        body.get("relations"),
+        fallback_ids=body.get("relation_ids"),
+    )
 
     model_cls = _get_model(obj_type)
     sources = get_sources()

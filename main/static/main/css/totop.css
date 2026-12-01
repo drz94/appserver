@@ -1,29 +1,28 @@
-.to-top-btn {
+.floating-dock {
     position: fixed;
     right: 24px;
     bottom: 24px;
     z-index: 50;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
 
+.to-top-btn {
     width: 44px;
     height: 44px;
     border: var(--common-border);
     border-radius: var(--btn-radius, 8px);
     background: var(--color-disabled-row-bg);
 
-    display: flex;
+    display: none;
     align-items: center;
     justify-content: center;
     cursor: pointer;
-
-    opacity: 0;
-    pointer-events: none;
-    transform: translateY(10px);
 }
 
 .to-top-btn.is-visible {
-    opacity: 1;
-    pointer-events: auto;
-    transform: translateY(0);
+    display: flex;
 }
 
 .to-top-btn img {

@@ -9,7 +9,7 @@ from passport_manager.form_schema import component_meta_fields, device_meta_fiel
 from passport_manager.models import ComponentTemplate, DeviceTemplate
 from passport_manager.services.sources import get_sources
 from passport_manager.table_schema import passport_tables_schema
-
+from core_editor.relations import build_cascade_relation_schema, serialize_relation_items
 MODELS_MAP = {
     "DeviceTemplate": DeviceTemplate,
     "ComponentTemplate": ComponentTemplate,
@@ -26,48 +26,24 @@ def field_label(model: Any, field_name: str) -> str:
     return str(model._meta.get_field(field_name).verbose_name)
 
 
-def build_relation_schemas() -> Dict[str, Dict[str, Any]]:
-    """Схемы таблиц связей M2M (Состав прибора / Входимость)."""
-    widths = [6, 15, 79]
 
+
+def build_relation_schemas(sources: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
     return {
-        "device_relations": {
-            "title": "Состав прибора",
-            "ui": {
-                "emptyText": "В состав прибора пока не добавлены компоненты.",
-                "mergeByKey": "category_display",
-                "mergeColumns": ["category_display"],
-            },
-            "columns": [
-                {"key": "order", "title": "№", "width": f"{widths[0]}%", "type": "order"},
-                {
-                    "key": "category_display",
-                    "title": field_label(ComponentTemplate, "category"),
-                    "width": f"{widths[1]}%",
-                    "type": "readonly",
-                },
-                {"key": "id", "title": "Наименование", "width": f"{widths[2]}%", "type": "select"},
-            ],
-        },
-        "component_relations": {
-            "title": "Входимость",
-            "ui": {
-                "emptyText": "Компонент пока не входит ни в один прибор.",
-                "mergeByKey": "category_display",
-                "mergeColumns": ["category_display"],
-            },
-            "columns": [
-                {"key": "order", "title": "№", "width": f"{widths[0]}%", "type": "order"},
-                {
-                    "key": "category_display",
-                    "title": field_label(DeviceTemplate, "category"),
-                    "width": f"{widths[1]}%",
-                    "type": "readonly",
-                },
-                {"key": "id", "title": "Наименование", "width": f"{widths[2]}%", "type": "select"},
-            ],
-        },
+        "device_relations": build_cascade_relation_schema(
+            title="Состав прибора",
+            empty_text="В состав прибора пока не добавлены компоненты.",
+            cat_options=sources.get("COMPONENT_CATEGORY_CHOICES", []),
+            subcat_options=sources.get("COMPONENT_SUBCATEGORY_CHOICES", []),
+        ),
+        "component_relations": build_cascade_relation_schema(
+            title="Входимость",
+            empty_text="Компонент пока не входит ни в один прибор.",
+            cat_options=sources.get("DEVICE_CATEGORY_CHOICES", []),
+            subcat_options=sources.get("DEVICE_SUBCATEGORY_CHOICES", []),
+        ),
     }
+
 
 
 def enrich_fields(fields_schema: List[Dict[str, Any]], sources: Dict[str, Any]) -> List[Dict[str, Any]]:
@@ -105,19 +81,6 @@ def enrich_fields(fields_schema: List[Dict[str, Any]], sources: Dict[str, Any]) 
 
         enriched.append(field)
     return enriched
-
-
-def _serialize_relations(queryset: Any) -> List[Dict[str, Any]]:
-    result: List[Dict[str, Any]] = []
-    for item in queryset:
-        result.append({
-            "id": item.id,
-            "category_display": item.get_category_display(),
-            "subcategory_display": item.get_subcategory_display(),
-            "short_name": item.short_name,
-            "designation": item.designation,
-        })
-    return result
 
 
 def get_schema_for_type(obj_type: str) -> Dict[str, Any]:
@@ -173,25 +136,25 @@ def get_template_details(device_id: Any = None, component_id: Any = None) -> Dic
 
     if obj_type == "device":
         relations_key = "device_relations"
-        relations = _serialize_relations(
+        relations = serialize_relation_items(
             obj.components.all().order_by("category", "subcategory", "short_name")
         )
-        available_relations = _serialize_relations(
+        available_relations = serialize_relation_items(
             ComponentTemplate.objects.all().order_by("category", "subcategory", "short_name")
         )
     else:
         relations_key = "component_relations"
-        relations = _serialize_relations(
+        relations = serialize_relation_items(
             obj.device_templates.all().order_by("category", "subcategory", "short_name")
         )
-        available_relations = _serialize_relations(
+        available_relations = serialize_relation_items(
             DeviceTemplate.objects.all().order_by("category", "subcategory", "short_name")
         )
 
     tables_spec = passport_tables_schema()
     table_schemas = {
         **enrich_table_schemas(tables_spec, sources),
-        **build_relation_schemas(),
+        **build_relation_schemas(sources),
     }
 
     return {

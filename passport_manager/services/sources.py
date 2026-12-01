@@ -1,7 +1,7 @@
 """Справочники для passport_manager с кэшированием через core_editor."""
 
 from typing import Any, Callable, Dict, List
-
+from core_editor.relations import attach_parent_category
 from core_editor.sources import build_sources, clear_cache
 from passport_manager.constants import (
     COMPONENT_CATEGORY_CHOICES,
@@ -47,11 +47,9 @@ def _employees_all() -> List[Dict[str, Any]]:
 
 
 _CHOICE_CONSTANTS = {
-    "DEVICE_CATEGORY_CHOICES": DEVICE_CATEGORY_CHOICES,
-    "DEVICE_SUBCATEGORY_CHOICES": DEVICE_SUBCATEGORY_CHOICES,
+    "DEVICE_CATEGORY_CHOICES":    DEVICE_CATEGORY_CHOICES,
     "COMPONENT_CATEGORY_CHOICES": COMPONENT_CATEGORY_CHOICES,
-    "COMPONENT_SUBCATEGORY_CHOICES": COMPONENT_SUBCATEGORY_CHOICES,
-    "DOC_TYPE_CHOICES": DOC_TYPE_CHOICES,
+    "DOC_TYPE_CHOICES":           DOC_TYPE_CHOICES,
 }
 
 def _existing_objects(model_cls: Any) -> List[Dict[str, Any]]:
@@ -72,6 +70,12 @@ REGISTRY: Dict[str, Callable[[], List[Any]]] = {
     "employees_all": _employees_all,
     "existing_devices": lambda: _existing_objects(DeviceTemplate),
     "existing_components": lambda: _existing_objects(ComponentTemplate),
+    "DEVICE_SUBCATEGORY_CHOICES": lambda: attach_parent_category(
+        DEVICE_SUBCATEGORY_CHOICES, DEVICE_SUBCATEGORIES_BY_CATEGORY
+    ),
+    "COMPONENT_SUBCATEGORY_CHOICES": lambda: attach_parent_category(
+        COMPONENT_SUBCATEGORY_CHOICES, COMPONENT_SUBCATEGORIES_BY_CATEGORY
+    ),
 }
 
 for _name, _choices in _CHOICE_CONSTANTS.items():

@@ -6,8 +6,3 @@ DEVICE_STATUS_CHOICES = [
     ("stored", "Сдан"),
     ("broken", "Неисправность"),
 ]
-
-ROUTE_STATUS_CHOICES = [
-    (False, "Нет"),
-    (True, "Выполнено"),
-]

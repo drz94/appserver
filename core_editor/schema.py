@@ -104,11 +104,8 @@ def apply_fields(target: Any, values: Dict[str, Any], fields: List[Dict[str, Any
         key = field["key"]
         if key not in values:
             continue
-
-        # Поля «чужой» модели пропускаем — их применяет вызывающий код
-        if field.get("target") not in (None, "self"):
+        if field.get("target") != "self":
             continue
-
         casted = cast_value(field, values[key])
         validate_max_length(field, casted)
         setattr(target, key, casted)

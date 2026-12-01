@@ -7,6 +7,7 @@ from django.db import IntegrityError, transaction
 from core_editor.exceptions import ConflictError, NotFoundError, ValidationError
 from core_editor.schema import apply_fields, validate_required
 from core_editor.tables import save_tables
+from production.services.sources import get_sources, invalidate_sources_cache
 from passport_manager.models import ComponentTemplate, DeviceTemplate
 from production.models import (
     ComponentInstance,
@@ -14,6 +15,7 @@ from production.models import (
     Passport,
     PassportExtraField,
     PassportRow,
+    AssemblyHistory,
 )
 from production.services.selectors import (
     SCHEMA_BUILDERS,
@@ -53,21 +55,6 @@ def _passport_title(obj: Any, obj_type: str) -> str:
     return f"Паспорт {short} №{obj.serial_number}"
 
 
-def _panel_title(obj: Any, obj_type: str) -> str:
-    """Заголовок правой панели — по подкатегории (ОИУС / Катушка / ...).
-
-    Fallback: если subcategory пустая — 'Прибор' / 'Компонент'.
-    """
-    tpl = obj.template
-    short = tpl.short_name or tpl.designation
-
-    # get_subcategory_display() возвращает пустую строку, если subcategory не задана
-    subcategory = tpl.get_subcategory_display() or tpl.subcategory
-
-    if not subcategory:
-        subcategory = "NSO" if obj_type == "device" else "GSO"
-
-    return f"{subcategory} {short} [{tpl.designation}] №{obj.serial_number}"
 
 def _get_models(obj_type: str):
     if obj_type == "device":
@@ -143,19 +130,23 @@ def create_instance(body: Dict[str, Any]) -> Dict[str, Any]:
     validate_required(editable_fields, values)
 
     tpl_id = values.get("template_id")
-    if (
-        not str(tpl_id).isdigit()
-        or not tpl_cls.objects.filter(id=int(tpl_id), passport_template__isnull=False).exists()
-    ):
-        raise ValidationError("Выбран несуществующий шаблон или у изделия не заполнен паспорт")
-
+    if not str(tpl_id).isdigit() or not tpl_cls.objects.filter(id=int(tpl_id)).exists():
+        raise ValidationError("Выбран несуществующий шаблон изделия")
 
     try:
         with transaction.atomic():
             obj = inst_cls()
-            apply_fields(obj, values, editable_fields)
+            model_fields = [f for f in editable_fields if f.get("target") == "self"]
+            apply_fields(obj, values, model_fields)   # ← только self
             obj.save()
-            _init_passport_from_template(obj, obj_type)
+
+            if values.get("created_at"):
+                obj.created_at = values["created_at"]
+                obj.save(update_fields=["created_at"])
+
+            # Рабочий паспорт создаётся сигналом post_save (production/signals.py)
+
+        invalidate_sources_cache()
     except IntegrityError as exc:
         raise ConflictError("Изделие с таким заводским номером уже существует") from exc
 
@@ -171,7 +162,6 @@ def save_instance(body: Dict[str, Any]) -> Dict[str, Any]:
     obj_id   = body.get("object_id")
     values   = body.get("values") or {}
     tables_payload = body.get("tables") or {}
-    raw_relations  = body.get("relation_ids") or []
 
     if obj_type not in SCHEMA_BUILDERS or not obj_id:
         raise ValidationError("Некорректные параметры запроса")
@@ -185,8 +175,6 @@ def save_instance(body: Dict[str, Any]) -> Dict[str, Any]:
     ]
     validate_required(fields, values)
 
-    relation_ids = [int(x) for x in raw_relations if str(x).isdigit()]
-
     try:
         with transaction.atomic():
             try:
@@ -197,6 +185,9 @@ def save_instance(body: Dict[str, Any]) -> Dict[str, Any]:
                 )
             except inst_cls.DoesNotExist:
                 raise NotFoundError(f"Изделие с ID {obj_id} не найдено")
+
+            if values.get("created_at") == "":
+                values["created_at"] = None
 
             apply_fields(obj, values, fields)
             obj.save()
@@ -228,9 +219,74 @@ def save_instance(body: Dict[str, Any]) -> Dict[str, Any]:
             if instance_specs:
                 save_tables(obj, tables_payload, instance_specs)
 
-            # Связи (только для прибора)
             if obj_type == "device":
-                obj.components.set(relation_ids)
+                allowed_tpl_ids = set(obj.template.components.values_list("id", flat=True))
+                raw_rows = body.get("relations") or []
+
+                # Разбираем строки таблицы «Установленные компоненты» один раз
+                valid_statuses = {AssemblyHistory.STATUS_INSTALLED, AssemblyHistory.STATUS_REMOVED}
+                status_labels = dict(AssemblyHistory.STATUS_CHOICES)
+                parsed_links = []   # [(component_id, status)]
+                seen_pairs = set()  # (component_id, status) — дубли запрещены
+
+                for r in raw_rows:
+                    if not isinstance(r, dict):
+                        continue
+                    comp_id = str(r.get("id") or "").strip()
+                    if not (r.get("category") and r.get("subcategory") and comp_id.isdigit()):
+                        continue
+                    comp_id_int = int(comp_id)
+                    status = r.get("status") if r.get("status") in valid_statuses else AssemblyHistory.STATUS_INSTALLED
+
+                    pair = (comp_id_int, status)
+                    if pair in seen_pairs:
+                        comp = ComponentInstance.objects.select_related("template").filter(id=comp_id_int).first()
+                        name = (
+                            f"{comp.template.short_name or comp.template.designation} зав. №{comp.serial_number}"
+                            if comp else f"ID {comp_id_int}"
+                        )
+                        raise ValidationError(
+                            f"Компонент «{name}» добавлен в таблицу дважды "
+                            f"со статусом «{status_labels.get(status, status)}». "
+                            "Измените статус одной из строк или удалите дубль."
+                        )
+                    seen_pairs.add(pair)
+                    parsed_links.append((comp_id_int, status))
+
+                # Компонент со статусом «Установлен» не может числиться в другом приборе
+                installed_ids = [cid for cid, st in parsed_links if st == AssemblyHistory.STATUS_INSTALLED]
+                if installed_ids:
+                    conflict_link = (
+                        AssemblyHistory.objects.filter(
+                            component_id__in=installed_ids,
+                            status=AssemblyHistory.STATUS_INSTALLED,
+                        )
+                        .exclude(device=obj)
+                        .select_related("device__template", "component__template")
+                        .first()
+                    )
+                    if conflict_link:
+                        raise ConflictError(
+                            f"Компонент №{conflict_link.component.serial_number} уже установлен в "
+                            f"{conflict_link.device.template.short_name} №{conflict_link.device.serial_number}"
+                        )
+
+                # Отсекаем компоненты, чьи типы не входят в состав прибора по шаблону
+                existing_ids = set(
+                    ComponentInstance.objects
+                    .filter(id__in=[cid for cid, _ in parsed_links], template_id__in=allowed_tpl_ids)
+                    .values_list("id", flat=True)
+                )
+
+                # Перезаписываем связи прибора
+                obj.component_links.all().delete()
+                links_to_create = [
+                    AssemblyHistory(device=obj, component_id=cid, status=st)
+                    for cid, st in parsed_links
+                    if cid in existing_ids
+                ]
+                if links_to_create:
+                    AssemblyHistory.objects.bulk_create(links_to_create)
 
             updated_tables = extract_instance_tables(obj, passport, tables_spec)
 

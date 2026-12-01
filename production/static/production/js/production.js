@@ -225,23 +225,38 @@ document.addEventListener('DOMContentLoaded', function () {
     async function handleSave() {
         if (!actionsCtrl.isEditMode || !currentId) return;
 
-        const relationIds = (payload.relations || [])
-            .map(r => Number(r.id))
-            .filter(id => Number.isInteger(id) && id > 0);
+        // Предварительная проверка таблицы связей:
+        // один и тот же компонент не может встречаться дважды с одинаковым статусом.
+        // Дублирует серверную проверку в production_service.save_instance.
+        const seenPairs = new Set();
+        for (const r of (payload.relations || [])) {
+            if (!r.id) continue;
+            const status = r.status || 'installed';
+            const key = `${r.id}|${status}`;
+            if (seenPairs.has(key)) {
+                const statusLabel = status === 'removed' ? 'Снят' : 'Установлен';
+                await window.createModal.alert(
+                    `Компонент «${r.short_name || r.designation || r.id}» добавлен дважды ` +
+                    `со статусом «${statusLabel}». Измените статус одной из строк или удалите дубль.`,
+                    'Проверьте таблицу связей'
+                );
+                return;
+            }
+            seenPairs.add(key);
+        }
 
         const result = await window.apiHelper.post(urls.save_instance, {
-            object_type:  currentType,
-            object_id:    currentId,
-            values:       payload.values,
-            tables:       payload.tables,
-            relation_ids: relationIds,
+            object_type: currentType,
+            object_id:   currentId,
+            values:      payload.values,
+            tables:      payload.tables,
+            relations:   payload.relations,
         });
         if (!result) return;
 
-        payload.relations = (payload.relations || []).filter(r => r && r.id);
-        if (result.tables) {
-            payload.tables = cloneTables(result.tables);
-        }
+        payload.relations = (payload.relations || []).filter(
+            r => r && r.id && r.category && r.subcategory
+        );
 
         baseTitle = result.panel_title || baseTitle;
 
@@ -390,14 +405,8 @@ document.addEventListener('DOMContentLoaded', function () {
             columns:          cols,
             items:            payload.relations,
             isEditMode:       actionsCtrl.isEditMode,
-            defaultNewRow:    { id: '' },
+            defaultNewRow:    { id: '', category: '', subcategory: '', status: 'installed' },
             availableOptions: payload.available_relations || [],
-            onSelectChange:   (chosen, idx, tr) => {
-                const catColIdx = cols.findIndex(c => c.key === 'category_display');
-                if (tr && catColIdx !== -1) {
-                    tr.children[catColIdx].textContent = chosen?.category_display || '—';
-                }
-            },
             onItemLinkClick:  async (row) => {
                 const targetType = currentType === 'device' ? 'component' : 'device';
                 const targetId   = Number(row.id);
@@ -445,7 +454,9 @@ document.addEventListener('DOMContentLoaded', function () {
 
         pageData.sources = data.sources || pageData.sources;
 
-        const createFields = (data.fields || []).filter((f) => !f.readonly);
+        const createFields = (data.fields || []).filter(
+            (f) => !f.readonly && f.key !== 'status'
+        );
 
         const values = await window.createModal.form({
             title:      type === 'device' ? 'Новый прибор' : 'Новый компонент',

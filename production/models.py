@@ -34,7 +34,38 @@ class ComponentInstance(models.Model):
         name = self.template.short_name or self.template.designation
         return f"{name} зав. №{self.serial_number}"
 
+class AssemblyHistory(models.Model):
+    STATUS_INSTALLED = "installed"
+    STATUS_REMOVED = "removed"
+    STATUS_CHOICES = [
+        (STATUS_INSTALLED, "Установлен"),
+        (STATUS_REMOVED, "Снят"),
+    ]
 
+    device = models.ForeignKey(
+        "DeviceInstance",
+        on_delete=models.CASCADE,
+        related_name="component_links",
+        verbose_name="Прибор",
+    )
+    component = models.ForeignKey(
+        "ComponentInstance",
+        on_delete=models.CASCADE,
+        related_name="device_links",
+        verbose_name="Компонент",
+    )
+    status = models.CharField(
+        "Статус",
+        max_length=20,
+        choices=STATUS_CHOICES,
+        default=STATUS_INSTALLED,
+    )
+    updated_at = models.DateField("Дата", auto_now=True)
+
+    class Meta:
+        verbose_name = "Компонент в составе прибора"
+        verbose_name_plural = "Компоненты в составе приборов"
+        ordering = ["id"]
 class DeviceInstance(models.Model):
     """Реальный прибор, состоящий из компонентов."""
 
@@ -54,6 +85,7 @@ class DeviceInstance(models.Model):
     updated_at = models.DateTimeField("Дата последнего изменения", auto_now=True)
     components = models.ManyToManyField(
         ComponentInstance,
+        through="AssemblyHistory",
         verbose_name="Установленные компоненты",
         blank=True,
     )

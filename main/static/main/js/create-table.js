@@ -25,6 +25,25 @@
         return row;
     }
 
+    // ---------- Проверка фильтрации по одному или нескольким столбцам строки ----------
+    function getFilterKeys(col) {
+        if (Array.isArray(col.filterByKeys)) return col.filterByKeys;
+        if (col.filterByKey)                return [col.filterByKey];
+        return [];
+    }
+
+    function matchesRowFilters(item, row, col) {
+        const keys = getFilterKeys(col);
+
+        for (const k of keys) {
+            const filterVal = String(row[k] ?? '').trim();
+            if (filterVal && String(item[k] ?? '') !== filterVal) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     // ---------- Контрол: однострочный input или авторасширяемый textarea ----------
     function createTextControl(row, col, isEditMode, onChange) {
         const isMultiline = col.type === 'textarea' || col.type === 'readonly';
@@ -64,33 +83,67 @@
         return input;
     }
 
-    // ---------- Контрол: простой select из массива (col.options) ----------
-    function createSimpleSelect(item, col, isEditMode) {
-        const currentVal = item[col.key] ?? '';
-        const options = (col.options || []).map(normalizeOption);
+function createSimpleSelect(item, col, idx, isEditMode, onSelectChange, sources = {}) {
+    const currentVal = item[col.key] ?? '';
+    const rawOptions = col.options || [];
+    const allOptions = rawOptions.map(opt => ({
+        ...normalizeOption(opt),
+        raw: opt,
+    }));
 
-        if (!isEditMode) {
-            const found = options.find(o => o.value === String(currentVal));
-            return createSpan(found ? found.label : (currentVal || '—'));
-        }
-
-        const select = document.createElement('select');
-        select.innerHTML = '<option value="">— Выберите —</option>';
-
-        options.forEach(opt => {
-            const option = document.createElement('option');
-            option.value = opt.value;
-            option.textContent = opt.label;
-            if (opt.value === String(currentVal)) option.selected = true;
-            select.appendChild(option);
-        });
-
-        select.addEventListener('change', (e) => {
-            item[col.key] = e.target.value;
-        });
-
-        return select;
+    if (!isEditMode) {
+        const found = allOptions.find(o => o.value === String(currentVal));
+        return createSpan(found ? found.label : (currentVal || '—'));
     }
+
+    const parentKeys = Array.isArray(col.requireParentKeys) ? col.requireParentKeys : [];
+    const parentsFilled = global.cascadeHelper.isParentReady(parentKeys, item);
+
+    let visibleOptions = global.cascadeHelper
+        .filterOptions(parentKeys, {
+            options: rawOptions,
+            source_map: col.source_map || null,
+            filterByKeys: getFilterKeys(col),
+        }, item, sources)
+        .map(raw => ({
+            ...normalizeOption(raw),
+            raw,
+        }));
+
+    // Сохраняем старое поведение: текущее значение не пропадает,
+    // даже если оно больше не проходит фильтр.
+    const currentNorm = normalizeOption(currentVal);
+    if (String(currentVal) && !visibleOptions.some(o => o.value === currentNorm.value)) {
+        const currentRaw = rawOptions.find(o => normalizeOption(o).value === currentNorm.value);
+        if (currentRaw) {
+            visibleOptions = [
+                { ...normalizeOption(currentRaw), raw: currentRaw },
+                ...visibleOptions,
+            ];
+        }
+    }
+
+    const select = document.createElement('select');
+    select.disabled = !isEditMode || !parentsFilled;
+    select.innerHTML = '<option value="">— Выберите —</option>';
+
+    visibleOptions.forEach(opt => {
+        const option = document.createElement('option');
+        option.value = opt.value;
+        option.textContent = opt.label;
+        if (opt.value === String(currentVal)) option.selected = true;
+        select.appendChild(option);
+    });
+
+    select.addEventListener('change', (e) => {
+        item[col.key] = e.target.value;
+        if (onSelectChange) {
+            onSelectChange(item, idx, select.closest('tr'), col.key);
+        }
+    });
+
+    return select;
+}
 
     // ---------- Контрол: filedialog ----------
     function createFileDialogControl(row, col, idx, opts) {
@@ -183,11 +236,10 @@
         return wrap;
     }
 
-    // ---------- Контрол: сгруппированный select объектов или ссылка при просмотре ----------
     function createGroupedSelect(row, col, idx, opts) {
         const {
-            items, available, isEditMode,
-            formatOption, onSelectChange, onItemLinkClick,
+            items, available, isEditMode, allowDuplicates = false,
+            formatOption, onSelectChange, onItemLinkClick, sources = {},
         } = opts;
 
         if (!isEditMode && onItemLinkClick && row[col.key]) {
@@ -208,50 +260,75 @@
             return link;
         }
 
+        const parentKeys = Array.isArray(col.requireParentKeys) ? col.requireParentKeys : [];
+        const parentsFilled = global.cascadeHelper.isParentReady(parentKeys, row);
+
+        const filteredAvailable = parentsFilled
+            ? global.cascadeHelper.filterOptions(parentKeys, {
+                options: available || [],
+                filterByKeys: getFilterKeys(col),
+            }, row, sources)
+            : [];
+
         const select = document.createElement('select');
-        select.disabled = !isEditMode;
+        select.disabled = !isEditMode || !parentsFilled;
         select.innerHTML = '<option value="">— Выберите —</option>';
 
-        const selectedIds = new Set(items.map(r => String(r[col.key])).filter(Boolean));
-        const grouped = {};
+        if (parentsFilled) {
+            const selectedIds = new Set(items.map(r => String(r[col.key])).filter(Boolean));
+            const grouped = {};
 
-        (available || []).forEach(item => {
+            filteredAvailable.forEach(item => {
             const idStr = String(item.id);
-            if (selectedIds.has(idStr) && idStr !== String(row[col.key])) return;
+            if (!allowDuplicates && selectedIds.has(idStr) && idStr !== String(row[col.key])) return;
 
-            const cat = item.category_display    || 'Без категории';
-            const sub = item.subcategory_display || 'Без подкатегории';
-            grouped[cat]      = grouped[cat]      || {};
-            grouped[cat][sub] = grouped[cat][sub] || [];
-            grouped[cat][sub].push(item);
-        });
 
-        Object.entries(grouped).forEach(([catName, subcats]) => {
-            const catGroup = document.createElement('optgroup');
-            catGroup.label = catName;
-
-            Object.values(subcats).forEach(groupItems => {
-                groupItems.forEach(item => {
-                    const opt = document.createElement('option');
-                    opt.value = item.id;
-                    opt.textContent = formatOption
-                        ? formatOption(item)
-                        : (item.short_name
-                            ? `${item.short_name} [${item.designation}]`
-                            : item.designation);
-                    if (String(item.id) === String(row[col.key])) opt.selected = true;
-                    catGroup.appendChild(opt);
-                });
+                const cat = item.category_display    || 'Без категории';
+                const sub = item.subcategory_display || 'Без подкатегории';
+                grouped[cat]      = grouped[cat]      || {};
+                grouped[cat][sub] = grouped[cat][sub] || [];
+                grouped[cat][sub].push(item);
             });
 
-            select.appendChild(catGroup);
-        });
+            Object.entries(grouped).forEach(([catName, subcats]) => {
+                Object.entries(subcats).forEach(([subName, groupItems]) => {
+                    const catGroup = document.createElement('optgroup');
+                    catGroup.label = (subName && subName !== 'Без подкатегории')
+                        ? `${catName} — ${subName}`
+                        : catName;
+
+                    groupItems.forEach(item => {
+                        const opt = document.createElement('option');
+                        opt.value = item.id;
+                        opt.textContent = formatOption
+                            ? formatOption(item)
+                            : (item.short_name
+                                ? `${item.short_name} [${item.designation}]`
+                                : item.designation);
+                        if (String(item.id) === String(row[col.key])) opt.selected = true;
+                        catGroup.appendChild(opt);
+                    });
+
+                    select.appendChild(catGroup);
+                });
+            });
+        }
 
         select.addEventListener('change', (e) => {
             const chosen = (available || []).find(x => String(x.id) === e.target.value);
-            items[idx] = chosen ? { ...chosen } : { [col.key]: '' };
+
+        if (chosen) {
+            items[idx] = { ...row, ...chosen };
+        } else {
+            const kept = { ...row, [col.key]: '' };
+            getFilterKeys(col).forEach(k => {
+                if (row[k]) kept[k] = row[k];
+            });
+            items[idx] = kept;
+        }
+
             if (onSelectChange) {
-                onSelectChange(chosen, idx, select.closest('tr'));
+                onSelectChange(items[idx], idx, select.closest('tr'), col.key);
             }
         });
 
@@ -312,25 +389,28 @@
 
     // ---------- Главная функция рендера таблицы ----------
     function render(options) {
-        const {
-            container,
-            columns          = [],
-            items            = [],
-            isEditMode       = false,
-            readonly         = false,
-            allowAddDelete   = true,
-            emptyText        = 'Нет данных',
-            defaultNewRow    = null,
-            availableOptions = [],
-            formatOption     = null,
-            onSelectChange   = null,
-            onFileLinkClick  = null,
-            browseUrl        = null,
-            onItemLinkClick  = null,
-            renderCustomCell = null,
-            mergeByKey       = null,
-            mergeColumns     = [],
-        } = options;
+    const {
+        container,
+        columns          = [],
+        items            = [],
+        isEditMode       = false,
+        allowDuplicates  = false,
+        readonly         = false,
+        allowAddDelete   = true,
+        cascadeRelations = false,
+        emptyText        = 'Нет данных',
+        defaultNewRow    = null,
+        availableOptions = [],
+        sources          = {},
+        formatOption     = null,
+        onSelectChange   = null,
+        onFileLinkClick  = null,
+        browseUrl        = null,
+        onItemLinkClick  = null,
+        renderCustomCell = null,
+        mergeByKey       = null,
+        mergeColumns     = [],
+    } = options;
 
         const effectiveEditMode = Boolean(isEditMode) && !Boolean(readonly);
         const canModifyRows     = effectiveEditMode && Boolean(allowAddDelete);
@@ -349,6 +429,62 @@
 
         const rerender    = () => render(options);
         const rowTemplate = defaultNewRow || buildDefaultRow(columns);
+
+        const handleSelectChange = (row, idx, tr, changedColKey) => {
+            if (cascadeRelations) {
+                const subCol = columns.find(c => c.key === 'subcategory');
+
+                if (changedColKey === 'category') {
+                    // Сбросили категорию -> сбрасываем оба младших столбца
+                    if (!row.category) {
+                        items[idx] = { ...row, id: '', category: row.category || '', subcategory: '' };
+                        rerender();
+                    } else {
+                        const subOpt = (subCol?.options || []).find(
+                            o => String(o.value) === String(row.subcategory)
+                        );
+                        const nextSub = (row.subcategory && subOpt?.category === row.category)
+                            ? row.subcategory
+                            : '';
+                        const keepItem = row.id
+                            && row.category === String(row._chosenCategory || '')
+                            && (!nextSub || nextSub === String(row._chosenSubcategory || ''));
+
+                        items[idx] = keepItem
+                            ? { ...row, subcategory: nextSub }
+                            : { id: '', category: row.category, subcategory: nextSub };
+                    }
+                    rerender();
+                } else if (changedColKey === 'subcategory') {
+                    // Сбросили подкатегорию -> оставляем категорию, сбрасываем наименование
+                    if (!row.subcategory) {
+                        items[idx] = { ...row, id: '', category: row.category || '', subcategory: row.subcategory || '' };
+                        rerender();
+                    } else {
+                        const subOpt = (subCol?.options || []).find(
+                            o => String(o.value) === String(row.subcategory)
+                        );
+                        const nextCat = subOpt?.category || row.category || '';
+                        const keepItem = row.id
+                            && row.subcategory === String(row._chosenSubcategory || '');
+
+                        items[idx] = keepItem
+                            ? { ...row, category: nextCat }
+                            : { id: '', category: nextCat, subcategory: row.subcategory };
+                    }
+                    rerender();
+                } else {
+                    // Выбрали объект в правом столбце
+                    row._chosenCategory    = row.category || '';
+                    row._chosenSubcategory = row.subcategory || '';
+                    rerender();
+                }
+            }
+
+            if (onSelectChange) {
+                onSelectChange(row, idx, tr, changedColKey);
+            }
+        };
 
         const handleAdd = (idx) => {
             items.splice(idx + 1, 0, { ...rowTemplate });
@@ -427,11 +563,14 @@
                     td.style.verticalAlign = 'middle';
                 }
 
-                const cellEditMode = effectiveEditMode && !Boolean(col.readonly) && col.type !== 'readonly';
+                const cellEditMode = effectiveEditMode
+                    && !Boolean(col.readonly)
+                    && col.type !== 'readonly';
 
                 if (!effectiveEditMode) {
                     td.classList.add('cell-disabled');
                 }
+
                 let cellContent = renderCustomCell ? renderCustomCell(item, col, idx) : null;
 
                 if (!cellContent) {
@@ -439,14 +578,16 @@
                         cellContent = createSpan(String(idx + 1));
                     } else if (col.type === 'select') {
                         cellContent = Array.isArray(col.options)
-                            ? createSimpleSelect(item, col, cellEditMode)
+                            ? createSimpleSelect(item, col, idx, cellEditMode, handleSelectChange, sources)
                             : createGroupedSelect(item, col, idx, {
                                 items,
                                 available: availableOptions,
                                 isEditMode: cellEditMode,
                                 formatOption,
-                                onSelectChange,
+                                onSelectChange: handleSelectChange,
                                 onItemLinkClick,
+                                sources,
+                                allowDuplicates,
                             });
                     } else if (col.type === 'filedialog') {
                         cellContent = createFileDialogControl(item, col, idx, {

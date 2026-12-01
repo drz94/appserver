@@ -8,6 +8,28 @@ from .exceptions import ValidationError
 _DEFAULT_TTL = 60  # секунд
 _GLOBAL_CACHE: Dict[str, Dict[str, Any]] = {}
 
+from passport_manager.constants import (
+    COMPONENT_CATEGORY_CHOICES,
+    COMPONENT_SUBCATEGORY_CHOICES,
+    DEVICE_CATEGORY_CHOICES,
+    DEVICE_SUBCATEGORY_CHOICES,
+    DOC_TYPE_CHOICES,
+)
+
+
+def _flatten_grouped_choices(grouped: Any) -> List[Dict[str, str]]:
+    if isinstance(grouped, dict):
+        result: List[Dict[str, str]] = []
+        for cat_code, items in grouped.items():
+            for val, label in items:
+                result.append({
+                    "value": val,
+                    "label": str(label),
+                    "category": str(cat_code),
+                })
+        return result
+    return [{"value": val, "label": str(label)} for val, label in grouped]
+
 
 def build_sources(
     registry: Dict[str, Callable[[], List[Any]]],

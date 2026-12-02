@@ -3,13 +3,15 @@
 from typing import Any, Dict, List
 
 from core_editor.exceptions import NotFoundError, ValidationError
-from core_editor.schema import extract_values
+from core_editor.relations import composition_relation_schema, serialize_composition_item
+from core_editor.schema import apply_date_limits, extract_values
 from core_editor.tables import enrich_table_schemas, extract_tables
+from passport_manager.constants import COMPONENT_CATEGORY_CHOICES, DEVICE_CATEGORY_CHOICES
 from passport_manager.form_schema import component_meta_fields, device_meta_fields
 from passport_manager.models import ComponentTemplate, DeviceTemplate
 from passport_manager.services.sources import get_sources
 from passport_manager.table_schema import passport_tables_schema
-from core_editor.relations import build_cascade_relation_schema, serialize_relation_items
+
 MODELS_MAP = {
     "DeviceTemplate": DeviceTemplate,
     "ComponentTemplate": ComponentTemplate,
@@ -26,24 +28,70 @@ def field_label(model: Any, field_name: str) -> str:
     return str(model._meta.get_field(field_name).verbose_name)
 
 
+# Колонка количества — есть только в составе прибора (шаблонная норма).
+QTY_COLUMN = {
+    "key": "qty", "title": "Кол-во", "type": "integer",
+    "default": 1, "min": 1, "width": "8%",
+}
+
+# Карта «категория → тип объекта»: по ней фронт понимает, какую карточку
+# создавать из строки состава (прибор или компонент).
+CATEGORY_KINDS = {
+    **{code: "device"    for code, _ in DEVICE_CATEGORY_CHOICES},
+    **{code: "component" for code, _ in COMPONENT_CATEGORY_CHOICES},
+}
+
 
 
 def build_relation_schemas(sources: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
     return {
-        "device_relations": build_cascade_relation_schema(
+        # Состав прибора смешанный: компоненты И приборы (БЧЭ ← ОИУС)
+        "device_relations": composition_relation_schema(
             title="Состав прибора",
-            empty_text="В состав прибора пока не добавлены компоненты.",
-            cat_options=sources.get("COMPONENT_CATEGORY_CHOICES", []),
-            subcat_options=sources.get("COMPONENT_SUBCATEGORY_CHOICES", []),
+            empty_text="В состав прибора пока не добавлены компоненты или приборы.",
+            cat_options=sources.get("COMPOSITION_CATEGORY_CHOICES", []),
+            subcat_options=sources.get("COMPOSITION_SUBCATEGORY_CHOICES", []),
+            extra_columns=[QTY_COLUMN],
+            allowCreate=True,
+            categoryKinds=CATEGORY_KINDS,
         ),
-        "component_relations": build_cascade_relation_schema(
+        # Компонент может входить только в приборы
+        "component_relations": composition_relation_schema(
             title="Входимость",
             empty_text="Компонент пока не входит ни в один прибор.",
             cat_options=sources.get("DEVICE_CATEGORY_CHOICES", []),
             subcat_options=sources.get("DEVICE_SUBCATEGORY_CHOICES", []),
+            allowCreate=True,
+            categoryKinds=CATEGORY_KINDS,
         ),
     }
 
+
+def serialize_device_composition(obj: DeviceTemplate) -> List[Dict[str, Any]]:
+    """Прямой состав прибора-шаблона: компоненты + приборы, с количеством."""
+    rows = [
+        serialize_composition_item("component", link.component, link.qty)
+        for link in obj.template_component_links.select_related("component")
+    ]
+    rows += [
+        serialize_composition_item("device", link.subdevice, link.qty)
+        for link in obj.subdevice_links.select_related("subdevice")
+    ]
+    rows.sort(key=lambda r: (r["category"], r["subcategory"], r["label"]))
+    return rows
+
+
+def available_composition_options(exclude_device_id: Any = None) -> List[Dict[str, Any]]:
+    """Всё, что можно положить в состав прибора: компоненты и приборы (кроме себя)."""
+    options = [
+        serialize_composition_item("component", c)
+        for c in ComponentTemplate.objects.all().order_by("category", "subcategory", "short_name")
+    ]
+    devices_qs = DeviceTemplate.objects.all().order_by("category", "subcategory", "short_name")
+    if exclude_device_id:
+        devices_qs = devices_qs.exclude(id=exclude_device_id)
+    options += [serialize_composition_item("device", d) for d in devices_qs]
+    return options
 
 
 def enrich_fields(fields_schema: List[Dict[str, Any]], sources: Dict[str, Any]) -> List[Dict[str, Any]]:
@@ -88,7 +136,7 @@ def get_schema_for_type(obj_type: str) -> Dict[str, Any]:
         raise ValidationError("Неверный тип объекта")
 
     sources = get_sources()
-    fields = enrich_fields(SCHEMA_BUILDERS[obj_type](), sources)
+    fields = apply_date_limits(enrich_fields(SCHEMA_BUILDERS[obj_type](), sources))
     values = {f["key"]: "" for f in fields}
 
     return {
@@ -131,25 +179,23 @@ def get_template_details(device_id: Any = None, component_id: Any = None) -> Dic
 
     tpl = obj.passport_template
     sources = get_sources()
-    fields = enrich_fields(SCHEMA_BUILDERS[obj_type](), sources)
+    fields = apply_date_limits(enrich_fields(SCHEMA_BUILDERS[obj_type](), sources))
     values = extract_values(fields, obj, related_obj=tpl, related_target="PassportTemplate")
 
     if obj_type == "device":
         relations_key = "device_relations"
-        relations = serialize_relation_items(
-            obj.components.all().order_by("category", "subcategory", "short_name")
-        )
-        available_relations = serialize_relation_items(
-            ComponentTemplate.objects.all().order_by("category", "subcategory", "short_name")
-        )
+        relations = serialize_device_composition(obj)
+        available_relations = available_composition_options(exclude_device_id=obj.id)
     else:
         relations_key = "component_relations"
-        relations = serialize_relation_items(
-            obj.device_templates.all().order_by("category", "subcategory", "short_name")
-        )
-        available_relations = serialize_relation_items(
-            DeviceTemplate.objects.all().order_by("category", "subcategory", "short_name")
-        )
+        relations = [
+            serialize_composition_item("device", link.device, link.qty)
+            for link in obj.template_device_links.select_related("device")
+        ]
+        available_relations = [
+            serialize_composition_item("device", d)
+            for d in DeviceTemplate.objects.all().order_by("category", "subcategory", "short_name")
+        ]
 
     tables_spec = passport_tables_schema()
     table_schemas = {

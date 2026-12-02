@@ -21,9 +21,6 @@ def replace_rows(
         row_model    — класс модели строки (PassportTemplateRow)
         row_fields   — какие ключи копировать из dict-а в модель
         template_fk  — имя FK-поля на родителя (по умолчанию "template")
-        related_name — related_name этого FK (по умолчанию "rows").
-                       Должен совпадать с related_name в модели, иначе
-                       getattr(parent, related_name) упадёт.
         require_keys — ключи, которые обязательно должны быть непустыми
 
     Возвращает созданные объекты (после bulk_create).

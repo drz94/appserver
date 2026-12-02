@@ -264,7 +264,7 @@
                     browseUrl:   field.browseUrl,
                     initialPath: values[field.key] || '',
                     title:       field.dialogTitle || `Выбор файла: ${field.title}`,
-                    extensions:  field.extensions || null,
+                    extensions:  field.extensions || global.tableCellControls.fileExtensions || null,
                 });
 
                 if (chosen) {
@@ -279,16 +279,31 @@
             wrap.append(input, btn);
             return wrap;
         }
+        // Целочисленное поле — степпер ‹ › без ручного ввода (единый контрол с qty)
+        if (field.type === 'integer') {
+            const stepper = global.tableCellControls.intStepper(
+                () => values[field.key] ?? '',
+                (n) => { values[field.key] = n; },
+                {
+                    min:      field.min !== undefined ? field.min : null,
+                    max:      field.max !== undefined ? field.max : null,
+                    disabled: !isEditMode || Boolean(field.readonly),
+                }
+            );
+            stepper.dataset.fieldKey = field.key;
+            stepper.classList.add('int-stepper--field'); // длинное белое поле, как у контролов рядом
+            return stepper;
+        }
+
         const input = document.createElement('input');
         input.className = 'form-control';
         input.dataset.fieldKey = field.key;
         input.disabled = !isEditMode || Boolean(field.readonly);
         input.placeholder = field.placeholder || '';
-        input.type = field.type === 'integer'
-            ? 'number'
-            : (field.type === 'date' ? 'date' : 'text');
+        input.type = field.type === 'date' ? 'date' : 'text';
         if (field.maxLength) input.maxLength = field.maxLength;
         if (field.min !== undefined) input.min = field.min;
+        if (field.max !== undefined) input.max = field.max;
         input.value = val;
 
         input.addEventListener('input', (e) => {

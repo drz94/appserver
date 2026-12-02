@@ -15,6 +15,100 @@ select.form-control {
     background-color: var(--input-active);
 }
 
+/* --- Целочисленный степпер ‹ 99 › (qty в составе, версия паспорта) ---
+   Единый контрол из tableCellControls.intStepper: ручной ввод запрещён,
+   значение меняется только стрелками. В режиме просмотра стрелки
+   «подкрашены в цвет фона» (visibility), ширина ячейки не прыгает. */
+.int-stepper {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+}
+
+/* В таблице: группа ‹ 99 › прижата к левому краю ячейки,
+   правый угол остаётся свободным для летающих кнопок строки */
+.data-table .int-stepper {
+    display: flex;
+    width: 100%;
+    justify-content: flex-start;
+}
+
+/* В форме (Версия и т.п.): та же группа накладывается на длинное
+   белое поле — как обычный form-control */
+.int-stepper--field {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-width: 0;
+    height: 36px;
+    padding: 0 12px;
+    background-color: var(--input-active);
+    border: none;
+    border-radius: 6px;
+    color: var(--primary-color);
+    font-size: var(--font-size-common);
+}
+
+.int-stepper__btn {
+    width: 16px;
+    height: 18px;
+    padding: 0;
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--secondary-lighter-color);
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.int-stepper__btn:hover:not(:disabled) {
+    background: var(--input-active);
+}
+
+.int-stepper--field .int-stepper__btn:hover:not(:disabled) {
+    background: #fff;
+}
+
+.int-stepper__value {
+    width: 3ch;            /* два символа + небольшой запас */
+    min-width: 2.5ch;
+    text-align: center;
+    padding: 1px 2px;
+    border: 1px solid var(--color-table-border);
+    border-radius: 4px;
+    background: #fff;
+    color: var(--primary-color);
+    font-size: var(--font-size-common);
+    font-family: inherit;
+    cursor: default;
+}
+
+/* Режим просмотра: стрелки невидимы, рамка и фон убраны — вид как у текста */
+.int-stepper--disabled .int-stepper__btn {
+    visibility: hidden;
+}
+
+.int-stepper--disabled .int-stepper__value {
+    border-color: transparent;
+    background: transparent;
+}
+
+/* Режим просмотра в форме: тот же вид, что у .form-control:disabled —
+   сплошной фон без прозрачности (opacity давал грязный оттенок на тёмном фоне) */
+.int-stepper--field.int-stepper--disabled {
+    background-color: var(--color-disabled-row-bg);
+    color: var(--color-disabled-row-text);
+}
+
+.int-stepper--field.int-stepper--disabled .int-stepper__value {
+    color: var(--color-disabled-row-text);
+}
+
 /* Стрелка для всех активных выпадающих списков */
 select.form-control,
 .data-table select {

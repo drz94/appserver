@@ -84,7 +84,7 @@ def get_sources():
 
 ---
 
-### 4. `fields.py` — Работа со схемой полей
+### 4. `schema.py` — Работа со схемой полей
 Приводит сырые значения с фронтенда к типам Python (`integer`, `fk`, `date`, `text`), проверяет обязательность и `maxLength`, записывает атрибуты в модель.
 
 * `extract_values(fields, obj, related_obj=None)` — читает поля из модели в `dict` для фронта.
@@ -110,6 +110,20 @@ with transaction.atomic():
         require_keys=("operation",),
     )
 ```
+
+### 6. `relations.py` — Таблицы связей «Состав»/«Входимость»
+Построители схем и сериализаторы для смешанных таблиц связей, которые на фронтенде
+рендерит `window.createRelationsTable.render()` (`main/static/main/js/create-relations-table.js`).
+Строка связи хранит составное значение `"<kind>:<id>"` (kind — `'component'` | `'device'`),
+поэтому одна таблица может смешивать разные типы объектов (например, приборы и компоненты).
+
+* `composition_relation_schema(title, empty_text, cat_options, subcat_options, extra_columns=None, **ui)`
+  — схема таблицы: каскад «Категория → Подкатегория → Наименование» + опциональные
+  доп. столбцы (кол-во, статус). Остальные `ui`-параметры (`readonly`, `allowDuplicates`, ...)
+  прокидываются в схему как есть.
+* `serialize_composition_item(kind, obj, qty=None)` — строка состава из шаблона/экземпляра.
+* `attach_parent_category(subcat_choices, by_category_map)` — добавляет ключ `category`
+  в опции подкатегорий для каскадной фильтрации.
 
 ---
 

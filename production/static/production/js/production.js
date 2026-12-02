@@ -2,6 +2,35 @@ document.addEventListener('DOMContentLoaded', function () {
     const urls = JSON.parse(document.getElementById('pr-urls').textContent);
 
     // =======================================================================
+    // 0. Все видимые пользователю строки страницы — править только здесь.
+    // =======================================================================
+    const UI_STRINGS = {
+        initialTitle:           'Начало работы',
+        editTitlePrefix:        'Редактирование: ',
+        confirmUnsaved:         'Изменения не сохранены. Продолжить?',
+        alertErrorTitle:        'Ошибка',
+        alertReadError:         'Ошибка чтения базы данных',
+        relationsTitleFallback: 'Связи',
+        parentsTitleFallback:   'Входит в состав',
+        statusRemoved:          'Снят',
+        statusInstalled:        'Установлен',
+        duplicateTitle:         'Проверьте таблицу связей',
+        duplicateMessage: (label, statusLabel) =>
+            `«${label}» добавлен в таблицу дважды ` +
+            `со статусом «${statusLabel}». Измените статус одной из строк или удалите дубль.`,
+        alertSaved:             'Сохранено успешно!',
+        alertSavedTitle:        'Готово',
+        deleteTitle:            'Удаление изделия',
+        deleteBtn:              'Удалить',
+        cancelBtn:              'Отмена',
+        deleteMessage: (title) => `Удалить «${title}»? Это действие нельзя отменить.`,
+        fileNotFoundTitle:      'Файл не найден',
+        createTitleDevice:      'Новый прибор',
+        createTitleComponent:   'Новый компонент',
+        createBtn:              'Создать',
+    };
+
+    // =======================================================================
     // 1. DOM nodes
     // =======================================================================
     const nodes = {
@@ -13,11 +42,14 @@ document.addEventListener('DOMContentLoaded', function () {
         tablesContainer: document.getElementById('pr-tables-container'),
         relationsTitle:  document.getElementById('pr-relations-title'),
         relationsWrap:   document.getElementById('pr-relations-table-wrap'),
+        parentsSection:  document.getElementById('pr-parents-section'),
+        parentsTitle:    document.getElementById('pr-parents-title'),
+        parentsWrap:     document.getElementById('pr-parents-table-wrap'),
         addDeviceBtn:    document.getElementById('addDeviceBtn'),
         addCompBtn:      document.getElementById('addCompBtn'),
     };
 
-    const RELATION_SCHEMA_KEYS = new Set(['device_relations', 'component_relations']);
+    const RELATION_SCHEMA_KEYS = new Set(['device_relations', 'component_relations', 'device_parent_relations']);
 
     const fileClickHandlers = {
         openAttachment: (row) => openAttachment(row),
@@ -52,7 +84,7 @@ document.addEventListener('DOMContentLoaded', function () {
     let currentType = null;
     let currentId   = null;
     let payload     = null;
-    let baseTitle   = 'Начало работы';
+    let baseTitle   = UI_STRINGS.initialTitle;
     let loadSeq     = 0;
 
     // -----------------------------------------------------------------------
@@ -101,7 +133,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
             if (currentId) {
                 nodes.title.firstChild.textContent = editMode
-                    ? `Редактирование: ${baseTitle}`
+                    ? `${UI_STRINGS.editTitlePrefix}${baseTitle}`
                     : baseTitle;
             }
 
@@ -109,6 +141,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 renderMetaFields();
                 renderDynamicTables();
                 renderRelationsTable();
+                renderParentRelationsTable();
             }
         },
         onSave:   handleSave,
@@ -119,7 +152,7 @@ document.addEventListener('DOMContentLoaded', function () {
         panelSelector: '.sidebar-panel',
         canLeave: async () => {
             if (!actionsCtrl.isEditMode) return true;
-            return await window.createModal.confirm('Изменения не сохранены. Продолжить?');
+            return await window.createModal.confirm(UI_STRINGS.confirmUnsaved);
         },
         onSelect: async (type, rawId) => {
             const id = Number(rawId);
@@ -134,7 +167,7 @@ document.addEventListener('DOMContentLoaded', function () {
         currentType = null;
         currentId   = null;
         payload     = null;
-        baseTitle   = 'Начало работы';
+        baseTitle   = UI_STRINGS.initialTitle;
 
         nodes.title.firstChild.textContent = baseTitle;
         nodes.form.style.display           = 'none';
@@ -170,10 +203,11 @@ document.addEventListener('DOMContentLoaded', function () {
         absorbMeta(data);
 
         bucket(type)[id] = {
-            panel_title: data.panel_title,
-            values:      data.values    || {},
-            tables:      data.tables    || {},
-            relations:   data.relations || [],
+            panel_title:      data.panel_title,
+            values:           data.values    || {},
+            tables:           data.tables    || {},
+            relations:        data.relations || [],
+            parent_relations: data.parent_relations || [],
         };
 
         return true;
@@ -182,7 +216,7 @@ document.addEventListener('DOMContentLoaded', function () {
     function selectItem(type, id, options = {}) {
         const entry = getEntry(type, id);
         if (!entry) {
-            window.createModal.alert('Ошибка чтения базы данных', 'Ошибка');
+            window.createModal.alert(UI_STRINGS.alertReadError, UI_STRINGS.alertErrorTitle);
             return;
         }
 
@@ -192,6 +226,8 @@ document.addEventListener('DOMContentLoaded', function () {
         const relKey    = pageData.relations_schema_key[type]
             || (type === 'device' ? 'device_relations' : 'component_relations');
         const relSchema = pageData.table_schemas[relKey] || {};
+
+        const parentSchema = pageData.table_schemas.device_parent_relations || {};
 
         payload = {
             table_schemas:        pageData.table_schemas,
@@ -203,12 +239,21 @@ document.addEventListener('DOMContentLoaded', function () {
             values:               { ...(entry.values || {}) },
             tables:               cloneTables(entry.tables),
             relations:            (entry.relations || []).map(r => ({ ...r })),
+            parent_relations:     (entry.parent_relations || []).map(r => ({ ...r })),
         };
 
         baseTitle = entry.panel_title;
 
         if (nodes.relationsTitle) {
-            nodes.relationsTitle.textContent = relSchema.title || 'Связи';
+            nodes.relationsTitle.textContent = relSchema.title || UI_STRINGS.relationsTitleFallback;
+        }
+
+        // Секция «Входит в состав» — только у приборов
+        if (nodes.parentsSection) {
+            nodes.parentsSection.style.display = type === 'device' ? '' : 'none';
+        }
+        if (nodes.parentsTitle) {
+            nodes.parentsTitle.textContent = parentSchema.title || UI_STRINGS.parentsTitleFallback;
         }
 
         nodes.welcome.style.display        = 'none';
@@ -226,19 +271,19 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!actionsCtrl.isEditMode || !currentId) return;
 
         // Предварительная проверка таблицы связей:
-        // один и тот же компонент не может встречаться дважды с одинаковым статусом.
+        // одно и то же изделие (компонент или прибор) не может встречаться
+        // дважды с одинаковым статусом.
         // Дублирует серверную проверку в production_service.save_instance.
         const seenPairs = new Set();
         for (const r of (payload.relations || [])) {
-            if (!r.id) continue;
+            if (!r.id || !r.kind) continue;
             const status = r.status || 'installed';
-            const key = `${r.id}|${status}`;
+            const key = `${r.kind}|${r.id}|${status}`;
             if (seenPairs.has(key)) {
-                const statusLabel = status === 'removed' ? 'Снят' : 'Установлен';
+                const statusLabel = status === 'removed' ? UI_STRINGS.statusRemoved : UI_STRINGS.statusInstalled;
                 await window.createModal.alert(
-                    `Компонент «${r.short_name || r.designation || r.id}» добавлен дважды ` +
-                    `со статусом «${statusLabel}». Измените статус одной из строк или удалите дубль.`,
-                    'Проверьте таблицу связей'
+                    UI_STRINGS.duplicateMessage(r.label || r.id, statusLabel),
+                    UI_STRINGS.duplicateTitle
                 );
                 return;
             }
@@ -255,7 +300,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!result) return;
 
         payload.relations = (payload.relations || []).filter(
-            r => r && r.id && r.category && r.subcategory
+            r => r && r.id && r.kind
         );
 
         baseTitle = result.panel_title || baseTitle;
@@ -283,17 +328,17 @@ document.addEventListener('DOMContentLoaded', function () {
         highlightTreeNode(currentType, currentId);
 
         actionsCtrl.setEditMode(false);
-        await window.createModal.alert('Сохранено успешно!', 'Готово');
+        await window.createModal.alert(UI_STRINGS.alertSaved, UI_STRINGS.alertSavedTitle);
     }
 
     async function handleDelete() {
         if (!currentId) return;
 
         const confirmed = await window.createModal.confirm(
-            `Удалить «${baseTitle}»? Это действие нельзя отменить.`,
-            'Удаление изделия',
-            'Удалить',
-            'Отмена'
+            UI_STRINGS.deleteMessage(baseTitle),
+            UI_STRINGS.deleteTitle,
+            UI_STRINGS.deleteBtn,
+            UI_STRINGS.cancelBtn
         );
         if (!confirmed) return;
 
@@ -389,35 +434,55 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
+    async function openLinkedItem(row, fallbackType) {
+        // kind приходит с бэка: 'component' | 'device'
+        const targetType = row.kind || fallbackType;
+        const targetId   = Number(row.id);
+        if (!targetType || !targetId) return;
+
+        const ok = await ensureLoaded(targetType, targetId);
+        if (!ok) return;
+
+        highlightTreeNode(targetType, targetId);
+        selectItem(targetType, targetId);
+    }
+
     function renderRelationsTable() {
         const schemaKey = payload.relations_schema_key;
         const schema    = payload.table_schemas[schemaKey] || {};
-        const cols      = schema.columns || [];
         const ui        = schema.ui || {};
 
         if (!actionsCtrl.isEditMode) {
             payload.relations = (payload.relations || []).filter(r => r && r.id);
         }
 
-        window.createTable.render({
+        window.createRelationsTable.render({
             ...ui,
             container:        nodes.relationsWrap,
-            columns:          cols,
+            columns:          schema.columns || [],
             items:            payload.relations,
             isEditMode:       actionsCtrl.isEditMode,
-            defaultNewRow:    { id: '', category: '', subcategory: '', status: 'installed' },
+            defaultNewRow:    { kind: '', id: '', category: '', subcategory: '', status: 'installed' },
             availableOptions: payload.available_relations || [],
-            onItemLinkClick:  async (row) => {
-                const targetType = currentType === 'device' ? 'component' : 'device';
-                const targetId   = Number(row.id);
-                if (!targetId) return;
+            onItemLinkClick:  (row) => openLinkedItem(
+                row, currentType === 'device' ? 'component' : 'device'
+            ),
+        });
+    }
 
-                const ok = await ensureLoaded(targetType, targetId);
-                if (!ok) return;
+    function renderParentRelationsTable() {
+        if (!nodes.parentsWrap || currentType !== 'device') return;
 
-                highlightTreeNode(targetType, targetId);
-                selectItem(targetType, targetId);
-            },
+        const schema = payload.table_schemas.device_parent_relations || {};
+        const ui     = schema.ui || {};
+
+        window.createRelationsTable.render({
+            ...ui,
+            container:       nodes.parentsWrap,
+            columns:         schema.columns || [],
+            items:           payload.parent_relations || [],
+            isEditMode:      false,
+            onItemLinkClick: (row) => openLinkedItem(row, 'device'),
         });
     }
 
@@ -428,7 +493,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!result) return;
 
         if (!result.exists) {
-            await window.createModal.alert(`${result.reason || ''}`, 'Файл не найден');
+            await window.createModal.alert(`${result.reason || ''}`, UI_STRINGS.fileNotFoundTitle);
             return;
         }
 
@@ -442,9 +507,17 @@ document.addEventListener('DOMContentLoaded', function () {
     nodes.addDeviceBtn.addEventListener('click', () => openCreateModal('device'));
     nodes.addCompBtn.addEventListener('click', () => openCreateModal('component'));
 
+    // Сегодняшняя дата в формате YYYY-MM-DD (локальная дата браузера).
+    function todayISODate() {
+        const d  = new Date();
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        const dd = String(d.getDate()).padStart(2, '0');
+        return `${d.getFullYear()}-${mm}-${dd}`;
+    }
+
     async function openCreateModal(type) {
         if (actionsCtrl.isEditMode) {
-            const ok = await window.createModal.confirm('Текущие изменения не сохранены. Продолжить?');
+            const ok = await window.createModal.confirm(UI_STRINGS.confirmUnsaved);
             if (!ok) return;
             if (currentId) selectItem(currentType, currentId, { editMode: false });
         }
@@ -459,10 +532,11 @@ document.addEventListener('DOMContentLoaded', function () {
         );
 
         const values = await window.createModal.form({
-            title:      type === 'device' ? 'Новый прибор' : 'Новый компонент',
-            fields:     createFields,
-            sources:    pageData.sources,
-            submitText: 'Создать',
+            title:         type === 'device' ? UI_STRINGS.createTitleDevice : UI_STRINGS.createTitleComponent,
+            fields:        createFields,
+            sources:       pageData.sources,
+            initialValues: { created_at: todayISODate() },
+            submitText:    UI_STRINGS.createBtn,
         });
         if (!values) return;
 

@@ -75,8 +75,8 @@
 }
 
 /* --- Единый стиль для ВСЕХ элементов внутри ячеек (текст, инпуты, селекты, ссылки) --- */
-.data-table td > span,
-.data-table td input,
+.data-table td > span:not(.int-stepper),
+.data-table td input:not(.int-stepper__value),
 .data-table td select,
 .data-table td textarea,
 .data-table td a.table-item-link {

@@ -2,7 +2,6 @@ import json
 import os
 from django.conf import settings
 #путь к json файлу
-JSON_DEVICES_FILE_PATH = os.path.join(os.path.dirname(__file__), 'data', 'devices.json')
 JSON_SCHEMA_FILE_PATH = os.path.join(os.path.dirname(__file__), 'data', 'schema.json')
 
 def read_from_url(body):
@@ -12,7 +11,6 @@ def read_schema():
     try:
         with open(JSON_SCHEMA_FILE_PATH, 'r', encoding='utf-8') as f:
             return json.load(f)
-    except (FileNotFoundError, json.JSONDecodeError):
-        # Не нашли файл - возвращаем пустой словарь
-        return {}
+    except (FileNotFoundError, json.JSONDecodeError) as exc:
+        raise RuntimeError(f"Не удалось прочитать {JSON_SCHEMA_FILE_PATH}: {exc}") from exc
 

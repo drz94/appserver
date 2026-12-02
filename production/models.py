@@ -35,6 +35,12 @@ class ComponentInstance(models.Model):
         return f"{name} зав. №{self.serial_number}"
 
 class AssemblyHistory(models.Model):
+    """Связь «прибор — элемент состава»: заполнен ровно один из FK.
+
+    - component — установленный компонент;
+    - subdevice — установленный прибор (БЧЭ ← ОИУС).
+    """
+
     STATUS_INSTALLED = "installed"
     STATUS_REMOVED = "removed"
     STATUS_CHOICES = [
@@ -50,9 +56,19 @@ class AssemblyHistory(models.Model):
     )
     component = models.ForeignKey(
         "ComponentInstance",
+        null=True,
+        blank=True,
         on_delete=models.CASCADE,
         related_name="device_links",
         verbose_name="Компонент",
+    )
+    subdevice = models.ForeignKey(
+        "DeviceInstance",
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="installed_in_links",
+        verbose_name="Входящий прибор",
     )
     status = models.CharField(
         "Статус",
@@ -63,9 +79,22 @@ class AssemblyHistory(models.Model):
     updated_at = models.DateField("Дата", auto_now=True)
 
     class Meta:
-        verbose_name = "Компонент в составе прибора"
-        verbose_name_plural = "Компоненты в составе приборов"
+        verbose_name = "Элемент состава прибора"
+        verbose_name_plural = "Состав приборов"
         ordering = ["id"]
+        constraints = [
+            models.CheckConstraint(
+                check=(
+                    models.Q(component__isnull=False, subdevice__isnull=True)
+                    | models.Q(component__isnull=True, subdevice__isnull=False)
+                ),
+                name="assembly_link_component_xor_subdevice",
+            ),
+        ]
+
+    def __str__(self):
+        item = self.component or self.subdevice
+        return f"{self.device} ← {item} [{self.get_status_display()}]"
 class DeviceInstance(models.Model):
     """Реальный прибор, состоящий из компонентов."""
 
@@ -86,6 +115,7 @@ class DeviceInstance(models.Model):
     components = models.ManyToManyField(
         ComponentInstance,
         through="AssemblyHistory",
+        through_fields=("device", "component"),
         verbose_name="Установленные компоненты",
         blank=True,
     )

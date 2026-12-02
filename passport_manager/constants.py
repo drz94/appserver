@@ -18,6 +18,7 @@ DEVICE_CATEGORIES = {
         'label': 'Другое',
         'subcategories': {
             'interferometer': {'label': 'Интерферометр', 'genitive': 'интерферометра'},
+            'pult': {'label': 'Пульт', 'genitive': 'пульта'},
         },
     },
 }
@@ -73,9 +74,19 @@ COMPONENT_CATEGORY_CHOICES           = _choices(COMPONENT_CATEGORIES)
 COMPONENT_SUBCATEGORY_CHOICES        = _sub_choices(COMPONENT_CATEGORIES)
 COMPONENT_SUBCATEGORIES_BY_CATEGORY  = _subs_by_category(COMPONENT_CATEGORIES)
 
-DOC_TYPE_CHOICES = [
-    ("drawing", "Сборочный чертёж"),
-    ("scheme",  "Схема"),
-    ("spec",    "Спецификация"),
-    ("other",   "Другое"),
-]
+# Типы документов для вложений.
+# Ключ — стабильное машинное значение: хранится в БД и используется в коде,
+# label — что видит пользователь. Ключи пишем один раз, choices выводим из словаря.
+DOC_TYPES = {
+    "drawing":  "Сборочный чертёж",
+    "scheme":   "Схема",
+    "spec":     "Спецификация",
+    "log":      "Формуляр",
+    "passport": "Паспорт",
+    "protocol": "Протокол",
+    "letter":   "Письмо",
+    "solution": "Техническое решение",
+    "bom":      "Перечень элементов",
+    "other":    "Другое",
+}
+DOC_TYPE_CHOICES = [(key, label) for key, label in DOC_TYPES.items()]

@@ -65,6 +65,14 @@ def _existing_objects(model_cls: Any) -> List[Dict[str, Any]]:
     return result
 
 
+def _merged_subcategory_options() -> List[Dict[str, Any]]:
+    """Подкатегории приборов + компонентов с привязкой к родительской категории."""
+    return attach_parent_category(
+        DEVICE_SUBCATEGORY_CHOICES + COMPONENT_SUBCATEGORY_CHOICES,
+        {**DEVICE_SUBCATEGORIES_BY_CATEGORY, **COMPONENT_SUBCATEGORIES_BY_CATEGORY},
+    )
+
+
 REGISTRY: Dict[str, Callable[[], List[Any]]] = {
     "employees_technologist": _employees_technologist,
     "employees_all": _employees_all,
@@ -76,6 +84,11 @@ REGISTRY: Dict[str, Callable[[], List[Any]]] = {
     "COMPONENT_SUBCATEGORY_CHOICES": lambda: attach_parent_category(
         COMPONENT_SUBCATEGORY_CHOICES, COMPONENT_SUBCATEGORIES_BY_CATEGORY
     ),
+    # Смешанный состав прибора: категории/подкатегории и приборов, и компонентов
+    "COMPOSITION_CATEGORY_CHOICES": lambda: _choices_to_list(
+        DEVICE_CATEGORY_CHOICES + COMPONENT_CATEGORY_CHOICES
+    ),
+    "COMPOSITION_SUBCATEGORY_CHOICES": _merged_subcategory_options,
 }
 
 for _name, _choices in _CHOICE_CONSTANTS.items():

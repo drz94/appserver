@@ -1,67 +1,65 @@
-from typing import Any, Callable, Dict, List, Optional
+"""Построители схем и сериализаторы для таблиц связей.
+
+Используются приложениями passport_manager и production.
+Таблицы связей рендерятся на фронтенде через
+``window.createRelationsTable.render()`` (main/static/main/js/create-relations-table.js).
+"""
+
+from typing import Any, Dict, List
 
 
-def build_cascade_relation_schema(
+def composition_relation_schema(
     title: str,
     empty_text: str,
     cat_options: List[Dict[str, Any]],
     subcat_options: List[Dict[str, Any]],
-    *,
-    readonly: bool = False,
-    item_title: str = "Наименование",
-    widths: Optional[List[int]] = None,
-    extra_columns: Optional[List[Dict[str, Any]]] = None,
-    allow_duplicates: bool = False,
+    extra_columns: List[Dict[str, Any]] = None,
+    **ui: Any,
 ) -> Dict[str, Any]:
-    """Возвращает готовую схему каскадной таблицы связей + опциональные доп. столбцы."""
-    w = widths or ([6, 15, 15, 32,32] if extra_columns else [6, 15,15, 32+32])#пока 1
+    """Схема таблицы связей «Состав»/«Входимость» для createRelationsTable.
 
-    ui: Dict[str, Any] = {
-        "emptyText":        empty_text,
-        "mergeByKey":       "category",
-        "mergeColumns":     ["category", "subcategory"],
-        "cascadeRelations": True,
-        "allowDuplicates":  allow_duplicates,
-    }
-    if readonly:
-        ui["readonly"] = True
+    Строка связи смешанная: поле ``id`` хранит составное значение
+    ``"<kind>:<id>"`` (kind — 'component' | 'device'), рендерится как
+    ссылка в режиме просмотра и как каскадный селект в режиме правки.
 
-    columns: List[Dict[str, Any]] = [
-        {"key": "order", "title": "№", "width": f"{w[0]}%", "type": "order"},
-        {
-            "key":     "category",
-            "title":   "Категория",
-            "width":   f"{w[1]}%",
-            "type":    "select",
-            "options": cat_options,
-        },
-        {
-            "key":               "subcategory",
-            "title":             "Подкатегория",
-            "width":             f"{w[2]}%",
-            "type":              "select",
-            "options":           subcat_options,
-            "filterByKeys":      ["category"],
-            "requireParentKeys": ["category"],
-        },
-        {
-            "key":               "id",
-            "title":             item_title,
-            "width":             f"{w[3]}%",
-            "type":              "select",
-            "filterByKeys":      ["category", "subcategory"],
-            "requireParentKeys": ["category", "subcategory"],
-        },
+    Дополнительные ui-параметры (readonly=True, allowDuplicates=True, ...)
+    прокидываются в schema.ui как есть.
+    """
+    columns = [
+        {"key": "category",    "title": "Категория",    "type": "select", "options": cat_options,    "width": "20%"},
+        {"key": "subcategory", "title": "Подкатегория", "type": "select", "options": subcat_options, "width": "20%"},
+        {"key": "id",          "title": "Наименование", "type": "item"},
+        *(extra_columns or []),
     ]
-
-    if extra_columns:
-        columns.extend(extra_columns)
-
     return {
-        "title":   title,
-        "ui":      ui,
+        "title": title,
         "columns": columns,
+        "ui": {"emptyText": empty_text, **ui},
     }
+
+
+def serialize_composition_item(kind: str, obj: Any, qty: int = None) -> Dict[str, Any]:
+    """Строка смешанного состава: kind — 'component' | 'device'.
+
+    obj — шаблон или экземпляр с атрибутами id, category, subcategory,
+    short_name, designation и методами get_category_display() /
+    get_subcategory_display().
+    """
+    label = f"{obj.short_name} [{obj.designation}]" if obj.short_name else obj.designation
+    item = {
+        "kind":                kind,
+        "id":                  obj.id,
+        "category":            obj.category or "",
+        "subcategory":         obj.subcategory or "",
+        "category_display":    obj.get_category_display() or "",
+        "subcategory_display": obj.get_subcategory_display() or "",
+        "label":               label,
+    }
+    if qty is not None:
+        item["qty"] = qty
+    return item
+
+
 def attach_parent_category(
     subcat_choices: Any,
     by_category_map: Dict[str, Any],
@@ -85,57 +83,4 @@ def attach_parent_category(
             "label": str(label),
             "category": parent_by_sub.get(str(val), ""),
         })
-    return result
-
-
-def extract_valid_relation_ids(
-    raw_relations: Any,
-    fallback_ids: Any = None,
-) -> List[int]:
-    """Отбрасывает строки связей, где пустой хотя бы один столбец (category, subcategory, id)."""
-    if isinstance(raw_relations, list):
-        valid_ids: List[int] = []
-        for row in raw_relations:
-            if not isinstance(row, dict):
-                continue
-            cat = str(row.get("category") or "").strip()
-            sub = str(row.get("subcategory") or "").strip()
-            obj_id = str(row.get("id") or "").strip()
-
-            if not (cat and sub and obj_id and obj_id.isdigit()):
-                continue
-            valid_ids.append(int(obj_id))
-        return valid_ids
-
-    if isinstance(fallback_ids, list):
-        return [int(x) for x in fallback_ids if str(x).isdigit()]
-    return []
-
-def serialize_relation_items(
-    queryset: Any,
-    *,
-    template_getter: Optional[Callable[[Any], Any]] = None,
-    short_name_fn: Optional[Callable[[Any, Any], str]] = None,
-) -> List[Dict[str, Any]]:
-    """Превращает queryset шаблонов или экземпляров в список словарей для каскада."""
-    result: List[Dict[str, Any]] = []
-
-    for item in queryset:
-        tpl = template_getter(item) if template_getter else item
-        short = (
-            short_name_fn(item, tpl)
-            if short_name_fn
-            else (tpl.short_name or tpl.designation)
-        )
-
-        result.append({
-            "id":                  item.id,
-            "category":            tpl.category or "",
-            "category_display":    tpl.get_category_display(),
-            "subcategory":         tpl.subcategory or "",
-            "subcategory_display": tpl.get_subcategory_display(),
-            "short_name":          short,
-            "designation":         tpl.designation,
-        })
-
     return result

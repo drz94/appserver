@@ -48,12 +48,37 @@ class PassportRowInline(admin.TabularInline):
     ordering = ("order", "id")
     
 class AssemblyHistoryInline(admin.TabularInline):
-    """История установки/снятия компонентов в составе прибора."""
+    """Состав прибора: установленные компоненты и входящие приборы."""
 
     model = AssemblyHistory
+    fk_name = "device"
     extra = 0
-    fields = ("device", "component", "status", "updated_at")
+    fields = ("component", "subdevice", "status", "updated_at")
     readonly_fields = ("updated_at",)
+
+
+class ComponentMembershipInline(admin.TabularInline):
+    """Приборы, в состав которых входит данный компонент."""
+
+    model = AssemblyHistory
+    fk_name = "component"
+    extra = 0
+    fields = ("device", "status", "updated_at")
+    readonly_fields = ("updated_at",)
+    verbose_name = "Входит в состав прибора"
+    verbose_name_plural = "Входит в состав приборов"
+
+
+class SubdeviceMembershipInline(admin.TabularInline):
+    """Приборы, в состав которых входит данный прибор."""
+
+    model = AssemblyHistory
+    fk_name = "subdevice"
+    extra = 0
+    fields = ("device", "status", "updated_at")
+    readonly_fields = ("updated_at",)
+    verbose_name = "Входит в состав прибора"
+    verbose_name_plural = "Входит в состав приборов"
 
 class PassportExtraFieldInline(admin.TabularInline):
     model = PassportExtraField
@@ -97,7 +122,7 @@ class ComponentInstanceAdmin(admin.ModelAdmin):
     def get_inlines(self, request, obj):
         if obj is None:
             return []
-        return [PassportInline, PassportRowInline, AssemblyHistoryInline]
+        return [PassportInline, PassportRowInline, ComponentMembershipInline]
 
     def passport_progress(self, obj):
         p = obj.passports.first()
@@ -114,7 +139,8 @@ class DeviceInstanceAdmin(admin.ModelAdmin):
     def get_inlines(self, request, obj):
         if obj is None:
             return []
-        return [PassportInline, RouteSheetRowInline, PassportRowInline,AssemblyHistoryInline]
+        return [PassportInline, RouteSheetRowInline, PassportRowInline,
+                AssemblyHistoryInline, SubdeviceMembershipInline]
 
     def passport_progress(self, obj):
         p = obj.passports.first()

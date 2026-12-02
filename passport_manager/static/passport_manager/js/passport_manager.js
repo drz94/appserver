@@ -2,6 +2,36 @@ document.addEventListener('DOMContentLoaded', function () {
     const urls = JSON.parse(document.getElementById('pm-urls').textContent);
 
     // =======================================================================
+    // 0. Все видимые пользователю строки страницы — править только здесь.
+    // =======================================================================
+    const UI_STRINGS = {
+        initialTitle:           'Начало работы',
+        editTitlePrefix:        'Редактирование паспорта: ',
+        confirmUnsaved:         'Изменения не сохранены. Продолжить?',
+        alertErrorTitle:        'Ошибка',
+        alertReadError:         'Ошибка чтения базы данных',
+        typeDevice:             'прибора',
+        passportTitle: (typeStr, entityName) => `Паспорт ${typeStr}: ${entityName}`,
+        typeComponent:          'компонента',
+        relationsTitleFallback: 'Связи',
+        alertSaved:             'Сохранено успешно!',
+        alertSavedTitle:        'Готово',
+        deleteTitle:            'Удаление паспорта',
+        deleteBtn:              'Удалить',
+        cancelBtn:              'Отмена',
+        deleteMessage: (title) => `Удалить «${title}»? Это действие нельзя отменить.`,
+        saveFirstAttachment:    'Сначала сохраните паспорт, чтобы открыть новое вложение.',
+        warningTitle:           'Внимание',
+        fileNotFoundTitle:      'Файл не найден',
+        copyFromTitle:          'Скопировать из',
+        createTitleDevice:      'Создание прибора',
+        createTitleComponent:   'Создание компонента',
+        quickTitleDevice:       'Новый прибор',
+        quickTitleComponent:    'Новый компонент',
+        createBtn:              'Создать',
+    };
+
+    // =======================================================================
     // 1. DOM nodes
     // =======================================================================
     const nodes = {
@@ -53,7 +83,7 @@ document.addEventListener('DOMContentLoaded', function () {
     let currentType    = null;
     let currentId      = null;
     let payload        = null;
-    let baseTitle      = 'Начало работы';
+    let baseTitle      = UI_STRINGS.initialTitle;
     let baseEntityName = '';
     let loadSeq        = 0;
 
@@ -103,7 +133,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
             if (currentId && baseEntityName) {
                 nodes.title.firstChild.textContent = editMode
-                    ? 'Редактирование паспорта: ' + baseEntityName
+                    ? UI_STRINGS.editTitlePrefix + baseEntityName
                     : baseTitle;
             }
 
@@ -121,7 +151,7 @@ document.addEventListener('DOMContentLoaded', function () {
         panelSelector: '.sidebar-panel',
         canLeave: async () => {
             if (!actionsCtrl.isEditMode) return true;
-            return await window.createModal.confirm('Изменения не сохранены. Продолжить?');
+            return await window.createModal.confirm(UI_STRINGS.confirmUnsaved);
         },
         onSelect: async (type, rawId) => {
             const id = Number(rawId);
@@ -137,7 +167,7 @@ document.addEventListener('DOMContentLoaded', function () {
         currentId      = null;
         payload        = null;
         baseEntityName = '';
-        baseTitle      = 'Начало работы';
+        baseTitle      = UI_STRINGS.initialTitle;
 
         nodes.title.firstChild.textContent = baseTitle;
         nodes.form.style.display           = 'none';
@@ -187,7 +217,7 @@ document.addEventListener('DOMContentLoaded', function () {
     function selectItem(type, id, options = {}) {
         const entry = getEntry(type, id);
         if (!entry) {
-            window.createModal.alert('Ошибка чтения базы данных', 'Ошибка');
+            window.createModal.alert(UI_STRINGS.alertReadError, UI_STRINGS.alertErrorTitle);
             return;
         }
 
@@ -211,11 +241,11 @@ document.addEventListener('DOMContentLoaded', function () {
         };
 
         baseEntityName = entry.panel_title;   
-        const typeStr  = type === 'device' ? 'прибора' : 'компонента';
-        baseTitle      = `Паспорт ${typeStr}: ${baseEntityName}`;
+        const typeStr  = type === 'device' ? UI_STRINGS.typeDevice : UI_STRINGS.typeComponent;
+        baseTitle      = UI_STRINGS.passportTitle(typeStr, baseEntityName);
 
         if (nodes.relationsTitle) {
-            nodes.relationsTitle.textContent = relSchema.title || 'Связи';
+            nodes.relationsTitle.textContent = relSchema.title || UI_STRINGS.relationsTitleFallback;
         }
 
         nodes.welcome.style.display        = 'none';
@@ -242,7 +272,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!result) return;
 
         payload.relations = (payload.relations || []).filter(
-            r => r && r.id && r.category && r.subcategory
+            r => r && r.id && r.kind
         );
 
         const newTitle = result.panel_title || baseEntityName;
@@ -267,11 +297,11 @@ document.addEventListener('DOMContentLoaded', function () {
         highlightTreeNode(currentType, currentId);
 
         baseEntityName = newTitle;
-        const typeStr  = currentType === 'device' ? 'прибора' : 'компонента';
-        baseTitle      = `Паспорт ${typeStr}: ${baseEntityName}`;
+        const typeStr  = currentType === 'device' ? UI_STRINGS.typeDevice : UI_STRINGS.typeComponent;
+        baseTitle      = UI_STRINGS.passportTitle(typeStr, baseEntityName);
 
         actionsCtrl.setEditMode(false);
-        await window.createModal.alert('Сохранено успешно!', 'Готово');
+        await window.createModal.alert(UI_STRINGS.alertSaved, UI_STRINGS.alertSavedTitle);
     }
 
     async function handleDelete() {
@@ -279,10 +309,10 @@ document.addEventListener('DOMContentLoaded', function () {
 
         const titleText = nodes.title.firstChild.textContent.trim();
         const confirmed = await window.createModal.confirm(
-            `Удалить «${titleText}»? Это действие нельзя отменить.`,
-            'Удаление паспорта',
-            'Удалить',
-            'Отмена'
+            UI_STRINGS.deleteMessage(titleText),
+            UI_STRINGS.deleteTitle,
+            UI_STRINGS.deleteBtn,
+            UI_STRINGS.cancelBtn
         );
         if (!confirmed) return;
 
@@ -392,23 +422,34 @@ document.addEventListener('DOMContentLoaded', function () {
     function renderRelationsTable() {
         const schemaKey = payload.relations_schema_key;
         const schema    = payload.table_schemas[schemaKey] || {};
-        const cols      = schema.columns || [];
         const ui        = schema.ui || {};
 
         if (!actionsCtrl.isEditMode) {
             payload.relations = (payload.relations || []).filter(r => r && r.id);
         }
 
-        window.createTable.render({
+        window.createRelationsTable.render({
             ...ui,
             container:        nodes.relationsWrap,
-            columns:          cols,
+            columns:          schema.columns || [],
             items:            payload.relations,
             isEditMode:       actionsCtrl.isEditMode,
-            defaultNewRow:    { id: '', category: '', subcategory: '' },
+            defaultNewRow:    { kind: '', id: '', category: '', subcategory: '' },
             availableOptions: payload.available_relations || [],
+            onCreateItem:   ui.allowCreate
+                ? async (row) => {
+                    const kind = (ui.categoryKinds || {})[row.category]
+                        || (currentType === 'device' ? 'component' : 'device');
+                    return quickCreateObject(kind, {
+                        category:    row.category,
+                        subcategory: row.subcategory,
+                    });
+                }
+                : null,
             onItemLinkClick:  async (row) => {
-                const targetType = currentType === 'device' ? 'component' : 'device';
+                // kind приходит с бэка: 'component' | 'device'
+                const targetType = row.kind
+                    || (currentType === 'device' ? 'component' : 'device');
                 const targetId   = Number(row.id);
                 if (!targetId) return;
 
@@ -426,8 +467,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
         if (!row.id) {
             await window.createModal.alert(
-                'Сначала сохраните паспорт, чтобы открыть новое вложение.',
-                'Внимание'
+                UI_STRINGS.saveFirstAttachment,
+                UI_STRINGS.warningTitle
             );
             return;
         }
@@ -436,7 +477,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!result) return;
 
         if (!result.exists) {
-            await window.createModal.alert(`${result.reason || ''}`, 'Файл не найден');
+            await window.createModal.alert(`${result.reason || ''}`, UI_STRINGS.fileNotFoundTitle);
             return;
         }
 
@@ -450,17 +491,13 @@ document.addEventListener('DOMContentLoaded', function () {
     nodes.addDeviceBtn.addEventListener('click', () => openCreateModal('device'));
     nodes.addCompBtn.addEventListener('click', () => openCreateModal('component'));
 
-    async function openCreateModal(type) {
-        if (actionsCtrl.isEditMode) {
-            const ok = await window.createModal.confirm('Текущие изменения не сохранены. Продолжить?');
-            if (!ok) return;
-            if (currentId) selectItem(currentType, currentId, { editMode: false });
-        }
+    // Загружает схему полей и справочники для модалки создания (кэшируется).
+    async function loadCreateSchema(type) {
         const sourceKey = type === 'device' ? 'existing_devices' : 'existing_components';
 
         if (!pageData.schemas[type]?.length || !pageData.sources?.[sourceKey]) {
             const data = await window.apiHelper.get(`${urls.get_schema}?type=${type}`);
-            if (!data) return;
+            if (!data) return null;
 
             pageData.schemas[type] = data.fields  || [];
             pageData.sources       = data.sources || pageData.sources;
@@ -470,22 +507,42 @@ document.addEventListener('DOMContentLoaded', function () {
             (f) => f.target !== 'PassportTemplate'
         );
 
-        const createFields = [
+        // «Скопировать из» — последним: сначала заполняем карточку, потом (по желанию) источник копии
+        return [
+            ...baseFields,
             {
                 key:     'copy_from_id',
-                title:   'Скопировать из',
+                title:   UI_STRINGS.copyFromTitle,
                 type:    'fk',
                 source:  sourceKey,
                 options: pageData.sources[sourceKey] || [],
             },
-            ...baseFields,
         ];
+    }
+
+    // Общие действия после создания объекта: обновить дерево, сбросить кэш состава.
+    function afterObjectCreated(result) {
+        pageData.available_relations = { device: [], component: [] };
+        pageData.relations_loaded    = { device: false, component: false };
+        if (result.trees) window.createTree.render(result.trees);
+    }
+
+    // Полный сценарий: создать объект и перейти на его карточку.
+    async function openCreateModal(type) {
+        if (actionsCtrl.isEditMode) {
+            const ok = await window.createModal.confirm(UI_STRINGS.confirmUnsaved);
+            if (!ok) return;
+            if (currentId) selectItem(currentType, currentId, { editMode: false });
+        }
+
+        const createFields = await loadCreateSchema(type);
+        if (!createFields) return;
 
         const values = await window.createModal.form({
-            title:      type === 'device' ? 'Создание прибора' : 'Создание компонента',
+            title:      type === 'device' ? UI_STRINGS.createTitleDevice : UI_STRINGS.createTitleComponent,
             fields:     createFields,
             sources:    pageData.sources,
-            submitText: 'Создать',
+            submitText: UI_STRINGS.createBtn,
         });
         if (!values) return;
 
@@ -495,15 +552,37 @@ document.addEventListener('DOMContentLoaded', function () {
         });
         if (!result) return;
 
-        pageData.available_relations = { device: [], component: [] };
-        pageData.relations_loaded    = { device: false, component: false };
-
-        if (result.trees) window.createTree.render(result.trees);
+        afterObjectCreated(result);
 
         const ok = await ensureLoaded(type, result.object_id);
         if (!ok) return;
 
         highlightTreeNode(type, result.object_id);
         selectItem(type, result.object_id, { editMode: true });
+    }
+
+    // Быстрый сценарий из строки таблицы состава («＋ Создать…»):
+    // создать карточку, НЕ переходя на неё, и вернуть элемент для селекта.
+    async function quickCreateObject(type, preset = {}) {
+        const createFields = await loadCreateSchema(type);
+        if (!createFields) return null;
+
+        const values = await window.createModal.form({
+            title:         type === 'device' ? UI_STRINGS.quickTitleDevice : UI_STRINGS.quickTitleComponent,
+            fields:        createFields,
+            sources:       pageData.sources,
+            initialValues: preset,
+            submitText:    UI_STRINGS.createBtn,
+        });
+        if (!values) return null;
+
+        const result = await window.apiHelper.post(urls.create_object, {
+            object_type: type,
+            values:      values,
+        });
+        if (!result) return null;
+
+        afterObjectCreated(result);
+        return result.item || null;
     }
 });

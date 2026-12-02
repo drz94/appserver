@@ -5,7 +5,11 @@ from typing import Any, Dict, List
 from django.db import IntegrityError, transaction
 
 from core_editor.exceptions import ConflictError, NotFoundError, ValidationError
-from core_editor.schema import apply_fields, validate_required
+from core_editor.schema import (
+    apply_fields,
+    assert_no_future_dates,
+    validate_required,
+)
 from core_editor.tables import save_tables
 from production.services.sources import get_sources, invalidate_sources_cache
 from passport_manager.models import ComponentTemplate, DeviceTemplate
@@ -128,6 +132,7 @@ def create_instance(body: Dict[str, Any]) -> Dict[str, Any]:
     editable_fields = [f for f in fields if not f.get("readonly")]
 
     validate_required(editable_fields, values)
+    assert_no_future_dates(values, editable_fields)
 
     tpl_id = values.get("template_id")
     if not str(tpl_id).isdigit() or not tpl_cls.objects.filter(id=int(tpl_id)).exists():
@@ -174,6 +179,7 @@ def save_instance(body: Dict[str, Any]) -> Dict[str, Any]:
         if not f.get("readonly") and not f.get("create_only")
     ]
     validate_required(fields, values)
+    assert_no_future_dates(values, fields)
 
     try:
         with transaction.atomic():
@@ -220,45 +226,105 @@ def save_instance(body: Dict[str, Any]) -> Dict[str, Any]:
                 save_tables(obj, tables_payload, instance_specs)
 
             if obj_type == "device":
-                allowed_tpl_ids = set(obj.template.components.values_list("id", flat=True))
                 raw_rows = body.get("relations") or []
 
-                # Разбираем строки таблицы «Установленные компоненты» один раз
                 valid_statuses = {AssemblyHistory.STATUS_INSTALLED, AssemblyHistory.STATUS_REMOVED}
                 status_labels = dict(AssemblyHistory.STATUS_CHOICES)
-                parsed_links = []   # [(component_id, status)]
-                seen_pairs = set()  # (component_id, status) — дубли запрещены
+
+                # Состав по шаблону: допустимые типы и лимиты количества
+                comp_qty = {
+                    link.component_id: link.qty
+                    for link in obj.template.template_component_links.all()
+                }
+                sub_qty = {
+                    link.subdevice_id: link.qty
+                    for link in obj.template.subdevice_links.all()
+                }
+
+                # Разбираем строки таблицы «Состав прибора» один раз
+                parsed_links = []   # [(kind, item_id, status)]
+                seen_pairs = set()  # (kind, item_id, status) — дубли запрещены
 
                 for r in raw_rows:
                     if not isinstance(r, dict):
                         continue
-                    comp_id = str(r.get("id") or "").strip()
-                    if not (r.get("category") and r.get("subcategory") and comp_id.isdigit()):
+                    kind = r.get("kind")
+                    item_id = str(r.get("id") or "").strip()
+                    if kind not in ("component", "device") or not item_id.isdigit():
                         continue
-                    comp_id_int = int(comp_id)
+                    item_id_int = int(item_id)
                     status = r.get("status") if r.get("status") in valid_statuses else AssemblyHistory.STATUS_INSTALLED
 
-                    pair = (comp_id_int, status)
+                    pair = (kind, item_id_int, status)
                     if pair in seen_pairs:
-                        comp = ComponentInstance.objects.select_related("template").filter(id=comp_id_int).first()
-                        name = (
-                            f"{comp.template.short_name or comp.template.designation} зав. №{comp.serial_number}"
-                            if comp else f"ID {comp_id_int}"
-                        )
                         raise ValidationError(
-                            f"Компонент «{name}» добавлен в таблицу дважды "
+                            f"«{r.get('label') or f'ID {item_id_int}'}» добавлен в таблицу дважды "
                             f"со статусом «{status_labels.get(status, status)}». "
                             "Измените статус одной из строк или удалите дубль."
                         )
                     seen_pairs.add(pair)
-                    parsed_links.append((comp_id_int, status))
+                    parsed_links.append((kind, item_id_int, status))
 
-                # Компонент со статусом «Установлен» не может числиться в другом приборе
-                installed_ids = [cid for cid, st in parsed_links if st == AssemblyHistory.STATUS_INSTALLED]
-                if installed_ids:
+                comp_ids = [i for k, i, _ in parsed_links if k == "component"]
+                dev_ids  = [i for k, i, _ in parsed_links if k == "device"]
+
+                comp_map = {
+                    c.id: c for c in ComponentInstance.objects
+                    .select_related("template").filter(id__in=comp_ids)
+                }
+                dev_map = {
+                    d.id: d for d in DeviceInstance.objects
+                    .select_related("template").filter(id__in=dev_ids)
+                }
+
+                for kind, item_id, status in parsed_links:
+                    item = comp_map.get(item_id) if kind == "component" else dev_map.get(item_id)
+                    if item is None:
+                        raise ValidationError(
+                            f"В составе есть {'компонент' if kind == 'component' else 'прибор'} "
+                            f"с ID {item_id}, которого нет в базе"
+                        )
+
+                    allowed_qty = comp_qty.get(item.template_id) if kind == "component" else sub_qty.get(item.template_id)
+                    if allowed_qty is None:
+                        tpl_name = item.template.short_name or item.template.designation
+                        raise ValidationError(
+                            f"«{tpl_name} зав. №{item.serial_number}» не входит в состав "
+                            f"этого прибора по шаблону"
+                        )
+
+                    if kind == "device" and item_id == obj.id:
+                        raise ValidationError("Прибор не может быть установлен сам в себя")
+
+                # Лимит количества: установленных изделий одного типа не больше qty шаблона
+                installed_counts: Dict[tuple, int] = {}
+                for kind, item_id, status in parsed_links:
+                    if status != AssemblyHistory.STATUS_INSTALLED:
+                        continue
+                    item = comp_map[item_id] if kind == "component" else dev_map[item_id]
+                    key = (kind, item.template_id)
+                    installed_counts[key] = installed_counts.get(key, 0) + 1
+
+                for (kind, tpl_id), count in installed_counts.items():
+                    limit = comp_qty.get(tpl_id) if kind == "component" else sub_qty.get(tpl_id)
+                    if limit is not None and count > limit:
+                        tpl_cls = ComponentTemplate if kind == "component" else DeviceTemplate
+                        tpl_name_obj = tpl_cls.objects.filter(id=tpl_id).first()
+                        tpl_name = (tpl_name_obj.short_name or tpl_name_obj.designation) if tpl_name_obj else f"#{tpl_id}"
+                        raise ValidationError(
+                            f"По шаблону в прибор входит не более {limit} шт. «{tpl_name}», "
+                            f"а установлено {count}"
+                        )
+
+                # Изделие со статусом «Установлен» не может числиться в другом приборе
+                installed_comp_ids = [
+                    i for k, i, st in parsed_links
+                    if k == "component" and st == AssemblyHistory.STATUS_INSTALLED
+                ]
+                if installed_comp_ids:
                     conflict_link = (
                         AssemblyHistory.objects.filter(
-                            component_id__in=installed_ids,
+                            component_id__in=installed_comp_ids,
                             status=AssemblyHistory.STATUS_INSTALLED,
                         )
                         .exclude(device=obj)
@@ -271,19 +337,36 @@ def save_instance(body: Dict[str, Any]) -> Dict[str, Any]:
                             f"{conflict_link.device.template.short_name} №{conflict_link.device.serial_number}"
                         )
 
-                # Отсекаем компоненты, чьи типы не входят в состав прибора по шаблону
-                existing_ids = set(
-                    ComponentInstance.objects
-                    .filter(id__in=[cid for cid, _ in parsed_links], template_id__in=allowed_tpl_ids)
-                    .values_list("id", flat=True)
-                )
+                installed_dev_ids = [
+                    i for k, i, st in parsed_links
+                    if k == "device" and st == AssemblyHistory.STATUS_INSTALLED
+                ]
+                if installed_dev_ids:
+                    conflict_link = (
+                        AssemblyHistory.objects.filter(
+                            subdevice_id__in=installed_dev_ids,
+                            status=AssemblyHistory.STATUS_INSTALLED,
+                        )
+                        .exclude(device=obj)
+                        .select_related("device__template", "subdevice__template")
+                        .first()
+                    )
+                    if conflict_link:
+                        raise ConflictError(
+                            f"Прибор №{conflict_link.subdevice.serial_number} уже установлен в "
+                            f"{conflict_link.device.template.short_name} №{conflict_link.device.serial_number}"
+                        )
 
-                # Перезаписываем связи прибора
+                # Перезаписываем состав прибора
                 obj.component_links.all().delete()
                 links_to_create = [
-                    AssemblyHistory(device=obj, component_id=cid, status=st)
-                    for cid, st in parsed_links
-                    if cid in existing_ids
+                    AssemblyHistory(
+                        device=obj,
+                        component_id=item_id if kind == "component" else None,
+                        subdevice_id=item_id if kind == "device" else None,
+                        status=st,
+                    )
+                    for kind, item_id, st in parsed_links
                 ]
                 if links_to_create:
                     AssemblyHistory.objects.bulk_create(links_to_create)

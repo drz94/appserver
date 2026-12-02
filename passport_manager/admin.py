@@ -5,6 +5,8 @@ from django.db import transaction
 from .models import (
     ComponentTemplate,
     DeviceTemplate,
+    DeviceTemplateComponent,
+    DeviceTemplateSubdevice,
     PassportAttachment,
     PassportTemplate,
     PassportTemplateExtraField,
@@ -55,6 +57,22 @@ class PassportAttachmentInline(PassportChildInline):
     model = PassportAttachment
     fields = ("attach_type", "url", "note")
     ordering = ("id",)
+
+
+class DeviceTemplateComponentInline(admin.TabularInline):
+    """Компоненты в составе прибора (с количеством)."""
+    model = DeviceTemplateComponent
+    fk_name = "device"
+    extra = 0
+    autocomplete_fields = ("component",)
+
+
+class DeviceTemplateSubdeviceInline(admin.TabularInline):
+    """Приборы в составе прибора (БЧЭ ← ОИУС), с количеством."""
+    model = DeviceTemplateSubdevice
+    fk_name = "parent"
+    extra = 0
+    autocomplete_fields = ("subdevice",)
 
 
 # =====================================================================
@@ -167,14 +185,14 @@ class DeviceTemplateAdmin(BaseEntityPassportAdmin):
     form = DeviceTemplateAdminForm
     list_display = ("designation", "short_name", "denotation", "category", "subcategory")
     search_fields = ("designation", "short_name", "denotation")
-    filter_horizontal = ("components",)
+    inlines = BaseEntityPassportAdmin.inlines + [
+        DeviceTemplateComponentInline,
+        DeviceTemplateSubdeviceInline,
+    ]
 
     fieldsets = (
         ("Основное", {
             "fields": ("category", "subcategory", "denotation", "designation", "short_name", "copy_from"),
-        }),
-        ("Состав прибора", {
-            "fields": ("components",),
         }),
         ("Паспорт", {
             "fields": ("version", ("created_by", "created_at"), ("updated_by", "updated_at")),

@@ -194,11 +194,20 @@ class DeviceTemplate(models.Model):
 
     components = models.ManyToManyField(
         'ComponentTemplate',
+        through='DeviceTemplateComponent',
         blank=True,
         related_name='device_templates',
-        verbose_name="Состав прибора",
+        verbose_name="Компоненты в составе",
     )
-    settings = models.JSONField("Настройки для обсчёта", default=dict, blank=True)
+    subdevices = models.ManyToManyField(
+        'self',
+        through='DeviceTemplateSubdevice',
+        through_fields=('parent', 'subdevice'),
+        symmetrical=False,
+        blank=True,
+        related_name='parent_templates',
+        verbose_name="Приборы в составе",
+    )
     passport_template = models.OneToOneField(
         PassportTemplate,
         on_delete=models.SET_NULL,
@@ -250,6 +259,79 @@ class ComponentTemplate(models.Model):
 
     def __str__(self):
         return self.short_name or self.designation
+
+class DeviceTemplateComponent(models.Model):
+    """Связь «прибор — компонент» на уровне шаблонов, с количеством.
+
+    Таблица НЕ создаётся заново: db_table и db_column повторяют старую
+    автоматическую M2M-таблицу (passport_manager_devicetemplate_components),
+    так что существующие данные сохраняются — миграция 0007 лишь
+    добавляет колонку qty.
+    """
+    device = models.ForeignKey(
+        DeviceTemplate,
+        on_delete=models.CASCADE,
+        related_name='template_component_links',
+        db_column='devicetemplate_id',
+        verbose_name="Прибор",
+    )
+    component = models.ForeignKey(
+        ComponentTemplate,
+        on_delete=models.CASCADE,
+        related_name='template_device_links',
+        db_column='componenttemplate_id',
+        verbose_name="Компонент",
+    )
+    qty = models.PositiveIntegerField("Количество", default=1)
+
+    class Meta:
+        db_table = 'passport_manager_devicetemplate_components'
+        verbose_name = "Компонент в составе прибора"
+        verbose_name_plural = "Компоненты в составе приборов"
+        constraints = [
+            models.UniqueConstraint(
+                fields=['device', 'component'],
+                name='unique_template_component_per_device',
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.device} ← {self.component} ×{self.qty}"
+
+
+class DeviceTemplateSubdevice(models.Model):
+    """Связь «прибор — прибор» на уровне шаблонов (БЧЭ ← ОИУС), с количеством."""
+    parent = models.ForeignKey(
+        DeviceTemplate,
+        on_delete=models.CASCADE,
+        related_name='subdevice_links',
+        verbose_name="Прибор",
+    )
+    subdevice = models.ForeignKey(
+        DeviceTemplate,
+        on_delete=models.CASCADE,
+        related_name='parent_links',
+        verbose_name="Входящий прибор",
+    )
+    qty = models.PositiveIntegerField("Количество", default=1)
+
+    class Meta:
+        verbose_name = "Прибор в составе прибора"
+        verbose_name_plural = "Приборы в составе приборов"
+        constraints = [
+            models.UniqueConstraint(
+                fields=['parent', 'subdevice'],
+                name='unique_template_subdevice_per_device',
+            ),
+            models.CheckConstraint(
+                check=~models.Q(parent=models.F('subdevice')),
+                name='template_subdevice_not_self',
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.parent} ← {self.subdevice} ×{self.qty}"
+
 
 class PassportAttachment(models.Model):
     """Вложение к шаблону паспорта — внешняя ссылка (чертёж, схема и т.п.)."""

@@ -1,6 +1,6 @@
 """Работа с декларативной схемой полей."""
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Dict, List, Optional
 
 from .exceptions import ValidationError
@@ -32,6 +32,58 @@ def cast_value(field: Dict[str, Any], raw: Any) -> Any:
             raise ValidationError(f"Поле {title}: ожидается дата ГГГГ-ММ-ДД") from exc
 
     return str(raw).strip()
+
+
+# Ключи полей-дат, которым запрещено будущее значение.
+# Поле может выйти из-под правила флагом "allow_future": True в схеме.
+DATE_NO_FUTURE_KEYS = ("created_at", "updated_at")
+
+
+def apply_date_limits(
+    fields: List[Dict[str, Any]],
+    no_future_keys = DATE_NO_FUTURE_KEYS,
+) -> List[Dict[str, Any]]:
+    """Проставляет полям-датам из no_future_keys max=today (для input[type=date]).
+
+    Единый источник правила «дата не в будущем» для схем обоих приложений.
+    Поле с явным "max" или флагом "allow_future": True не трогаем.
+    """
+    today = date.today().isoformat()
+    for field in fields:
+        if field.get("type") != "date":
+            continue
+        if field.get("allow_future"):
+            continue
+        if field.get("key") in no_future_keys and "max" not in field:
+            field["max"] = today
+    return fields
+
+
+def assert_no_future_dates(
+    values: Dict[str, Any],
+    fields: List[Dict[str, Any]],
+    no_future_keys = DATE_NO_FUTURE_KEYS,
+) -> None:
+    """Серверная проверка: даты из no_future_keys не позже сегодняшней.
+
+    Вызывать при создании и сохранении объектов — работает даже при обходе
+    страницы через API. Прошлые даты разрешены (ввод задним числом).
+    """
+    today = date.today()
+    for field in fields:
+        key = field.get("key")
+        if key not in no_future_keys or field.get("allow_future"):
+            continue
+        raw = values.get(key)
+        if not raw:
+            continue
+        title = field.get("title", key)
+        try:
+            day = date.fromisoformat(str(raw)[:10])
+        except ValueError as exc:
+            raise ValidationError(f"Некорректное значение поля «{title}»") from exc
+        if day > today:
+            raise ValidationError(f"{title} не может быть в будущем")
 
 
 def extract_values(

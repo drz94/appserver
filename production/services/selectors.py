@@ -4,20 +4,30 @@ from typing import Any, Dict, List
 from core_editor.exceptions import NotFoundError, ValidationError
 from core_editor.relations import (
     attach_parent_category,
-    build_cascade_relation_schema,
-    serialize_relation_items,
+    composition_relation_schema,
 )
-from core_editor.schema import extract_values
+from core_editor.schema import apply_date_limits, extract_values
 from core_editor.tables import enrich_table_schemas, extract_tables
 from passport_manager.constants import (
     COMPONENT_CATEGORY_CHOICES,
     COMPONENT_SUBCATEGORIES_BY_CATEGORY,
     COMPONENT_SUBCATEGORY_CHOICES,
+    DEVICE_CATEGORY_CHOICES,
+    DEVICE_SUBCATEGORIES_BY_CATEGORY,
+    DEVICE_SUBCATEGORY_CHOICES,
 )
 from production.form_schema import component_instance_fields, device_instance_fields
 from production.models import ComponentInstance, DeviceInstance
 from production.services.sources import get_sources
 from production.table_schema import production_tables_schema
+
+# Состав прибора смешанный: категории/подкатегории и компонентов, и приборов
+COMPOSITION_CATEGORY_CHOICES_ALL = DEVICE_CATEGORY_CHOICES + COMPONENT_CATEGORY_CHOICES
+COMPOSITION_SUBCATEGORY_CHOICES_ALL = DEVICE_SUBCATEGORY_CHOICES + COMPONENT_SUBCATEGORY_CHOICES
+COMPOSITION_SUBCAT_MAP = {
+    **DEVICE_SUBCATEGORIES_BY_CATEGORY,
+    **COMPONENT_SUBCATEGORIES_BY_CATEGORY,
+}
 
 SCHEMA_BUILDERS = {
     "device":    device_instance_fields,
@@ -47,22 +57,34 @@ STATUS_EXTRA_COL = [
 
 def build_relation_schemas(sources: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
     return {
-        "device_relations": build_cascade_relation_schema(
-            title="Установленные компоненты",
-            empty_text="В прибор пока не установлены компоненты.",
+        # Состав прибора: компоненты И входящие приборы (БЧЭ ← ОИУС)
+        "device_relations": composition_relation_schema(
+            title="Состав прибора",
+            empty_text="В прибор пока не установлены компоненты или приборы.",
             cat_options=sources.get("INSTANCE_COMPONENT_CATEGORY_CHOICES", []),
             subcat_options=sources.get("INSTANCE_COMPONENT_SUBCATEGORY_CHOICES", []),
             extra_columns=STATUS_EXTRA_COL,
-            allow_duplicates=True,
+            allowDuplicates=True,
         ),
-        "component_relations": build_cascade_relation_schema(
+        # Компонент: в какие приборы установлен (только чтение)
+        "component_relations": composition_relation_schema(
             title="Входит в состав прибора",
             empty_text="Компонент пока не установлен ни в один прибор.",
             cat_options=sources.get("INSTANCE_DEVICE_CATEGORY_CHOICES", []),
             subcat_options=sources.get("INSTANCE_DEVICE_SUBCATEGORY_CHOICES", []),
-            readonly=True,
             extra_columns=STATUS_EXTRA_COL,
-            allow_duplicates=True,
+            allowDuplicates=True,
+            readonly=True,
+        ),
+        # Прибор: в какие приборы установлен сам (только чтение)
+        "device_parent_relations": composition_relation_schema(
+            title="Входит в состав",
+            empty_text="Прибор пока не установлен ни в один прибор.",
+            cat_options=sources.get("INSTANCE_DEVICE_CATEGORY_CHOICES", []),
+            subcat_options=sources.get("INSTANCE_DEVICE_SUBCATEGORY_CHOICES", []),
+            extra_columns=STATUS_EXTRA_COL,
+            allowDuplicates=True,
+            readonly=True,
         ),
     }
 
@@ -123,17 +145,18 @@ def _panel_title(obj: Any, obj_type: str) -> str:
     return f"{subcategory} {short} [{tpl.designation}] №{obj.serial_number}"
 
 
-def _serialize_instance_row(item: Any, status: str = "") -> Dict[str, Any]:
+def _serialize_instance_row(item: Any, status: str = "", kind: str = "") -> Dict[str, Any]:
+    """Строка таблицы связей. kind — 'component' | 'device' (у экземпляров id пересекаются)."""
     tpl   = item.template
     short = tpl.short_name or tpl.designation
     row = {
+        "kind":                kind,
         "id":                  item.id,
         "category":            tpl.category or "",
         "category_display":    tpl.get_category_display(),
         "subcategory":         tpl.subcategory or "",
         "subcategory_display": tpl.get_subcategory_display(),
-        "short_name":          f"{short} зав. №{item.serial_number}",
-        "designation":         tpl.designation,
+        "label":               f"{short} зав. №{item.serial_number}",
     }
     if status:
         row["status"] = status
@@ -150,7 +173,7 @@ def get_schema_for_type(obj_type: str) -> Dict[str, Any]:
         raise ValidationError("Неверный тип объекта")
 
     sources = get_sources()
-    fields  = enrich_fields(SCHEMA_BUILDERS[obj_type](), sources)
+    fields  = apply_date_limits(enrich_fields(SCHEMA_BUILDERS[obj_type](), sources))
     values  = {f["key"]: "" for f in fields}
 
     return {
@@ -192,10 +215,10 @@ def get_instance_details(
     passport = obj.passports.order_by("-id").first()
     sources  = get_sources()
 
-    fields = [
+    fields = apply_date_limits([
         f for f in enrich_fields(SCHEMA_BUILDERS[obj_type](), sources)
         if not f.get("create_only")
-    ]
+    ])
     values = extract_values(fields, obj, related_obj=tpl, related_target="template")
 
     tables_spec   = production_tables_schema(obj_type)
@@ -206,50 +229,75 @@ def get_instance_details(
 
     if obj_type == "device":
         relations_key = "device_relations"
-        allowed_tpls  = obj.template.components.all()
 
-        links = obj.component_links.select_related("component__template").order_by("id")
-        relations = [_serialize_instance_row(link.component, link.status) for link in links]
-
-        available_qs = (
-            ComponentInstance.objects
-            .select_related("template")
-            .filter(template__in=allowed_tpls)
-            .order_by("template__category", "template__short_name", "serial_number")
+        # Прямой состав: компоненты и входящие приборы одной таблицей
+        links = (
+            obj.component_links
+            .select_related("component__template", "subdevice__template")
+            .order_by("id")
         )
-        available_relations = serialize_relation_items(
-            available_qs,
-            template_getter=lambda x: x.template,
-            short_name_fn=lambda x, t: f"{t.short_name or t.designation} зав. №{x.serial_number}",
-        )
+        relations = []
+        for link in links:
+            if link.component_id:
+                relations.append(_serialize_instance_row(link.component, link.status, "component"))
+            elif link.subdevice_id:
+                relations.append(_serialize_instance_row(link.subdevice, link.status, "device"))
 
-        allowed_cats = set(allowed_tpls.values_list("category", flat=True))
-        allowed_subs = set(allowed_tpls.values_list("subcategory", flat=True))
+        # Куда установлен сам прибор (только чтение, отдельная секция)
+        parent_relations = [
+            _serialize_instance_row(link.device, link.status, "device")
+            for link in obj.installed_in_links.select_related("device__template").order_by("id")
+        ]
+
+        comp_tpl_ids = list(obj.template.components.values_list("id", flat=True))
+        sub_tpl_ids  = list(obj.template.subdevices.values_list("id", flat=True))
+
+        available_relations = [
+            _serialize_instance_row(c, kind="component")
+            for c in ComponentInstance.objects
+                .select_related("template")
+                .filter(template_id__in=comp_tpl_ids)
+                .order_by("template__category", "template__short_name", "serial_number")
+        ]
+        available_relations += [
+            _serialize_instance_row(d, kind="device")
+            for d in DeviceInstance.objects
+                .select_related("template")
+                .filter(template_id__in=sub_tpl_ids)
+                .exclude(id=obj.id)
+                .order_by("template__category", "template__short_name", "serial_number")
+        ]
+
+        # Сужаем категории/подкатегории до фактического состава шаблона
+        allowed_tpls = list(obj.template.components.all()) + list(obj.template.subdevices.all())
+        allowed_cats = {t.category for t in allowed_tpls}
+        allowed_subs = {t.subcategory for t in allowed_tpls}
 
         dev_cat_options = [
             {"value": val, "label": str(label)}
-            for val, label in COMPONENT_CATEGORY_CHOICES
+            for val, label in COMPOSITION_CATEGORY_CHOICES_ALL
             if val in allowed_cats
         ]
         dev_subcat_options = [
             item for item in attach_parent_category(
-                COMPONENT_SUBCATEGORY_CHOICES, COMPONENT_SUBCATEGORIES_BY_CATEGORY
+                COMPOSITION_SUBCATEGORY_CHOICES_ALL, COMPOSITION_SUBCAT_MAP
             )
             if item["value"] in allowed_subs
         ]
 
-        table_schemas["device_relations"] = build_cascade_relation_schema(
-            title="Установленные компоненты",
-            empty_text="В прибор пока не установлены компоненты.",
+        table_schemas["device_relations"] = composition_relation_schema(
+            title="Состав прибора",
+            empty_text="В прибор пока не установлены компоненты или приборы.",
             cat_options=dev_cat_options,
             subcat_options=dev_subcat_options,
             extra_columns=STATUS_EXTRA_COL,
-            allow_duplicates=True,
+            allowDuplicates=True,
         )
     else:
         relations_key = "component_relations"
         links = obj.device_links.select_related("device__template").order_by("id")
-        relations = [_serialize_instance_row(link.device, link.status) for link in links]
+        relations = [_serialize_instance_row(link.device, link.status, "device") for link in links]
+        parent_relations = []
         available_relations = []
 
     return {
@@ -261,6 +309,7 @@ def get_instance_details(
         "tables":               extract_instance_tables(obj, passport, tables_spec),
         "table_schemas":        table_schemas,
         "relations":            relations,
+        "parent_relations":     parent_relations,
         "available_relations":  available_relations,
         "relations_schema_key": relations_key,
         "sources":              sources,

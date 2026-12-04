@@ -10,9 +10,7 @@
  *   - дополнительные колонки (extra_columns со стороны бэка):
  *     количество (integer), статус (select) и т.п.;
  *   - добавление/удаление строк с отменой по Ctrl+Z;
- *   - в режиме просмотра наименование — ссылка перехода (onItemLinkClick);
- *   - опционально пункт «＋ Создать…» в селекте наименования (onCreateItem):
- *     открывает модалку создания карточки и подставляет её в строку.
+ *   - в режиме просмотра наименование — ссылка перехода (onItemLinkClick).
  *
  * Контракт схемы (собирается на бэке, см. composition_relation_schema):
  *   columns: [
@@ -52,10 +50,37 @@
         return found ? String(found.label ?? found) : String(val);
     }
 
+    function buildSpanMap(items, isEditMode, mergeByKey, mergeColumns) {
+        const spanMap = {};
+        if (isEditMode || !mergeByKey || !mergeColumns.length) return spanMap;
+
+        let i = 0;
+        while (i < items.length) {
+            const val = String(items[i][mergeByKey] ?? '').trim();
+            let count = 1;
+
+            if (val) {
+                while (
+                    i + count < items.length &&
+                    String(items[i + count][mergeByKey] ?? '').trim() === val
+                ) {
+                    count++;
+                }
+            }
+
+            if (count > 1) {
+                spanMap[i] = count;
+                for (let k = 1; k < count; k++) spanMap[i + k] = 0;
+            }
+            i += count;
+        }
+        return spanMap;
+    }
+
     // ---------- Ячейка «Наименование» ----------
     function buildItemCell(row, col, idx, ctx) {
         const { items, availableOptions, isEditMode, allowDuplicates,
-                onItemLinkClick, onCreateItem, rerender } = ctx;
+                onItemLinkClick, rerender } = ctx;
 
         // Режим просмотра: ссылка на связанный объект
         if (!isEditMode) {
@@ -108,14 +133,6 @@
                     if (isCurrent) opt.selected = true;
                     select.appendChild(opt);
                 });
-
-            // «Создать…»: создание карточки прямо из таблицы (редактор паспортов)
-            if (onCreateItem) {
-                const createOpt = document.createElement('option');
-                createOpt.value = '__create__';
-                createOpt.textContent = '＋ Создать…';
-                select.appendChild(createOpt);
-            }
         }
 
         select.addEventListener('change', async (e) => {
@@ -131,23 +148,6 @@
                     label:               optionLabel(chosen),
                 };
             };
-
-            // «＋ Создать…»: модалка создания, затем новая карточка выбирается в строке
-            if (e.target.value === '__create__') {
-                if (!onCreateItem) return;
-                const created = await onCreateItem(row, idx);
-                if (created) {
-                    // новая карточка становится доступной и в остальных строках
-                    const val = compositeValue(created.kind, created.id);
-                    if (!availableOptions.some(o => compositeValue(o.kind, o.id) === val)) {
-                        availableOptions.push(created);
-                    }
-                    applyChosen(created);
-                }
-                rerender();
-                return;
-            }
-
             const chosen = availableOptions.find(o => compositeValue(o.kind, o.id) === e.target.value);
             if (chosen) {
                 applyChosen(chosen);
@@ -291,9 +291,10 @@
             allowAddDelete   = true,
             allowDuplicates  = false,
             emptyText        = 'Нет данных',
+            mergeByKey       = '',
+            mergeColumns     = [],
             defaultNewRow    = null,
             onItemLinkClick  = null,
-            onCreateItem     = null,
             kindLabels       = KIND_LABELS,
         } = options;
 
@@ -315,7 +316,7 @@
 
         const ctx = {
             items, availableOptions, allowDuplicates, kindLabels,
-            isEditMode: effectiveEditMode, onItemLinkClick, onCreateItem, rerender,
+            isEditMode: effectiveEditMode, onItemLinkClick, rerender,
         };
 
         const handleAdd = (idx) => {
@@ -353,6 +354,8 @@
         // 2. Каркас и шапка
         const table = document.createElement('table');
         table.className = 'data-table';
+        // Режим редактирования — для hover-подкраски строк (data-table.css)
+        if (effectiveEditMode) table.classList.add('data-table--edit');
 
         const thead = document.createElement('thead');
         const headTr = document.createElement('tr');
@@ -367,7 +370,28 @@
 
         // 3. Тело
         const tbody = document.createElement('tbody');
+        const spanMap = buildSpanMap(items, effectiveEditMode, mergeByKey, mergeColumns);
+		const syncRowHighlight = (e) => {
+			const tr = e.target.closest('tr');
+			const firstTd = tr?.firstElementChild;
+			if (!firstTd) return;
 
+			// Верхняя строка группы rowSpan: ограничиваем высоту полосы высотой самой строки
+			if (firstTd.rowSpan > 1) {
+				tr.style.setProperty('--row-h', `${tr.offsetHeight}px`);
+			} else {
+				tr.style.removeProperty('--row-h');
+			}
+
+			// Нижние строки группы rowSpan: сдвигаем полосу влево до края таблицы
+			if (firstTd.offsetLeft > 0) {
+				tr.style.setProperty('--row-left', `${-firstTd.offsetLeft}px`);
+			} else {
+				tr.style.removeProperty('--row-left');
+			}
+		};
+		tbody.addEventListener('mouseover', syncRowHighlight);
+		tbody.addEventListener('focusin', syncRowHighlight);
         items.forEach((row, idx) => {
             const tr = document.createElement('tr');
             tr.tabIndex = 0;
@@ -379,12 +403,27 @@
             }
 
             columns.forEach((col, colIdx) => {
+                // Ячейка поглощена объединением (rowspan начался выше)
+                if (!effectiveEditMode && mergeColumns.includes(col.key) && spanMap[idx] === 0) {
+                    return;
+                }
+
                 const td = document.createElement('td');
                 if (colIdx === 0) td.classList.add('col-first');
                 if (!effectiveEditMode) td.classList.add('cell-disabled');
 
+                if (!effectiveEditMode && mergeColumns.includes(col.key) && spanMap[idx]) {
+                    td.rowSpan = spanMap[idx];
+                    td.style.verticalAlign = 'middle';
+                }
+
                 let cellContent;
-                if (col.type === 'item' || col.key === 'id') {
+                if (col.type === 'order') {
+                    // Порядковый номер строки (виртуальная колонка)
+                    const span = document.createElement('span');
+                    span.textContent = String(idx + 1);
+                    cellContent = span;
+                } else if (col.type === 'item' || col.key === 'id') {
                     cellContent = buildItemCell(row, col, idx, ctx);
                 } else if (col.key === 'category' || col.key === 'subcategory') {
                     cellContent = buildCascadeCell(row, col, idx, ctx);
@@ -401,7 +440,7 @@
                 const lastTd = tr.lastElementChild;
                 if (lastTd) {
                     const wrap = document.createElement('div');
-                    wrap.className = 'table-row-actions-btn';
+                    wrap.className = 'table-row-right table-row-right--hover';
                     wrap.innerHTML = `
                         <button type="button" class="row-actions-btn row-actions-btn--add" title="Добавить">+</button>
                         <button type="button" class="row-actions-btn row-actions-btn--del" title="Удалить (Ctrl+Z — вернуть)">×</button>
@@ -419,6 +458,7 @@
 
         table.appendChild(tbody);
         container.appendChild(table);
+
     }
 
     global.createRelationsTable = { render };

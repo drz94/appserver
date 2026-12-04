@@ -49,6 +49,20 @@ def _employees_for_role(role_code: str) -> List[Dict[str, Any]]:
 def _btk_employees() -> List[Dict[str, Any]]:
     return _employees_for_role("btk")
 
+
+def _employees_all() -> List[Dict[str, Any]]:
+    """Все сотрудники без фильтра по роли (исполнитель — любой человек)."""
+    result: List[Dict[str, Any]] = []
+    for emp in _employees_qs().values("id", "full_name"):
+        result.append({"value": emp["id"], "label": emp["full_name"]})
+    return result
+
+
+def _responsible_role_choices() -> List[Dict[str, Any]]:
+    """Роли ответственных — тот же список, что в паспорт-менеджере."""
+    from passport_manager.table_schema import _role_options
+    return _role_options()
+
 def _active_categories(
     qs: Any,
     all_choices: Any,
@@ -115,6 +129,8 @@ _inst_comp_qs = ComponentInstance.objects.all()
 
 REGISTRY: Dict[str, Callable[[], List[Any]]] = {
     "btk_employees": _btk_employees,
+    "employees_all": _employees_all,
+    "RESPONSIBLE_ROLE_CHOICES": _responsible_role_choices,
     "device_templates": _device_templates,
     "component_templates": _component_templates,
 

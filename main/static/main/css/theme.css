@@ -9,6 +9,7 @@
 
     --item-height: 46px;
     --item-radius: 10px;
+    --small-btn-radius: 4px;
     --common-shadow: 0 4px 12px var(--secondary-darker-color);
     --common-border: 1px solid rgba(255, 255, 255, 0.1);
     --btn-border: 2px solid rgba(255, 255, 255, 1);
@@ -30,7 +31,10 @@
 
     --color-table-border: #c8d5e4;
     
-    --pale-green: #c8e6c9;   
-    --pale-yellow: #fff9c4;  
-    --pale-red: #ffcdd2;     
+    /* Бледные статусные фоны — производные от кнопочных цветов,
+       чтобы оттенки не расходились (запасной вариант для старых
+       браузеров: #d1f4e0 / #fad8d4) */
+    --pale-green:  color-mix(in srgb, var(--color-btn-save) 22%, #ffffff);
+    --pale-yellow: #fff9c4;
+    --pale-red:    color-mix(in srgb, var(--color-btn-delete) 22%, #ffffff);
 }

@@ -12,9 +12,12 @@ class EditorError(Exception):
     """Базовая ошибка редактора. Всё, что наследуется, маппится на HTTP-код."""
     status = 400
 
-    def __init__(self, message: str = ""):
+    def __init__(self, message: str = "", payload=None):
         super().__init__(message)
         self.message = message or self.__class__.__name__
+        # Доп. данные для клиента (напр. список занятых зав. №) —
+        # сливаются в JSON-ответ в handle_errors
+        self.payload = payload or {}
 
 
 class ValidationError(EditorError):

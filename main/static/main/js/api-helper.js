@@ -34,10 +34,14 @@
 
             const data = await response.json();
             if (!response.ok || data.success === false) {
-                throw new Error(data.error || data.message || 'Ошибка выполнения запроса');
+                const err = new Error(data.error || data.message || 'Ошибка выполнения запроса');
+                err.data = data;   // тело ответа — для разбора на вызывающей стороне
+                throw err;
             }
             return data;
         } catch (err) {
+            // throwOnError: ошибку разбирает вызывающий код (без общего alert)
+            if (options.throwOnError) throw err;
             if (global.createModal) {
                 await global.createModal.alert(err.message, 'Ошибка создания окна');
             } else {

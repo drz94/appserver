@@ -21,7 +21,6 @@ from passport_manager.models import (
 from passport_manager.services.selectors import (
     SCHEMA_BUILDERS,
     enrich_fields,
-    serialize_composition_item,
 )
 from passport_manager.services.sources import get_sources, invalidate_sources_cache
 from passport_manager.services.tree import get_trees_data
@@ -270,8 +269,6 @@ def create_object(body: Dict[str, Any]) -> Dict[str, Any]:
     return {
         "object_id": obj.id,
         "object_type": obj_type,
-        # карточка для вставки в селект таблицы состава (модалка «Создать…»)
-        "item": serialize_composition_item(obj_type, obj),
         "trees": get_trees_data(),
     }
 

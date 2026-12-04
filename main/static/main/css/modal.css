@@ -56,6 +56,38 @@
     margin-bottom: 10px;
 }
 
+/* Выпадающий список разрешённых сетевых корней из верхнего поля */
+.fb-roots {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    z-index: 20;
+    background: #fff;
+    border: var(--btn-border);
+    border-radius: var(--btn-radius);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+    max-height: 180px;
+    overflow-y: auto;
+}
+
+.fb-roots-item {
+    padding: 8px 12px;
+    cursor: pointer;
+    /* Шрифт списка путей — настраивается здесь (например, monospace) */
+    font-family: inherit;
+    font-size: var(--font-size-small);
+    color: var(--primary-color);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.fb-roots-item:hover {
+    background: var(--primary-color);
+    color: #fff;
+}
+
 .fb-path-input {
     width: 100%;
     background: #fff;

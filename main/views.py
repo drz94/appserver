@@ -5,6 +5,6 @@ def index(request):
     data = {
         'title': 'Главная',
         'header': 'Главная',
-        'version': '2.0'
+        'version': '29.0'
     }
     return render(request, 'main/index.html', data)

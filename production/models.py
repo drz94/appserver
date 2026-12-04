@@ -5,6 +5,7 @@ from django import forms
 from staff.models import Employee
 from passport_manager.models import ModelChoiceCharField
 from production.constants import DEVICE_STATUS_CHOICES
+from passport_manager.constants import DOC_TYPE_CHOICES
 
         
 class ComponentInstance(models.Model):
@@ -255,6 +256,8 @@ class PassportRow(models.Model):
         verbose_name="БТК",
     )
     btk_date = models.DateField("Дата (БТК)", null=True, blank=True)
+    btk_actual = models.CharField("Фактическое (БТК)", max_length=200, blank=True)
+    btk_is_ok = models.BooleanField("Соответствует (БТК)", default=False)
 
     class Meta:
         verbose_name = "Строка паспорта"
@@ -298,6 +301,13 @@ class RouteSheetRow(models.Model):
     order = models.PositiveIntegerField("№", default=1)
     operation = models.CharField("Наименование операции", max_length=300)
     note = models.CharField("Отметка о выполнении", max_length=300, blank=True, default="")
+    responsible_role = ModelChoiceCharField(
+        source_model="staff.Employee",
+        max_length=20,
+        blank=True,
+        default="",
+        verbose_name="Должность",
+    )
     date = models.DateField("Дата", null=True, blank=True)
     executor = models.ForeignKey(
         "staff.Employee",
@@ -317,3 +327,42 @@ class RouteSheetRow(models.Model):
     def __str__(self):
         status = "Выполнено" if self.is_done else "Нет"
         return f"№{self.order} {self.operation} [{status}]"
+
+
+
+class DeviceDocument(models.Model):
+    """Дополнительный документ прибора: акты, программы, служебные записки.
+
+    В отличие от конструкторской документации (PassportAttachment шаблона)
+    заполняется в цехе в процессе жизни конкретного прибора.
+    """
+
+    device = models.ForeignKey(
+        DeviceInstance,
+        on_delete=models.CASCADE,
+        related_name="documents",
+        verbose_name="Прибор",
+    )
+    attach_type = models.CharField(
+        "Тип",
+        max_length=20,
+        choices=DOC_TYPE_CHOICES,
+        blank=True,
+        default="",
+    )
+    url = models.CharField(
+        "Ссылка",
+        max_length=1000,
+        blank=True,
+        default="",
+        # CharField, а не URLField: file:// и UNC (\\server\share) URLField не примет
+    )
+    note = models.TextField("Примечание", blank=True, default="")
+
+    class Meta:
+        verbose_name = "Дополнительный документ"
+        verbose_name_plural = "Дополнительные документы"
+        ordering = ["id"]
+
+    def __str__(self):
+        return f"{self.get_attach_type_display() or '—'}: {self.url[:60]}"

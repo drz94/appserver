@@ -223,3 +223,106 @@ select.form-control option {
     font-weight: normal;
     font-style: normal;
 }
+
+.date-inline {
+    flex: 0 0 240px;
+}
+
+.form-divider {
+    height: 2px;
+    background: var(--accent-color);
+    opacity: 1.0;
+    margin: 18px 0;
+}
+
+/* ==========================================================================
+   КОНТРОЛ «ГАЛОЧКА» (отметки о выполнении) и display-строки
+   ========================================================================== */
+.tick-control {
+    width: 22px;
+    height: 22px;
+    flex: 0 0 auto;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--input-active);
+    border: var(--common-border);
+    border-radius: var(--small-btn-radius, 4px);
+    cursor: pointer;
+}
+
+/* Отметка рисуется двумя повёрнутыми бордерами — без файла иконки */
+.tick-control::after {
+    content: "";
+    width: 11px;
+    height: 6px;
+    border-left: 2px solid var(--accent-color);
+    border-bottom: 2px solid var(--accent-color);
+    transform: rotate(-45deg) translate(1px, -1px);
+    opacity: 0;
+}
+
+.tick-control--checked::after {
+    opacity: 1;
+}
+
+.tick-control:disabled {
+    background: var(--color-disabled-row-bg);
+    cursor: default;
+}
+
+/* Нередактируемое значение в формах (контекст модалок) */
+.form-control-display {
+    min-height: 36px;
+    padding: 6px 12px;
+    display: flex;
+    align-items: center;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+
+/* Счётчик выполнения на сворачиваемом заголовке секции */
+.table-progress {
+    margin-left: auto;
+    margin-right: 12px;
+    font-size: var(--font-size-small);
+    color: var(--accent-color);
+}
+
+/* ==========================================================================
+   МОДАЛКА ОТМЕТКИ О ВЫПОЛНЕНИИ: все строки — три колонки равной ширины
+   ========================================================================== */
+.modal--completion .field-group {
+    display: grid;
+    grid-template-columns: 140px repeat(3, 1fr);
+    gap: 10px;
+    height: auto;
+    min-height: var(--item-height);
+}
+
+.modal--completion .field-group > * {
+    min-width: 0;
+}
+
+/* Галочка — по центру своей колонки; форма — скруглённый квадрат
+   (как у прочих мелких кнопок, радиус из темы) */
+.modal--completion .tick-control {
+    justify-self: center;
+}
+
+/* Нередактируемое поле-плашка в стиле селекта (роль БТК в модалке) */
+.form-control-display--field {
+    height: 36px;
+    padding: 0 12px;
+    background: var(--input-active);
+    border: none;
+    border-radius: var(--item-radius);
+    color: var(--primary-color);
+}
+
+/* Пустая приписка в заголовке секции не занимает место */
+.table-progress:empty {
+    display: none;
+}

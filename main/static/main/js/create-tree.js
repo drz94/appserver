@@ -1,31 +1,49 @@
 (function (global) {
-    'use strict';
+    "use strict";
 
     function escapeHtml(str) {
-        if (str == null) return '';
+        if (str == null) return "";
         return String(str)
-            .replace(/&/g,  '&amp;')
-            .replace(/</g,  '&lt;')
-            .replace(/>/g,  '&gt;')
-            .replace(/"/g,  '&quot;')
-            .replace(/'/g,  '&#39;');
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
     }
 
-    // Внутренний кеш: единственный источник истины для open-состояния.
-    // Заполняется при первом render() и обновляется на toggle.
     const openState = { cats: new Set(), subcats: new Set() };
 
-    function catKey(name)          { return `cat:${name}`; }
-    function subcatKey(cat, sub)   { return `sub:${cat}::${sub}`; }
+    function isCatOpen(name) {
+        return openState.cats.has(name);
+    }
+    function isSubcatOpen(path) {
+        return openState.subcats.has(path);
+    }
 
-    function isCatOpen(name)       { return openState.cats.has(name); }
-    function isSubcatOpen(cat, sub){ return openState.subcats.has(`${cat}::${sub}`); }
+    function renderLeavesHtml(leaves, objType) {
+        if (!leaves || !leaves.length) {
+            return '<div class="tree-empty-branch" style="padding:4px 12px;color:#888;font-size:12px;">Пусто</div>';
+        }
+        return leaves
+            .map(
+                (item) => `
+            <div class="tree-leaf"
+                 data-type="${escapeHtml(objType)}"
+                 data-id="${escapeHtml(item.id)}"
+                 tabindex="0">
+                <span class="tree-leaf-title">${escapeHtml(item.title)}</span>
+            </div>
+        `,
+            )
+            .join("");
+    }
 
-    // Вспомогательная рекурсивная отрисовка для нового формата (branch / leaf)
-    function renderBranchChildren(children, objType, depth, parentCat) {
-        return children.map(node => {
-            if (node.type === 'leaf') {
-                return `
+    // Рекурсивная отрисовка (поддерживает обычные ветки и lazy_branch)
+    function renderBranchChildren(children, objType, depth, parentPath, opts) {
+        return children
+            .map((node) => {
+                if (node.type === "leaf") {
+                    return `
                     <div class="tree-leaf"
                          data-type="${escapeHtml(objType)}"
                          data-id="${escapeHtml(node.id)}"
@@ -33,318 +51,412 @@
                         <span class="tree-leaf-title">${escapeHtml(node.title)}</span>
                     </div>
                 `;
-            }
+                }
 
-            // Уровень 0 -> tree-cat, глубже -> tree-subcat (чтобы работал поиск и openState)
-            if (depth === 0) {
-                const catName = node.title;
-                const catOpen = isCatOpen(catName) ? ' open' : '';
-                return `
-                    <details class="tree-cat"${catOpen} data-cat="${escapeHtml(catName)}">
-                        <summary>${escapeHtml(catName)}</summary>
-                        ${renderBranchChildren(node.children || [], objType, depth + 1, catName)}
+                // Ленивая ветка (папка Год в production)
+                if (node.type === "lazy_branch") {
+                    const params = escapeHtml(
+                        JSON.stringify(node.lazy_params || {}),
+                    );
+                    const fullPath = `${parentPath}::${node.title}`;
+                    // Прогресс по статусам: «2026 (0/1)», если сервер прислал
+                    // by_status/total, а приложение передало doneStatuses
+                    let title = node.title;
+                    if (
+                        global.filterByCompletition &&
+                        node.by_status &&
+                        opts.doneStatuses
+                    ) {
+                        const done = global.filterByCompletition.sumDone(
+                            node.by_status,
+                            opts.doneStatuses,
+                        );
+                        title = `${node.title} (${done}/${node.total})`;
+                    }
+                    return `
+                    <details class="tree-subcat tree-lazy"
+                             data-path="${escapeHtml(fullPath)}"
+                             data-lazy-params="${params}"
+                             data-loaded="false">
+                        <summary>${escapeHtml(title)}</summary>
+                        <div class="tree-lazy-container">
+                            <div class="tree-loading" style="padding:4px 12px;color:#888;font-size:12px;">Загрузка...</div>
+                        </div>
                     </details>
                 `;
-            }
+                }
 
-            const subcatName = node.title;
-            const subOpen = isSubcatOpen(parentCat, subcatName) ? ' open' : '';
-            return `
+                if (depth === 0) {
+                    const catName = node.title;
+                    const catOpen = isCatOpen(catName) ? " open" : "";
+                    return `
+                    <details class="tree-cat"${catOpen} data-cat="${escapeHtml(catName)}">
+                        <summary>${escapeHtml(catName)}</summary>
+                        ${renderBranchChildren(node.children || [], objType, depth + 1, catName, opts)}
+                    </details>
+                `;
+                }
+
+                const subcatName = node.title;
+                const fullPath = `${parentPath}::${subcatName}`;
+                const subOpen = isSubcatOpen(fullPath) ? " open" : "";
+                return `
                 <details class="tree-subcat"${subOpen}
-                         data-cat="${escapeHtml(parentCat)}"
-                         data-subcat="${escapeHtml(subcatName)}">
+                         data-cat="${escapeHtml(parentPath)}"
+                         data-subcat="${escapeHtml(subcatName)}"
+                         data-path="${escapeHtml(fullPath)}">
                     <summary>${escapeHtml(subcatName)}</summary>
-                    ${renderBranchChildren(node.children || [], objType, depth + 1, parentCat)}
+                    ${renderBranchChildren(node.children || [], objType, depth + 1, fullPath, opts)}
                 </details>
             `;
-        }).join('');
+            })
+            .join("");
     }
 
-    // ---------- Рендер ----------
     function buildHtml(treeData, objType, opts) {
-        const options = Object.assign({ emptyText: 'Изделия не созданы' }, opts || {});
+        const options = Object.assign(
+            { emptyText: "Изделия не созданы" },
+            opts || {},
+        );
 
-        // 1. Новый формат дерева: { type: "branch", children: [...], empty_message: "..." }
-        if (treeData && treeData.type === 'branch' && Array.isArray(treeData.children)) {
+        if (
+            treeData &&
+            treeData.type === "branch" &&
+            Array.isArray(treeData.children)
+        ) {
             const emptyText = treeData.empty_message || options.emptyText;
             if (treeData.children.length === 0) {
                 return `<div class="welcome-message">${escapeHtml(emptyText)}</div>`;
             }
-            return renderBranchChildren(treeData.children, objType, 0, '');
+            return renderBranchChildren(treeData.children, objType, 0, "", options);
         }
 
-        // 2. Старый формат дерева: { "Категория": { "Прибор": [ ... ] } }
+        // Старый формат (для совместимости)
         const entries = Object.entries(treeData || {});
-
         if (!entries.length) {
             return `<div class="welcome-message">${escapeHtml(options.emptyText)}</div>`;
         }
 
-        return entries.map(([catName, subcats]) => {
-            const catOpen = isCatOpen(catName) ? ' open' : '';
-            return `
+        return entries
+            .map(([catName, subcats]) => {
+                const catOpen = isCatOpen(catName) ? " open" : "";
+                return `
                 <details class="tree-cat"${catOpen} data-cat="${escapeHtml(catName)}">
                     <summary>${escapeHtml(catName)}</summary>
-                    ${Object.entries(subcats || {}).map(([subcatName, items]) => {
-                        const subOpen = isSubcatOpen(catName, subcatName) ? ' open' : '';
-                        return `
+                    ${Object.entries(subcats || {})
+                        .map(([subcatName, items]) => {
+                            const fullPath = `${catName}::${subcatName}`;
+                            const subOpen = isSubcatOpen(fullPath)
+                                ? " open"
+                                : "";
+                            return `
                             <details class="tree-subcat"${subOpen}
                                      data-cat="${escapeHtml(catName)}"
-                                     data-subcat="${escapeHtml(subcatName)}">
+                                     data-subcat="${escapeHtml(subcatName)}"
+                                     data-path="${escapeHtml(fullPath)}">
                                 <summary>${escapeHtml(subcatName)}</summary>
-                                ${(items || []).map(item => `
+                                ${(items || [])
+                                    .map(
+                                        (item) => `
                                     <div class="tree-leaf"
                                          data-type="${escapeHtml(objType)}"
                                          data-id="${escapeHtml(item.id)}"
                                          tabindex="0">
                                         <span class="tree-leaf-title">${escapeHtml(item.title)}</span>
                                     </div>
-                                `).join('')}
+                                `,
+                                    )
+                                    .join("")}
                             </details>
                         `;
-                    }).join('')}
+                        })
+                        .join("")}
                 </details>
             `;
-        }).join('');
+            })
+            .join("");
     }
 
-    function bindToggleHandlers(container) {
-        // Один listener на контейнер — ловим toggle bubbling
+    async function loadLazyBranch(details, leavesUrl) {
+        if (
+            details.dataset.loaded === "true" ||
+            details.dataset.loading === "true"
+        )
+            return;
+        if (!leavesUrl) return;
+
+        details.dataset.loading = "true";
+        const container = details.querySelector(".tree-lazy-container");
+
+        try {
+            const paramsObj = JSON.parse(details.dataset.lazyParams || "{}");
+            const qs = new URLSearchParams(paramsObj).toString();
+            const resp = await fetch(`${leavesUrl}?${qs}`);
+            const data = await resp.json();
+
+            if (data.success) {
+                container.innerHTML = renderLeavesHtml(
+                    data.leaves,
+                    paramsObj.obj_type || "device",
+                );
+                details.dataset.loaded = "true";
+            } else {
+                container.innerHTML = `<div style="padding:4px 12px;color:#c00;font-size:12px;">Ошибка загрузки</div>`;
+            }
+        } catch (err) {
+            container.innerHTML = `<div style="padding:4px 12px;color:#c00;font-size:12px;">Ошибка сети</div>`;
+        } finally {
+            details.dataset.loading = "false";
+        }
+    }
+
+    function bindToggleHandlers(container, leavesUrl) {
+        if (leavesUrl) container.__leavesUrl = leavesUrl;
         if (container.__treeToggleBound) return;
         container.__treeToggleBound = true;
 
-        container.addEventListener('toggle', (e) => {
-            const details = e.target;
-            if (!details.matches('details.tree-cat, details.tree-subcat')) return;
+        container.addEventListener(
+            "toggle",
+            (e) => {
+                const details = e.target;
+                if (!details.matches("details.tree-cat, details.tree-subcat"))
+                    return;
 
-            const isOpen = details.open;
-            const cat    = details.dataset.cat;
-            const sub    = details.dataset.subcat;
+                const isOpen = details.open;
+                const cat = details.dataset.cat;
+                const path =
+                    details.dataset.path || `${cat}::${details.dataset.subcat}`;
 
-            if (details.classList.contains('tree-cat')) {
-                if (isOpen) openState.cats.add(cat);
-                else        openState.cats.delete(cat);
-            } else {
-                if (isOpen) openState.subcats.add(`${cat}::${sub}`);
-                else        openState.subcats.delete(`${cat}::${sub}`);
-            }
-        }, true); // capture — toggle не всплывает, ловим в capture-фазе
+                if (details.classList.contains("tree-cat")) {
+                    if (isOpen) openState.cats.add(cat);
+                    else openState.cats.delete(cat);
+                } else {
+                    if (isOpen) openState.subcats.add(path);
+                    else openState.subcats.delete(path);
+                }
+
+                // Если это ленивая папка и ее открыли — грузим листья
+                if (isOpen && details.classList.contains("tree-lazy")) {
+                    loadLazyBranch(details, container.__leavesUrl);
+                }
+            },
+            true,
+        );
     }
 
-    // Фильтрация дерева по тексту (ищет по short_name и designation)
-    function filter(query, panelSelector = '.sidebar-panel') {
+    // Клиентский фильтр (остается для passport_manager)
+    function filter(query, panelSelector = ".sidebar-panel") {
         const panel = document.querySelector(panelSelector);
         if (!panel) return;
 
-        const q = (query || '').trim().toLowerCase();
+        const q = (query || "").trim().toLowerCase();
 
-        // 1. Если поиск пустой — показываем всё и возвращаем исходное состояние папок (openState)
         if (!q) {
-            panel.querySelectorAll('.tree-leaf, .tree-subcat, .tree-cat').forEach(el => {
-                el.style.display = '';
-            });
-            panel.querySelectorAll('details.tree-cat').forEach(cat => {
+            panel
+                .querySelectorAll(".tree-leaf, .tree-subcat, .tree-cat")
+                .forEach((el) => {
+                    el.style.display = "";
+                });
+            panel.querySelectorAll("details.tree-cat").forEach((cat) => {
                 cat.open = isCatOpen(cat.dataset.cat);
             });
-            panel.querySelectorAll('details.tree-subcat').forEach(sub => {
-                sub.open = isSubcatOpen(sub.dataset.cat, sub.dataset.subcat);
+            panel.querySelectorAll("details.tree-subcat").forEach((sub) => {
+                const path =
+                    sub.dataset.path ||
+                    `${sub.dataset.cat}::${sub.dataset.subcat}`;
+                sub.open = isSubcatOpen(path);
             });
             return;
         }
 
-        // 2. Фильтруем конечные элементы (.tree-leaf)
-        panel.querySelectorAll('.tree-leaf').forEach(leaf => {
+        panel.querySelectorAll(".tree-leaf").forEach((leaf) => {
             const text = leaf.textContent.toLowerCase();
-            leaf.style.display = text.includes(q) ? '' : 'none';
+            leaf.style.display = text.includes(q) ? "" : "none";
         });
 
-        // 3. Скрываем пустые подкатегории и раскрываем те, где есть совпадения
-        panel.querySelectorAll('details.tree-subcat').forEach(sub => {
-            const hasVisible = Array.from(sub.querySelectorAll('.tree-leaf'))
-                .some(leaf => leaf.style.display !== 'none');
-            sub.style.display = hasVisible ? '' : 'none';
+        panel.querySelectorAll("details.tree-subcat").forEach((sub) => {
+            const hasVisible = Array.from(
+                sub.querySelectorAll(".tree-leaf"),
+            ).some((leaf) => leaf.style.display !== "none");
+            sub.style.display = hasVisible ? "" : "none";
             if (hasVisible) sub.open = true;
         });
 
-        // 4. Скрываем пустые категории верхнего уровня и раскрываем те, где есть совпадения
-        panel.querySelectorAll('details.tree-cat').forEach(cat => {
-            const hasVisible = Array.from(cat.querySelectorAll('.tree-leaf'))
-                .some(leaf => leaf.style.display !== 'none');
-            cat.style.display = hasVisible ? '' : 'none';
+        panel.querySelectorAll("details.tree-cat").forEach((cat) => {
+            const hasVisible = Array.from(
+                cat.querySelectorAll(".tree-leaf"),
+            ).some((leaf) => leaf.style.display !== "none");
+            cat.style.display = hasVisible ? "" : "none";
             if (hasVisible) cat.open = true;
         });
     }
-
-
-    function render(trees, targets) {
+    function render(trees, targets, opts = {}) {
         if (!trees) return;
-        const list = targets || ['devices', 'components'];
-
-        list.forEach(target => {
+        const list = targets || ["devices", "components"];
+        list.forEach((target) => {
             let container = null;
-            let treeData  = null;
-            let objType   = 'device';
-
-            if (typeof target === 'object' && target !== null) {
-                // Новый формат: render(treeRoot, [{ containerId: 'tab-devices', objType: 'device' }])
+            let treeData = null;
+            let objType = "device";
+            if (typeof target === "object" && target !== null) {
                 container = document.getElementById(target.containerId);
-                objType   = target.objType || 'device';
-                treeData  = target.key ? trees[target.key] : trees;
+                objType = target.objType || "device";
+                treeData = target.key ? trees[target.key] : trees;
             } else {
-                // Старый формат: render(trees, ['devices', 'components'])
-                const key = target === 'devices' ? 'devices_tree' : 'component_tree';
-                objType   = target === 'devices' ? 'device' : 'component';
+                const key =
+                    target === "devices" ? "devices_tree" : "component_tree";
+                objType = target === "devices" ? "device" : "component";
                 container = document.getElementById(`tab-${target}`);
-                treeData  = trees[key];
+                treeData = trees[key];
             }
-
             if (!container || !treeData) return;
-
-            if (!container.__treeRendered) {
-                container.querySelectorAll('details.tree-cat[open]').forEach(el => {
-                    const cat = el.dataset.cat || el.querySelector('summary')?.textContent.trim();
-                    if (cat) openState.cats.add(cat);
-                });
-                container.querySelectorAll('details.tree-subcat[open]').forEach(el => {
-                    const sub = el.dataset.subcat || el.querySelector('summary')?.textContent.trim();
-                    const cat = el.dataset.cat || el.parentElement?.closest('details.tree-cat')?.querySelector('summary')?.textContent.trim();
-                    if (cat && sub) openState.subcats.add(`${cat}::${sub}`);
-                });
-                container.__treeRendered = true;
-            }
-
-            container.innerHTML = buildHtml(treeData, objType);
-            bindToggleHandlers(container);
+            container.innerHTML = buildHtml(treeData, objType, opts);
+            bindToggleHandlers(container, opts.leavesUrl);
         });
     }
-
     function highlight(type, id, opts) {
-        const options = Object.assign({
-            tabSelector:   null,
-            panelSelector: 'body',
-            scroll:        true,
-        }, opts || {});
-
+        const options = Object.assign(
+            {
+                tabSelector: null,
+                panelSelector: "body",
+                scroll: true,
+            },
+            opts || {},
+        );
         if (options.tabSelector) {
             const tabBtn = document.querySelector(options.tabSelector);
-            if (tabBtn && !tabBtn.classList.contains('active')) tabBtn.click();
+            if (tabBtn && !tabBtn.classList.contains("active")) tabBtn.click();
         }
-
         const panel = document.querySelector(options.panelSelector);
         if (!panel) return;
-
-        panel.querySelectorAll('.tree-leaf')
-            .forEach(d => d.classList.remove('active'));
-
+        panel
+            .querySelectorAll(".tree-leaf")
+            .forEach((d) => d.classList.remove("active"));
         const treeNode = panel.querySelector(
-            `.tree-leaf[data-type="${type}"][data-id="${String(id)}"]`
+            `.tree-leaf[data-type="${type}"][data-id="${String(id)}"]`,
         );
-
         if (treeNode) {
-            let parent = treeNode.closest('details');
+            let parent = treeNode.closest("details");
             while (parent) {
                 parent.open = true;
-
-                // Синхронизируем openState: highlight раскрывает ветку
                 const cat = parent.dataset.cat;
-                const sub = parent.dataset.subcat;
-                if (sub) openState.subcats.add(`${cat}::${sub}`);
-                else if (cat) openState.cats.add(cat);
-
-                parent = parent.parentElement?.closest('details');
+                const path =
+                    parent.dataset.path || `${cat}::${parent.dataset.subcat}`;
+                if (parent.classList.contains("tree-cat"))
+                    openState.cats.add(cat);
+                else openState.subcats.add(path);
+                parent = parent.parentElement?.closest("details");
             }
-
-            treeNode.classList.add('active');
-
+            treeNode.classList.add("active");
             if (options.scroll) {
-                treeNode.scrollIntoView({ block: 'center', behavior: 'smooth' });
+                // Прокручиваем только панель дерева, НЕ страницу
+                const scroller = treeNode.closest('.tree-panel') || panel;
+                const nodeRect = treeNode.getBoundingClientRect();
+                const boxRect  = scroller.getBoundingClientRect();
+                const delta    = (nodeRect.top - boxRect.top) - (boxRect.height - nodeRect.height) / 2;
+                scroller.scrollTo({ top: scroller.scrollTop + delta, behavior: 'smooth' });
             }
         }
     }
     function bindTabs({
-        tabSelector   = '.tree-tab',
-        panelSelector = '.tree-panel',
+        tabSelector = ".tree-tab",
+        panelSelector = ".tree-panel",
     } = {}) {
         const tabs = document.querySelectorAll(tabSelector);
         if (!tabs.length) return;
-
-        tabs.forEach(tab => {
-            tab.addEventListener('click', () => {
-                document.querySelectorAll(`${tabSelector}, ${panelSelector}`)
-                    .forEach(el => el.classList.remove('active'));
-                tab.classList.add('active');
-
-                const targetPanel = document.getElementById(`tab-${tab.dataset.tab}`);
-                if (targetPanel) targetPanel.classList.add('active');
+        tabs.forEach((tab) => {
+            tab.addEventListener("click", () => {
+                document
+                    .querySelectorAll(`${tabSelector}, ${panelSelector}`)
+                    .forEach((el) => el.classList.remove("active"));
+                tab.classList.add("active");
+                const targetPanel = document.getElementById(
+                    `tab-${tab.dataset.tab}`,
+                );
+                if (targetPanel) targetPanel.classList.add("active");
             });
         });
     }
-
-    // 2. Живой поиск по дереву (#treeSearchInput + #treeSearchClear)
     function bindTreeSearch({
-        inputId       = 'treeSearchInput',
-        clearId       = 'treeSearchClear',
-        panelSelector = '.sidebar-panel',
+        inputId = "treeSearchInput",
+        clearId = "treeSearchClear",
+        panelSelector = ".sidebar-panel",
+        searchUrl = null, // Если передан — поиск идет через сервер
+        leavesUrl = null,
+        targets = ["devices", "components"],
     } = {}) {
         const searchInput = document.getElementById(inputId);
         const searchClear = document.getElementById(clearId);
         if (!searchInput) return;
-
+        let debounceTimer = null;
+        const runServerSearch = async (q) => {
+            try {
+                const resp = await fetch(
+                    `${searchUrl}?q=${encodeURIComponent(q)}`,
+                );
+                const data = await resp.json();
+                if (!data.success) return;
+                render(data, targets, { leavesUrl });
+                // Если ввели поисковый запрос — автоматически раскрываем найденные ветки
+                if (q.trim()) {
+                    const panel = document.querySelector(panelSelector);
+                    panel?.querySelectorAll("details").forEach((d) => {
+                        d.open = true;
+                    });
+                }
+            } catch (e) {
+                console.error("Ошибка поиска по дереву:", e);
+            }
+        };
         const applySearch = () => {
             const val = searchInput.value;
             if (searchClear) searchClear.hidden = !val;
-            if (global.createTree?.filter) {
+            if (searchUrl) {
+                clearTimeout(debounceTimer);
+                debounceTimer = setTimeout(() => runServerSearch(val), 300);
+            } else if (global.createTree?.filter) {
                 global.createTree.filter(val, panelSelector);
             }
         };
-
-        searchInput.addEventListener('input', applySearch);
-
-        searchInput.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape') {
-                searchInput.value = '';
+        searchInput.addEventListener("input", applySearch);
+        searchInput.addEventListener("keydown", (e) => {
+            if (e.key === "Escape") {
+                searchInput.value = "";
                 applySearch();
             }
         });
-
         if (searchClear) {
-            searchClear.addEventListener('click', () => {
-                searchInput.value = '';
+            searchClear.addEventListener("click", () => {
+                searchInput.value = "";
                 applySearch();
                 searchInput.focus();
             });
         }
     }
-
-    // Единая точка инициализации всех стандартных контролов страницы
     function initAll(options = {}) {
         bindTabs(options.tabs);
         bindTreeSearch(options.search);
     }
     function bindSelection({
-        panelSelector = '.sidebar-panel',
+        panelSelector = ".sidebar-panel",
         canLeave = async () => true,
         onSelect = async () => {},
     } = {}) {
         const panel = document.querySelector(panelSelector);
         if (!panel || panel.__treeSelectBound) return;
         panel.__treeSelectBound = true;
-
-        panel.addEventListener('click', async (e) => {
-            const item = e.target.closest('.tree-leaf');
-            if (!item || item.classList.contains('active')) return;
-
+        panel.addEventListener("click", async (e) => {
+            const item = e.target.closest(".tree-leaf");
+            if (!item || item.classList.contains("active")) return;
             const allowed = await canLeave();
             if (!allowed) return;
-
             const type = item.dataset.type;
-            const id   = item.dataset.id;
-
+            const id = item.dataset.id;
             const ok = await onSelect(type, id, item);
             if (ok !== false) {
-                panel.querySelectorAll('.tree-leaf')
-                    .forEach(d => d.classList.remove('active'));
-                item.classList.add('active');
+                panel
+                    .querySelectorAll(".tree-leaf")
+                    .forEach((d) => d.classList.remove("active"));
+                item.classList.add("active");
             }
         });
     }

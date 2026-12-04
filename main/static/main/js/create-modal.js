@@ -96,6 +96,7 @@
             const p = document.createElement('p');
             p.style.lineHeight = '1.5';
             p.style.fontSize   = 'var(--font-size-common)';
+            p.style.whiteSpace = 'pre-line';   // \n в сообщении = новая строка
             p.textContent = message;
             body.appendChild(p);
 
@@ -127,6 +128,67 @@
             dialog.showModal();
             cancelBtn.focus();
         });
+    }
+
+    // Скелет confirm с тремя кнопками: сначала discard, затем save, в конце cancel (Esc).
+    // Результат — строка 'save' | 'discard' | 'cancel'. Тексты кнопок — параметры.
+    function showConfirm3Btn(
+        message,
+        title       = 'Подтверждение',
+        saveText    = 'Сохранить',
+        discardText = 'Не сохранять',
+        cancelText  = 'Отмена'
+    ) {
+        return new Promise((resolve) => {
+            const { dialog, body, actions, cleanup } = createDialogShell(title, '460px');
+
+            const p = document.createElement('p');
+            p.style.lineHeight = '1.5';
+            p.style.fontSize   = 'var(--font-size-common)';
+            p.textContent = message;
+            body.appendChild(p);
+
+            const finish = (result) => {
+                cleanup();
+                resolve(result);
+            };
+
+            const makeBtn = (text, result) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'btn';
+                btn.textContent = text;
+                btn.addEventListener('click', () => finish(result));
+                actions.appendChild(btn);
+                return btn;
+            };
+
+            makeBtn(discardText, 'discard');
+            makeBtn(saveText,    'save');
+            const cancelBtn = makeBtn(cancelText, 'cancel');
+
+            dialog.addEventListener('cancel', (e) => {
+                e.preventDefault();
+                finish('cancel');
+            });
+
+            dialog.showModal();
+            cancelBtn.focus();
+        });
+    }
+
+    // «Изменения не сохранены» — общая обвязка для приложений:
+    // onSave — функция сохранения приложения (handleSave), вызывается по кнопке «Сохранить».
+    // Возвращает false (остаться) или true (продолжить: сохранено/не сохранено).
+    async function confirmUnsavedChanges(onSave) {
+        const choice = await showConfirm3Btn(
+            'Изменения не сохранены. Продолжить?',
+            'Изменения не сохранены',
+            'Сохранить', 'Не сохранять', 'Отмена'
+        );
+        if (choice === 'cancel') return false;
+        if (choice === 'save')   return Boolean(await onSave());
+        return true;
     }
 
     // =======================================================================
@@ -237,6 +299,44 @@
 
             const pathInput = pathWrap.querySelector('.fb-path-input');
             const upBtn     = pathWrap.querySelector('.fb-up-btn');
+
+            // Верхнее поле: клик по нему открывает список разрешённых корней
+            const rootsMenu = document.createElement('div');
+            rootsMenu.className = 'fb-roots';
+            rootsMenu.hidden = true;
+            pathWrap.appendChild(rootsMenu);
+            pathInput.placeholder = 'Сетевые папки';
+            pathInput.style.cursor = 'pointer';
+            pathInput.title = 'Выбрать сетевую папку';
+
+            function toggleRootsMenu() {
+                if (!rootsMenu.hidden) {
+                    rootsMenu.hidden = true;
+                    return;
+                }
+                const roots = (currentData && currentData.roots) || [];
+                rootsMenu.replaceChildren(...roots.map((r) => {
+                    const item = document.createElement('div');
+                    item.className = 'fb-roots-item';
+                    item.textContent = r.path;
+                    item.title = r.path;
+                    item.addEventListener('click', () => {
+                        rootsMenu.hidden = true;
+                        loadDir(r.path);
+                    });
+                    return item;
+                }));
+                rootsMenu.hidden = !roots.length;
+            }
+
+            pathInput.addEventListener('click', toggleRootsMenu);
+            const hideRootsOnOutside = (e) => {
+                if (!pathWrap.contains(e.target)) rootsMenu.hidden = true;
+            };
+            document.addEventListener('click', hideRootsOnOutside);
+            dialog.addEventListener('close', () => {
+                document.removeEventListener('click', hideRootsOnOutside);
+            });
 
             // 2. Поиск по точному шаблону .btn.header-search
             const searchWrap = document.createElement('div');
@@ -382,9 +482,12 @@
     // =======================================================================
     // Публичный API
     // =======================================================================
+    // Примечание: createModal.completion регистрирует create-modal-completion.js
     global.createModal = {
         alert:       showAlert,
         confirm:     showConfirm,
+        confirm_3btn: showConfirm3Btn,
+        confirmUnsaved: confirmUnsavedChanges,
         form:        showForm,
         fileBrowser: showFileBrowser,
     };

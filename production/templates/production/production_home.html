@@ -3,8 +3,8 @@
 
 {% block title %}{{ title }}{% endblock %}
 {% block header_buttons %}
-    <button class="btn" id="addCompBtn">+ Компонент</button>
     <button class="btn" id="addDeviceBtn">+ Прибор</button>
+    <button class="btn" id="addCompBtn">+ Компонент</button>
 {% endblock %}
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'production/css/production.css' %}">
@@ -84,8 +84,15 @@
     "create_instance": "{% url 'production:create_instance' %}",
     "save_instance": "{% url 'production:save_instance' %}",
     "delete_instance": "{% url 'production:delete_instance' %}",
+    "complete_operation": "{% url 'production:complete_operation' %}",
     "check_attachment_url": "{% url 'passport_manager:check_attachment_url' %}",
-    "download_attachment": "{% url 'passport_manager:download_attachment' 0 %}"
+    "download_attachment": "{% url 'passport_manager:download_attachment' 0 %}",
+    "download_document": "{% url 'production:download_document' 0 %}",
+    "browse_attachments": "{% url 'passport_manager:browse_attachments' %}",
+    "tree_leaves": "{% url 'production:tree_leaves' %}",
+    "tree_search": "{% url 'production:tree_search' %}",
+    "open_device": "{% url 'production:open_device' 0 %}",
+    "open_component": "{% url 'production:open_component' 0 %}"
 }
 </script>
 {% endblock %}
@@ -93,5 +100,6 @@
 {% block extra_js %}
     {{ devices_tree|json_script:"devices-tree" }}
     {{ component_tree|json_script:"component-tree" }}
+    {{ initial|json_script:"pr-initial" }}
     <script src="{% static 'production/js/production.js' %}"></script>
 {% endblock %}

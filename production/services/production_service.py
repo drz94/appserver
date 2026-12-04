@@ -1,5 +1,7 @@
 """Бизнес-логика создания, сохранения и удаления экземпляров в производстве."""
 
+import re
+from datetime import date
 from typing import Any, Dict, List
 
 from django.db import IntegrityError, transaction
@@ -12,7 +14,13 @@ from core_editor.schema import (
 )
 from core_editor.tables import save_tables
 from production.services.sources import get_sources, invalidate_sources_cache
-from passport_manager.models import ComponentTemplate, DeviceTemplate
+from staff.models import Employee
+from passport_manager.models import (
+    ComponentTemplate,
+    DeviceTemplate,
+    DeviceTemplateComponent,
+    DeviceTemplateSubdevice,
+)
 from production.models import (
     ComponentInstance,
     DeviceInstance,
@@ -26,6 +34,7 @@ from production.services.selectors import (
     _panel_title,
     enrich_fields,
     extract_instance_tables,
+    serialize_completion,
 )
 from production.services.sources import get_sources
 from production.services.tree import get_trees_data
@@ -117,6 +126,50 @@ def _init_passport_from_template(obj: Any, obj_type: str) -> Passport:
 
 
 # ---------------------------------------------------------------------------
+# Групповое создание по заводским номерам
+# ---------------------------------------------------------------------------
+
+_SERIAL_BUNCH_ALLOWED = re.compile(r"^[\d\s,\-]+$")
+_SERIAL_BUNCH_MAX = 500  # страховка от случайного «1-999999999»
+
+
+def expand_serial_numbers(value: Any) -> List[str]:
+    """'100-102, 253' -> ['100', '101', '102', '253'].
+
+    Допустимы только цифры, запятые, дефисы и пробелы. Пустые части
+    пропускаются, повторы номеров схлопываются (порядок сохраняется).
+    Любая другая строка — ValidationError «Проверьте заводские номера».
+    """
+    raw = str(value or "").strip()
+    if not raw or not _SERIAL_BUNCH_ALLOWED.match(raw):
+        raise ValidationError("Проверьте заводские номера")
+
+    result: List[str] = []
+    for part in raw.split(","):
+        part = part.strip()
+        if not part:
+            continue
+        if "-" in part:
+            bounds = [b.strip() for b in part.split("-")]
+            if len(bounds) != 2 or not all(b.isdigit() for b in bounds):
+                raise ValidationError("Проверьте заводские номера")
+            start, end = int(bounds[0]), int(bounds[1])
+            if end < start or end - start + 1 > _SERIAL_BUNCH_MAX:
+                raise ValidationError("Проверьте заводские номера")
+            result.extend(str(n) for n in range(start, end + 1))
+        elif part.isdigit():
+            result.append(part)
+        else:
+            raise ValidationError("Проверьте заводские номера")
+
+    if not result or len(result) > _SERIAL_BUNCH_MAX:
+        raise ValidationError("Проверьте заводские номера")
+
+    # Повторы в самой строке не создают одно и то же изделие дважды
+    return list(dict.fromkeys(result))
+
+
+# ---------------------------------------------------------------------------
 # CRUD
 # ---------------------------------------------------------------------------
 
@@ -138,25 +191,45 @@ def create_instance(body: Dict[str, Any]) -> Dict[str, Any]:
     if not str(tpl_id).isdigit() or not tpl_cls.objects.filter(id=int(tpl_id)).exists():
         raise ValidationError("Выбран несуществующий шаблон изделия")
 
+    # Зав. № может быть строкой вида "100-200, 253" — создаём все изделия разом
+    serials = expand_serial_numbers(values.get("serial_number"))
+
     try:
         with transaction.atomic():
-            obj = inst_cls()
+            existing = sorted(
+                inst_cls.objects
+                .filter(template_id=int(tpl_id), serial_number__in=serials)
+                .values_list("serial_number", flat=True)
+            )
+            if existing:
+                # Клиент предложит создать остальные и повторит запрос без них
+                raise ConflictError(
+                    "Изделия с такими заводскими номерами уже существуют: "
+                    + ", ".join(existing),
+                    payload={"existing_serials": existing},
+                )
+
             model_fields = [f for f in editable_fields if f.get("target") == "self"]
-            apply_fields(obj, values, model_fields)   # ← только self
-            obj.save()
+            created_ids = []
+            for serial in serials:
+                obj = inst_cls()
+                apply_fields(obj, {**values, "serial_number": serial}, model_fields)
+                obj.save()
 
-            if values.get("created_at"):
-                obj.created_at = values["created_at"]
-                obj.save(update_fields=["created_at"])
+                if values.get("created_at"):
+                    obj.created_at = values["created_at"]
+                    obj.save(update_fields=["created_at"])
 
-            # Рабочий паспорт создаётся сигналом post_save (production/signals.py)
+                created_ids.append(obj.id)
+                # Рабочий паспорт создаётся сигналом post_save (production/signals.py)
 
         invalidate_sources_cache()
     except IntegrityError as exc:
         raise ConflictError("Изделие с таким заводским номером уже существует") from exc
 
     return {
-        "object_id":   obj.id,
+        "object_id":   created_ids[0],   # первый — для авто-выбора в дереве
+        "object_ids":  created_ids,
         "object_type": obj_type,
         "trees":       get_trees_data(),
     }
@@ -218,18 +291,23 @@ def save_instance(body: Dict[str, Any]) -> Dict[str, Any]:
 
             # Сохраняем таблицы по owner'ам (passport / instance)
             tables_spec     = production_tables_schema(obj_type)
-            passport_specs  = [s for s in tables_spec if s.get("owner") == "passport"]
+            # readonly-таблицы (рабочий паспорт) не сохраняем: строки не пересоздаются,
+            # отметки о выполнении на них остаются нетронутыми
+            passport_specs  = [
+                s for s in tables_spec
+                if s.get("owner") == "passport" and not s.get("ui", {}).get("readonly")
+            ]
             instance_specs  = [s for s in tables_spec if s.get("owner") == "instance"]
 
             save_tables(passport, tables_payload, passport_specs)
             if instance_specs:
                 save_tables(obj, tables_payload, instance_specs)
 
+            valid_statuses = {AssemblyHistory.STATUS_INSTALLED, AssemblyHistory.STATUS_REMOVED}
+            status_labels = dict(AssemblyHistory.STATUS_CHOICES)
+
             if obj_type == "device":
                 raw_rows = body.get("relations") or []
-
-                valid_statuses = {AssemblyHistory.STATUS_INSTALLED, AssemblyHistory.STATUS_REMOVED}
-                status_labels = dict(AssemblyHistory.STATUS_CHOICES)
 
                 # Состав по шаблону: допустимые типы и лимиты количества
                 comp_qty = {
@@ -371,6 +449,114 @@ def save_instance(body: Dict[str, Any]) -> Dict[str, Any]:
                 if links_to_create:
                     AssemblyHistory.objects.bulk_create(links_to_create)
 
+            # ---------- Входимость (куда установлено изделие) ----------
+            # Редактируется с карточки изделия — те же AssemblyHistory,
+            # но записанные «с другой стороны» (device = родитель).
+            # Для прибора строки приходят в body["parent_relations"],
+            # для компонента — в body["relations"] (его таблица и есть входимость).
+            parent_rows = (
+                body.get("parent_relations") if obj_type == "device"
+                else body.get("relations")
+            )
+            if parent_rows is not None:
+                parsed_parents = []   # [(parent_device_id, status)]
+                seen_parents = set()
+
+                for r in parent_rows or []:
+                    if not isinstance(r, dict):
+                        continue
+                    pid_raw = str(r.get("id") or "").strip()
+                    if not pid_raw.isdigit():
+                        continue
+                    pid = int(pid_raw)
+                    st = r.get("status") if r.get("status") in valid_statuses else AssemblyHistory.STATUS_INSTALLED
+
+                    pair = (pid, st)
+                    if pair in seen_parents:
+                        raise ValidationError(
+                            f"«{r.get('label') or f'ID {pid}'}» добавлен во входимость дважды "
+                            f"со статусом «{status_labels.get(st, st)}». "
+                            "Измените статус одной из строк или удалите дубль."
+                        )
+                    seen_parents.add(pair)
+                    parsed_parents.append((pid, st))
+
+                parent_map = {
+                    d.id: d for d in DeviceInstance.objects
+                    .select_related("template").filter(id__in=[p for p, _ in parsed_parents])
+                }
+
+                # Допустимые родители и лимиты количества — по шаблону текущего изделия
+                if obj_type == "component":
+                    parent_qty = {
+                        link.device_id: link.qty
+                        for link in DeviceTemplateComponent.objects.filter(component=obj.template)
+                    }
+                else:
+                    parent_qty = {
+                        link.parent_id: link.qty
+                        for link in DeviceTemplateSubdevice.objects.filter(subdevice=obj.template)
+                    }
+
+                installed_parents = 0
+                for pid, st in parsed_parents:
+                    parent = parent_map.get(pid)
+                    if parent is None:
+                        raise ValidationError(
+                            f"Во входимости есть прибор с ID {pid}, которого нет в базе"
+                        )
+                    if pid == obj.id:
+                        raise ValidationError("Прибор не может быть установлен сам в себя")
+
+                    allowed_qty = parent_qty.get(parent.template_id)
+                    if allowed_qty is None:
+                        tpl_name = parent.template.short_name or parent.template.designation
+                        raise ValidationError(
+                            f"По шаблону в прибор «{tpl_name}» текущее изделие не входит"
+                        )
+
+                    if st == AssemblyHistory.STATUS_INSTALLED:
+                        installed_parents += 1
+                        # Лимит с учётом уже установленных в этот прибор изделий того же типа
+                        if obj_type == "component":
+                            already = AssemblyHistory.objects.filter(
+                                device_id=pid,
+                                status=AssemblyHistory.STATUS_INSTALLED,
+                                component__template_id=obj.template_id,
+                            ).exclude(component=obj).count()
+                        else:
+                            already = AssemblyHistory.objects.filter(
+                                device_id=pid,
+                                status=AssemblyHistory.STATUS_INSTALLED,
+                                subdevice__template_id=obj.template_id,
+                            ).exclude(subdevice=obj).count()
+                        if already + 1 > allowed_qty:
+                            tpl_name = parent.template.short_name or parent.template.designation
+                            raise ValidationError(
+                                f"По шаблону в «{tpl_name} зав. №{parent.serial_number}» входит "
+                                f"не более {allowed_qty} шт. таких изделий"
+                            )
+
+                if installed_parents > 1:
+                    raise ValidationError(
+                        "Изделие не может быть со статусом «Установлен» "
+                        "в нескольких приборах одновременно"
+                    )
+
+                # Перезаписываем входимость изделия
+                if obj_type == "component":
+                    AssemblyHistory.objects.filter(component=obj).delete()
+                    AssemblyHistory.objects.bulk_create([
+                        AssemblyHistory(device_id=pid, component=obj, status=st)
+                        for pid, st in parsed_parents
+                    ])
+                else:
+                    AssemblyHistory.objects.filter(subdevice=obj).delete()
+                    AssemblyHistory.objects.bulk_create([
+                        AssemblyHistory(device_id=pid, subdevice=obj, status=st)
+                        for pid, st in parsed_parents
+                    ])
+
             updated_tables = extract_instance_tables(obj, passport, tables_spec)
 
     except IntegrityError as exc:
@@ -381,6 +567,52 @@ def save_instance(body: Dict[str, Any]) -> Dict[str, Any]:
         "trees":       get_trees_data(),
         "tables":      updated_tables,
     }
+
+
+def save_completion(body: Dict[str, Any]) -> Dict[str, Any]:
+    """Отметка о выполнении операции рабочего паспорта (исполнитель + БТК)."""
+    row_id = body.get("row_id")
+    data   = body.get("completion") or {}
+    if not str(row_id).isdigit():
+        raise ValidationError("Некорректные параметры запроса")
+    try:
+        row = PassportRow.objects.get(id=int(row_id))
+    except PassportRow.DoesNotExist:
+        raise NotFoundError("Строка операции не найдена")
+
+    def _emp_or_none(raw: Any, label: str):
+        raw = str(raw or "").strip()
+        if not raw:
+            return None
+        if not raw.isdigit() or not Employee.objects.filter(id=int(raw)).exists():
+            raise ValidationError(f"Выбран несуществующий сотрудник ({label})")
+        return int(raw)
+
+    def _date_or_none(raw: Any, label: str):
+        raw = str(raw or "").strip()
+        if not raw:
+            return None
+        try:
+            parsed = date.fromisoformat(raw)
+        except ValueError:
+            raise ValidationError(f"Некорректная дата ({label})")
+        if parsed > date.today():
+            raise ValidationError(f"Дата ({label}) не может быть в будущем")
+        return parsed
+
+    row.responsible_role = str(data.get("responsible_role") or "").strip()[:20]
+    row.executor_id      = _emp_or_none(data.get("executor_id"), "Исполнитель")
+    row.executor_date    = _date_or_none(data.get("executor_date"), "Исполнитель")
+    row.actual           = str(data.get("actual") or "").strip()
+    # Галочка не живёт без ФИО — тихая серверная страховка (без алертов)
+    row.is_ok            = bool(data.get("is_ok")) and bool(row.executor_id)
+    row.btk_id           = _emp_or_none(data.get("btk_id"), "БТК")
+    row.btk_date         = _date_or_none(data.get("btk_date"), "БТК")
+    row.btk_actual       = str(data.get("btk_actual") or "").strip()
+    row.btk_is_ok        = bool(data.get("btk_is_ok")) and bool(row.btk_id)
+    row.save()
+
+    return {"completion": serialize_completion(row)}
 
 
 def delete_instance(body: Dict[str, Any]) -> Dict[str, Any]:

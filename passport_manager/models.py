@@ -139,11 +139,14 @@ class PassportTemplateRow(models.Model):
                 "assembler_dev",
                 "tester",
                 "optics",
-                "btk",
                 "master",
+                "kitter",
+                "technologist",
+                "engineer",
             ]
         },
     )
+    
     class Meta:
         verbose_name = "Строку паспорта"
         verbose_name_plural = "Строки паспорта"

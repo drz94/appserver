@@ -279,6 +279,34 @@
             wrap.append(input, btn);
             return wrap;
         }
+        // Нередактируемое отображение значения (контекстные строки в модалках)
+        if (field.type === 'display') {
+            const div = document.createElement('div');
+            div.className = 'form-control-display';
+            div.dataset.fieldKey = field.key;
+            div.textContent = val === '' ? '—' : String(val);
+            return div;
+        }
+
+        // Кастомная «галочка»: белое окошко с акцентной рамкой, отметка рисуется CSS
+        if (field.type === 'tick') {
+            const box = document.createElement('button');
+            box.type = 'button';
+            box.className = 'tick-control';
+            box.dataset.fieldKey = field.key;
+            box.disabled = !isEditMode || Boolean(field.readonly);
+            box.setAttribute('aria-pressed', String(Boolean(values[field.key])));
+            box.classList.toggle('tick-control--checked', Boolean(values[field.key]));
+            box.addEventListener('click', () => {
+                if (box.disabled) return;
+                const next = !values[field.key];
+                values[field.key] = next;
+                box.classList.toggle('tick-control--checked', next);
+                box.setAttribute('aria-pressed', String(next));
+            });
+            return box;
+        }
+
         // Целочисленное поле — степпер ‹ › без ручного ввода (единый контрол с qty)
         if (field.type === 'integer') {
             const stepper = global.tableCellControls.intStepper(
@@ -325,7 +353,7 @@
      *   - pairedFields: { created_by_id: 'created_at', ... } — поля для вывода в одну строку
      *   - dividerBeforeKeys: Set или массив ключей, перед первым из которых ставится разделитель
      *   - dividerClass: CSS-класс разделителя (по умолчанию 'pm-audit-divider')
-     *   - pairedInputClass: CSS-класс второго поля в паре (по умолчанию 'pm-date-inline')
+     *   - pairedInputClass: CSS-класс второго поля в паре (по умолчанию 'date-inline')
      */
     function render({
         container,
@@ -335,8 +363,8 @@
         isEditMode = true,
         pairedFields = {},
         dividerBeforeKeys = [],
-        dividerClass = 'pm-audit-divider',
-        pairedInputClass = 'pm-date-inline',
+        dividerClass = 'form-divider',
+        pairedInputClass = 'date-inline',
     }) {
         if (!container) return;
         container.innerHTML = '';

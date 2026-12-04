@@ -16,16 +16,8 @@ def composition_relation_schema(
     extra_columns: List[Dict[str, Any]] = None,
     **ui: Any,
 ) -> Dict[str, Any]:
-    """Схема таблицы связей «Состав»/«Входимость» для createRelationsTable.
-
-    Строка связи смешанная: поле ``id`` хранит составное значение
-    ``"<kind>:<id>"`` (kind — 'component' | 'device'), рендерится как
-    ссылка в режиме просмотра и как каскадный селект в режиме правки.
-
-    Дополнительные ui-параметры (readonly=True, allowDuplicates=True, ...)
-    прокидываются в schema.ui как есть.
-    """
     columns = [
+        {"key": "order",       "title": "№",            "type": "order",  "width": "6%"},
         {"key": "category",    "title": "Категория",    "type": "select", "options": cat_options,    "width": "20%"},
         {"key": "subcategory", "title": "Подкатегория", "type": "select", "options": subcat_options, "width": "20%"},
         {"key": "id",          "title": "Наименование", "type": "item"},

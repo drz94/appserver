@@ -16,6 +16,7 @@ from passport_manager.constants import (
     DEVICE_SUBCATEGORIES_BY_CATEGORY,
     DEVICE_SUBCATEGORY_CHOICES,
 )
+from passport_manager.models import DeviceTemplateComponent, DeviceTemplateSubdevice
 from production.form_schema import component_instance_fields, device_instance_fields
 from production.models import ComponentInstance, DeviceInstance
 from production.services.sources import get_sources
@@ -56,36 +57,51 @@ STATUS_EXTRA_COL = [
 # ---------------------------------------------------------------------------
 
 def build_relation_schemas(sources: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
+    # Состав прибора: компоненты И входящие приборы (БЧЭ ← ОИУС)
+    device_relations = composition_relation_schema(
+        title="Состав прибора",
+        empty_text="В прибор пока не установлены компоненты или приборы.",
+        cat_options=sources.get("INSTANCE_COMPONENT_CATEGORY_CHOICES", []),
+        subcat_options=sources.get("INSTANCE_COMPONENT_SUBCATEGORY_CHOICES", []),
+        extra_columns=STATUS_EXTRA_COL,
+        allowDuplicates=True,
+    )
+    # Объединение одинаковых категорий (rowspan) в режиме просмотра,
+    # как в конструкторской документации. Флаги ставим напрямую в ui,
+    # а не через kwargs билдера — так не зависим от версии core_editor.
+    device_relations["ui"]["mergeByKey"] = "category"
+    device_relations["ui"]["mergeColumns"] = ["category"]
+
+    # Входимость редактируется с карточки изделия (компонент → прибор,
+    # прибор → прибор) и объединяет одинаковые категории, как состав.
+    component_relations = composition_relation_schema(
+        title="Входит в состав прибора",
+        empty_text="Компонент пока не установлен ни в один прибор.",
+        cat_options=sources.get("INSTANCE_DEVICE_CATEGORY_CHOICES", []),
+        subcat_options=sources.get("INSTANCE_DEVICE_SUBCATEGORY_CHOICES", []),
+        extra_columns=STATUS_EXTRA_COL,
+        allowDuplicates=True,
+    )
+    component_relations["ui"]["mergeByKey"] = "category"
+    component_relations["ui"]["mergeColumns"] = ["category"]
+
+    device_parent_relations = composition_relation_schema(
+        title="Входит в состав",
+        empty_text="Прибор пока не установлен ни в один прибор.",
+        cat_options=sources.get("INSTANCE_DEVICE_CATEGORY_CHOICES", []),
+        subcat_options=sources.get("INSTANCE_DEVICE_SUBCATEGORY_CHOICES", []),
+        extra_columns=STATUS_EXTRA_COL,
+        allowDuplicates=True,
+    )
+    device_parent_relations["ui"]["mergeByKey"] = "category"
+    device_parent_relations["ui"]["mergeColumns"] = ["category"]
+
     return {
-        # Состав прибора: компоненты И входящие приборы (БЧЭ ← ОИУС)
-        "device_relations": composition_relation_schema(
-            title="Состав прибора",
-            empty_text="В прибор пока не установлены компоненты или приборы.",
-            cat_options=sources.get("INSTANCE_COMPONENT_CATEGORY_CHOICES", []),
-            subcat_options=sources.get("INSTANCE_COMPONENT_SUBCATEGORY_CHOICES", []),
-            extra_columns=STATUS_EXTRA_COL,
-            allowDuplicates=True,
-        ),
-        # Компонент: в какие приборы установлен (только чтение)
-        "component_relations": composition_relation_schema(
-            title="Входит в состав прибора",
-            empty_text="Компонент пока не установлен ни в один прибор.",
-            cat_options=sources.get("INSTANCE_DEVICE_CATEGORY_CHOICES", []),
-            subcat_options=sources.get("INSTANCE_DEVICE_SUBCATEGORY_CHOICES", []),
-            extra_columns=STATUS_EXTRA_COL,
-            allowDuplicates=True,
-            readonly=True,
-        ),
-        # Прибор: в какие приборы установлен сам (только чтение)
-        "device_parent_relations": composition_relation_schema(
-            title="Входит в состав",
-            empty_text="Прибор пока не установлен ни в один прибор.",
-            cat_options=sources.get("INSTANCE_DEVICE_CATEGORY_CHOICES", []),
-            subcat_options=sources.get("INSTANCE_DEVICE_SUBCATEGORY_CHOICES", []),
-            extra_columns=STATUS_EXTRA_COL,
-            allowDuplicates=True,
-            readonly=True,
-        ),
+        "device_relations": device_relations,
+        # Компонент: в какие приборы установлен
+        "component_relations": component_relations,
+        # Прибор: в какие приборы установлен сам
+        "device_parent_relations": device_parent_relations,
     }
 
 
@@ -110,6 +126,38 @@ def enrich_fields(
     return enriched
 
 
+def serialize_completion(row: Any) -> Dict[str, Any]:
+    """Отметки о выполнении строки паспорта (исполнитель + БТК)."""
+    return {
+        "responsible_role": row.responsible_role or "",
+        "executor_id":      row.executor_id or "",
+        "executor_date":    row.executor_date.isoformat() if row.executor_date else "",
+        "actual":           row.actual or "",
+        "is_ok":            bool(row.is_ok),
+        "btk_id":           row.btk_id or "",
+        "btk_date":         row.btk_date.isoformat() if row.btk_date else "",
+        "btk_actual":       row.btk_actual or "",
+        "btk_is_ok":        bool(row.btk_is_ok),
+    }
+
+
+def _attach_completion(parent: Any, spec: Dict[str, Any], rows: List[Dict[str, Any]]) -> None:
+    """Подмешивает отметки о выполнении в сериализованные строки (ui.completion).
+
+    Паспорт readonly и не уходит в replace_rows при сохранении — ID строк
+    стабильны, отметки живут на самих строках PassportRow.
+    """
+    ids = [r["id"] for r in rows if isinstance(r.get("id"), int)]
+    if not ids:
+        return
+    qs = getattr(parent, spec["related_name"]).filter(id__in=ids)
+    marks = {r.id: serialize_completion(r) for r in qs}
+    for row in rows:
+        mark = marks.get(row.get("id"))
+        if mark:
+            row["completion"] = mark
+
+
 def extract_instance_tables(
     obj: Any,
     passport: Any,
@@ -128,7 +176,23 @@ def extract_instance_tables(
     for spec in tables_spec:
         owner_obj = owners_map.get(spec.get("owner", "passport"))
         extracted = extract_tables(owner_obj, [spec])
-        result[spec["key"]] = extracted[spec["key"]]
+        rows = extracted[spec["key"]]
+        if owner_obj is not None and spec.get("ui", {}).get("completion"):
+            _attach_completion(owner_obj, spec, rows)
+
+        # ui.sortByChoices: показываем строки по алфавиту отображаемых
+        # значений поля-справочника (хранение — как есть). Объединение
+        # ячеек на фронте работает по соседним строкам, поэтому
+        # сортировка обязана быть на чтении, а не в ORDER BY по коду.
+        sort_field = spec.get("ui", {}).get("sortByChoices")
+        if sort_field and rows:
+            labels = dict(spec["model"]._meta.get_field(sort_field).choices or [])
+            rows.sort(key=lambda r: (
+                str(labels.get(r.get(sort_field), "")).lower(),
+                r.get("id") or 0,
+            ))
+
+        result[spec["key"]] = rows
 
     return result
 
@@ -142,7 +206,7 @@ def _panel_title(obj: Any, obj_type: str) -> str:
     if not subcategory:
         subcategory = "Прибор" if obj_type == "device" else "Компонент"
 
-    return f"{subcategory} {short} [{tpl.designation}] №{obj.serial_number}"
+    return f"{subcategory} {short} №{obj.serial_number} [{obj.get_status_display()}]"
 
 
 def _serialize_instance_row(item: Any, status: str = "", kind: str = "") -> Dict[str, Any]:
@@ -243,10 +307,39 @@ def get_instance_details(
             elif link.subdevice_id:
                 relations.append(_serialize_instance_row(link.subdevice, link.status, "device"))
 
-        # Куда установлен сам прибор (только чтение, отдельная секция)
+        # По алфавиту: категория → подкатегория → наименование.
+        # Объединение ячеек категории на фронте работает по соседним
+        # строкам, поэтому сортировка обязана быть здесь, на чтении.
+        relations.sort(key=lambda r: (
+            (r.get("category_display") or "").lower(),
+            (r.get("subcategory_display") or "").lower(),
+            (r.get("label") or "").lower(),
+        ))
+
+        # Куда установлен сам прибор (отдельная секция, редактируемая)
         parent_relations = [
             _serialize_instance_row(link.device, link.status, "device")
             for link in obj.installed_in_links.select_related("device__template").order_by("id")
+        ]
+        # Сортировка как у состава — объединение категорий на фронте
+        # работает по соседним строкам
+        parent_relations.sort(key=lambda r: (
+            (r.get("category_display") or "").lower(),
+            (r.get("subcategory_display") or "").lower(),
+            (r.get("label") or "").lower(),
+        ))
+
+        # Кандидаты в родители: приборы, чей шаблон включает шаблон этого прибора
+        parent_tpl_ids = DeviceTemplateSubdevice.objects.filter(
+            subdevice=obj.template,
+        ).values_list("parent_id", flat=True)
+        available_parent_relations = [
+            _serialize_instance_row(d, kind="device")
+            for d in DeviceInstance.objects
+                .select_related("template")
+                .filter(template_id__in=parent_tpl_ids)
+                .exclude(id=obj.id)
+                .order_by("template__category", "template__short_name", "serial_number")
         ]
 
         comp_tpl_ids = list(obj.template.components.values_list("id", flat=True))
@@ -285,7 +378,7 @@ def get_instance_details(
             if item["value"] in allowed_subs
         ]
 
-        table_schemas["device_relations"] = composition_relation_schema(
+        device_schema = composition_relation_schema(
             title="Состав прибора",
             empty_text="В прибор пока не установлены компоненты или приборы.",
             cat_options=dev_cat_options,
@@ -293,12 +386,36 @@ def get_instance_details(
             extra_columns=STATUS_EXTRA_COL,
             allowDuplicates=True,
         )
+        # Объединение категорий (rowspan) — как в build_relation_schemas;
+        # здесь схема пересобирается, поэтому флаги ставим заново
+        device_schema["ui"]["mergeByKey"] = "category"
+        device_schema["ui"]["mergeColumns"] = ["category"]
+        table_schemas["device_relations"] = device_schema
     else:
         relations_key = "component_relations"
         links = obj.device_links.select_related("device__template").order_by("id")
         relations = [_serialize_instance_row(link.device, link.status, "device") for link in links]
+        # Сортировка как у состава — объединение категорий на фронте
+        # работает по соседним строкам
+        relations.sort(key=lambda r: (
+            (r.get("category_display") or "").lower(),
+            (r.get("subcategory_display") or "").lower(),
+            (r.get("label") or "").lower(),
+        ))
         parent_relations = []
-        available_relations = []
+        available_parent_relations = []
+
+        # Кандидаты в родители: приборы, чей шаблон включает шаблон этого компонента
+        parent_tpl_ids = DeviceTemplateComponent.objects.filter(
+            component=obj.template,
+        ).values_list("device_id", flat=True)
+        available_relations = [
+            _serialize_instance_row(d, kind="device")
+            for d in DeviceInstance.objects
+                .select_related("template")
+                .filter(template_id__in=parent_tpl_ids)
+                .order_by("template__category", "template__short_name", "serial_number")
+        ]
 
     return {
         "object_type":          obj_type,
@@ -311,6 +428,7 @@ def get_instance_details(
         "relations":            relations,
         "parent_relations":     parent_relations,
         "available_relations":  available_relations,
+        "available_parent_relations": available_parent_relations,
         "relations_schema_key": relations_key,
         "sources":              sources,
     }

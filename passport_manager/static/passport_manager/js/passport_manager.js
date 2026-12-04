@@ -7,7 +7,6 @@ document.addEventListener('DOMContentLoaded', function () {
     const UI_STRINGS = {
         initialTitle:           'Начало работы',
         editTitlePrefix:        'Редактирование паспорта: ',
-        confirmUnsaved:         'Изменения не сохранены. Продолжить?',
         alertErrorTitle:        'Ошибка',
         alertReadError:         'Ошибка чтения базы данных',
         typeDevice:             'прибора',
@@ -26,8 +25,6 @@ document.addEventListener('DOMContentLoaded', function () {
         copyFromTitle:          'Скопировать из',
         createTitleDevice:      'Создание прибора',
         createTitleComponent:   'Создание компонента',
-        quickTitleDevice:       'Новый прибор',
-        quickTitleComponent:    'Новый компонент',
         createBtn:              'Создать',
     };
 
@@ -151,7 +148,7 @@ document.addEventListener('DOMContentLoaded', function () {
         panelSelector: '.sidebar-panel',
         canLeave: async () => {
             if (!actionsCtrl.isEditMode) return true;
-            return await window.createModal.confirm(UI_STRINGS.confirmUnsaved);
+            return await window.createModal.confirmUnsaved(handleSave);
         },
         onSelect: async (type, rawId) => {
             const id = Number(rawId);
@@ -260,7 +257,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // 5. Сохранение и удаление
     // =======================================================================
     async function handleSave() {
-        if (!actionsCtrl.isEditMode || !currentId) return;
+        if (!actionsCtrl.isEditMode || !currentId) return false;
 
         const result = await window.apiHelper.post(urls.save_template, {
             object_type: currentType,
@@ -269,11 +266,15 @@ document.addEventListener('DOMContentLoaded', function () {
             tables:      payload.tables,
             relations:   payload.relations,
         });
-        if (!result) return;
+        if (!result) return false;
 
         payload.relations = (payload.relations || []).filter(
             r => r && r.id && r.kind
         );
+
+        // Сервер — источник истины: черновые строки (skip_if_empty) он
+        // отбрасывает, порядок и ID проставляет — берём его таблицы.
+        if (result.tables) payload.tables = result.tables;
 
         const newTitle = result.panel_title || baseEntityName;
 
@@ -302,6 +303,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         actionsCtrl.setEditMode(false);
         await window.createModal.alert(UI_STRINGS.alertSaved, UI_STRINGS.alertSavedTitle);
+        return true;
     }
 
     async function handleDelete() {
@@ -416,6 +418,11 @@ document.addEventListener('DOMContentLoaded', function () {
                     ? fileClickHandlers[ui.fileClickHandler]
                     : null,
             });
+
+            // Пустую секцию сворачиваем при открытии; в режиме правки
+            // держим открытой — там кнопка добавления строки.
+            const sectionEl = wrap.closest('details');
+            if (sectionEl) sectionEl.open = items.length > 0 || actionsCtrl.isEditMode;
         }
     }
 
@@ -428,6 +435,12 @@ document.addEventListener('DOMContentLoaded', function () {
             payload.relations = (payload.relations || []).filter(r => r && r.id);
         }
 
+        // Пустую таблицу связей сворачиваем при открытии.
+        const section = nodes.relationsWrap.closest('details');
+        if (section) {
+            section.open = (payload.relations || []).length > 0 || actionsCtrl.isEditMode;
+        }
+
         window.createRelationsTable.render({
             ...ui,
             container:        nodes.relationsWrap,
@@ -436,16 +449,6 @@ document.addEventListener('DOMContentLoaded', function () {
             isEditMode:       actionsCtrl.isEditMode,
             defaultNewRow:    { kind: '', id: '', category: '', subcategory: '' },
             availableOptions: payload.available_relations || [],
-            onCreateItem:   ui.allowCreate
-                ? async (row) => {
-                    const kind = (ui.categoryKinds || {})[row.category]
-                        || (currentType === 'device' ? 'component' : 'device');
-                    return quickCreateObject(kind, {
-                        category:    row.category,
-                        subcategory: row.subcategory,
-                    });
-                }
-                : null,
             onItemLinkClick:  async (row) => {
                 // kind приходит с бэка: 'component' | 'device'
                 const targetType = row.kind
@@ -482,7 +485,8 @@ document.addEventListener('DOMContentLoaded', function () {
         }
 
         const downloadUrl = urls.download_attachment.replace('/0/', `/${row.id}/`);
-        window.open(downloadUrl, '_blank', 'noopener');
+        // Непросматриваемые форматы — с предупреждением о скачивании
+        await window.openFileGuard.open(downloadUrl, row.url);
     }
 
     // =======================================================================
@@ -530,7 +534,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // Полный сценарий: создать объект и перейти на его карточку.
     async function openCreateModal(type) {
         if (actionsCtrl.isEditMode) {
-            const ok = await window.createModal.confirm(UI_STRINGS.confirmUnsaved);
+            const ok = await window.createModal.confirmUnsaved(handleSave);
             if (!ok) return;
             if (currentId) selectItem(currentType, currentId, { editMode: false });
         }
@@ -559,30 +563,5 @@ document.addEventListener('DOMContentLoaded', function () {
 
         highlightTreeNode(type, result.object_id);
         selectItem(type, result.object_id, { editMode: true });
-    }
-
-    // Быстрый сценарий из строки таблицы состава («＋ Создать…»):
-    // создать карточку, НЕ переходя на неё, и вернуть элемент для селекта.
-    async function quickCreateObject(type, preset = {}) {
-        const createFields = await loadCreateSchema(type);
-        if (!createFields) return null;
-
-        const values = await window.createModal.form({
-            title:         type === 'device' ? UI_STRINGS.quickTitleDevice : UI_STRINGS.quickTitleComponent,
-            fields:        createFields,
-            sources:       pageData.sources,
-            initialValues: preset,
-            submitText:    UI_STRINGS.createBtn,
-        });
-        if (!values) return null;
-
-        const result = await window.apiHelper.post(urls.create_object, {
-            object_type: type,
-            values:      values,
-        });
-        if (!result) return null;
-
-        afterObjectCreated(result);
-        return result.item || null;
     }
 });

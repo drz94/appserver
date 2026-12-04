@@ -11,6 +11,7 @@
  *   - groupedSelect — select объектов из availableOptions (связи, категории);
  *   - fileDialog    — выбор файла через createModal.fileBrowser;
  *   - checkbox      — чекбокс;
+ *   - date        — дата (ISO внутри, ДД.ММ.ГГГГ в просмотре);
  *   - intStepper  — целочисленный степпер ‹ 99 › (только стрелки, без ручного ввода).
  */
 (function (global) {
@@ -359,6 +360,25 @@
         return checkbox;
     }
 
+    // ---------- Контрол: дата ----------
+    // Хранение ISO (YYYY-MM-DD), в режиме просмотра показ ДД.ММ.ГГГГ.
+    function createDateControl(row, col, isEditMode) {
+        const raw = String(row[col.key] ?? '');
+
+        if (!isEditMode) {
+            const m = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+            return createSpan(m ? `${m[3]}.${m[2]}.${m[1]}` : (raw || '—'));
+        }
+
+        const input = document.createElement('input');
+        input.type = 'date';
+        input.value = raw.slice(0, 10);
+        input.addEventListener('change', (e) => {
+            row[col.key] = e.target.value;
+        });
+        return input;
+    }
+
     // ---------- Контрол: целочисленный степпер ‹ 99 › (qty, версия) ----------
     // Ручной ввод запрещён: значение меняется только стрелками, поэтому
     // в поле физически не попадёт ни текст, ни десятичная дробь.
@@ -418,6 +438,7 @@
         groupedSelect: createGroupedSelect,
         fileDialog: createFileDialogControl,
         checkbox:   createCheckboxControl,
+        date:       createDateControl,
         intStepper: createIntStepper,
         fileExtensions: ALLOWED_FILE_EXTENSIONS,
     };

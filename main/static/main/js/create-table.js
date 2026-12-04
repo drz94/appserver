@@ -25,6 +25,35 @@
         return row;
     }
 
+
+    // ---------- Инлайн-загрузка SVG-иконок статуса ----------
+    // Файл тянется с сервера один раз и кешируется. Вставка инлайном
+    // (не CSS-маской): штрих в файле — currentColor, цвет задаётся
+    // через color контейнера (всегда accent темы), работает везде.
+    const statusIconCache = {};
+
+    function loadStatusIcon(src, holder) {
+        if (!statusIconCache[src]) {
+            statusIconCache[src] = fetch(src)
+                .then((r) => (r.ok ? r.text() : ''))
+                .catch(() => '');
+        }
+        statusIconCache[src].then((svgText) => {
+            if (!svgText || !holder.isConnected) return;
+            holder.innerHTML = svgText;
+            const svg = holder.querySelector('svg');
+            if (svg) {
+                svg.removeAttribute('width');
+                svg.removeAttribute('height');
+                // Цвет — только из color контейнера (CSS), даже если
+                // в файле остался захардкоженный stroke
+                svg.querySelectorAll('[stroke]').forEach((el) => {
+                    el.setAttribute('stroke', 'currentColor');
+                });
+            }
+        });
+    }
+
     // ---------- Расчёт rowSpan для объединения одинаковых ячеек по вертикали ----------
     function buildSpanMap(items, isEditMode, mergeByKey, mergeColumns) {
         const spanMap = {};
@@ -100,6 +129,14 @@
         renderCustomCell = null,
         mergeByKey       = null,
         mergeColumns     = [],
+        completion       = null,
+        completionTitle  = 'Подтвердить выполнение',
+        completionMarks  = {
+            singleIcon:  '/static/main/img/tick-one.svg',
+            doubleIcon:  '/static/main/img/tick-double.svg',
+            singleTitle: 'Выполнено: Исполнитель',
+            doubleTitle: 'Выполнено: Исполнитель и БТК',
+        },
     } = options;
 
         const effectiveEditMode = Boolean(isEditMode) && !Boolean(readonly);
@@ -211,6 +248,11 @@
         // 2. Каркас и шапка таблицы
         const table = document.createElement('table');
         table.className = 'data-table';
+        // Таблица с отметками о выполнении: строки кликабельны, CSS ниже
+        // пропускает клики сквозь disabled-контролы ячеек и подсвечивает рамку
+        if (completion) table.classList.add('data-table--completable');
+        // Режим редактирования — для hover-подкраски строк (data-table.css)
+        if (effectiveEditMode) table.classList.add('data-table--edit');
 
         const thead = document.createElement('thead');
         const headTr = document.createElement('tr');
@@ -226,7 +268,27 @@
         // 3. Тело таблицы
         const tbody = document.createElement('tbody');
         const spanMap = buildSpanMap(items, effectiveEditMode, mergeByKey, mergeColumns);
+		const syncRowHighlight = (e) => {
+			const tr = e.target.closest('tr');
+			const firstTd = tr?.firstElementChild;
+			if (!firstTd) return;
 
+			// Верхняя строка группы rowSpan: ограничиваем высоту полосы высотой самой строки
+			if (firstTd.rowSpan > 1) {
+				tr.style.setProperty('--row-h', `${tr.offsetHeight}px`);
+			} else {
+				tr.style.removeProperty('--row-h');
+			}
+
+			// Нижние строки группы rowSpan: сдвигаем полосу влево до края таблицы
+			if (firstTd.offsetLeft > 0) {
+				tr.style.setProperty('--row-left', `${-firstTd.offsetLeft}px`);
+			} else {
+				tr.style.removeProperty('--row-left');
+			}
+		};
+		tbody.addEventListener('mouseover', syncRowHighlight);
+		tbody.addEventListener('focusin', syncRowHighlight);
         items.forEach((item, idx) => {
             const tr = document.createElement('tr');
             tr.tabIndex = 0;
@@ -288,6 +350,8 @@
                         });
                     } else if (col.type === 'text' || col.type === 'textarea' || col.type === 'readonly') {
                         cellContent = C().text(item, col, cellEditMode);
+                    } else if (col.type === 'date') {
+                        cellContent = C().date(item, col, cellEditMode);
                     } else if (col.type === 'checkbox') {
                         cellContent = C().checkbox(item, col, cellEditMode);
                     } else {
@@ -299,12 +363,67 @@
                 tr.appendChild(td);
             });
 
+            // 4b. Строка целиком кликабельна для отметки о выполнении
+            // (ui.completion). Клики по контролам внутри ячеек игнорируем.
+            if (completion && item && item.id) {
+                tr.classList.add('row-clickable');
+                tr.title = completionTitle;
+                tr.addEventListener('click', (e) => {
+                    if (e.target.closest('input, select, textarea, button, a')) return;
+                    completion(item);
+                });
+                tr.addEventListener('keydown', (e) => {
+                    if (e.key !== 'Enter' || e.target !== tr) return;
+                    completion(item);
+                });
+
+                // Иконка состояния выполнения в углу строки (слот table-row-right):
+                // обе отметки — двойная галочка, только исполнитель — одинарная,
+                // ничего нет — контейнер скрыт. Клик всплывает на строку.
+                const lastTd = tr.lastElementChild;
+                if (lastTd && completionMarks) {
+                    const comp    = item.completion || {};
+                    const hasExec = Boolean(comp.is_ok);
+                    const hasBtk  = Boolean(comp.btk_is_ok);
+                    const state   = hasExec && hasBtk ? 'double' : hasExec ? 'single' : 'none';
+
+                    const holder = document.createElement('div');
+                    holder.className = 'table-row-right'
+                        + (state === 'none' ? ' table-row-right--hover' : '');
+
+                    if (state !== 'none') {
+                        // SVG из файла вставляется инлайн (см. loadStatusIcon):
+                        // штрих currentColor, цвет — из color контейнера
+                        // (всегда var(--accent-color), см. .row-status-icon)
+                        const icon = document.createElement('span');
+                        icon.className = 'row-status-icon';
+                        icon.title = state === 'double' ? completionMarks.doubleTitle : completionMarks.singleTitle;
+                        holder.appendChild(icon);
+                        loadStatusIcon(
+                            state === 'double' ? completionMarks.doubleIcon : completionMarks.singleIcon,
+                            icon
+                        );
+                    } else {
+                        // Отметок ещё нет — при наведении показываем двойную
+                        // галочку-подсказку «поставь меня» (белую, см. CSS).
+                        // Видимость — через table-row-right--hover,
+                        // клик всплывает на строку и открывает модалку.
+                        const hint = document.createElement('span');
+                        hint.className = 'row-status-icon row-status-icon--hint';
+                        hint.title = completionMarks.doubleTitle;
+                        holder.appendChild(hint);
+                        loadStatusIcon(completionMarks.doubleIcon, hint);
+                    }
+                    lastTd.appendChild(holder);
+                }
+            }
+
             // 4. Плавающие кнопки действий (+ / ×)
             if (canModifyRows) {
                 const lastTd = tr.lastElementChild;
                 if (lastTd) {
                     const wrap = document.createElement('div');
-                    wrap.className = 'table-row-actions-btn';
+                    wrap.className = 'table-row-right table-row-right--hover';
                     wrap.innerHTML = `
                         <button type="button" class="row-actions-btn row-actions-btn--add" title="Добавить">+</button>
                         <button type="button" class="row-actions-btn row-actions-btn--del" title="Удалить (Ctrl+Z — вернуть)">×</button>
@@ -321,6 +440,7 @@
         });
         table.appendChild(tbody);
         container.appendChild(table);
+
     }
 
     global.createTable = { render };

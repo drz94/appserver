@@ -7,7 +7,6 @@ document.addEventListener('DOMContentLoaded', function () {
     const UI_STRINGS = {
         initialTitle:           'Начало работы',
         editTitlePrefix:        'Редактирование: ',
-        confirmUnsaved:         'Изменения не сохранены. Продолжить?',
         alertErrorTitle:        'Ошибка',
         alertReadError:         'Ошибка чтения базы данных',
         relationsTitleFallback: 'Связи',
@@ -16,8 +15,7 @@ document.addEventListener('DOMContentLoaded', function () {
         statusInstalled:        'Установлен',
         duplicateTitle:         'Проверьте таблицу связей',
         duplicateMessage: (label, statusLabel) =>
-            `«${label}» добавлен в таблицу дважды ` +
-            `со статусом «${statusLabel}». Измените статус одной из строк или удалите дубль.`,
+            `Дублирование «${label}» со статусом «${statusLabel}»`,
         alertSaved:             'Сохранено успешно!',
         alertSavedTitle:        'Готово',
         deleteTitle:            'Удаление изделия',
@@ -28,6 +26,13 @@ document.addEventListener('DOMContentLoaded', function () {
         createTitleDevice:      'Новый прибор',
         createTitleComponent:   'Новый компонент',
         createBtn:              'Создать',
+        completionTitle:        'Подтвердить выполнение',
+        completionBtn:          'Подтвердить',
+        rowHint:                'Нажмите, чтобы отметить выполнение',
+        tickOneTitle:           'Выполнено: Исполнитель',
+        tickDoubleTitle:        'Выполнено: Исполнитель и БТК',
+        progressText: (execDone, btkDone, total) =>
+            `Исполнитель: ${execDone}/${total} · БТК: ${btkDone}/${total}`,
     };
 
     // =======================================================================
@@ -52,7 +57,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const RELATION_SCHEMA_KEYS = new Set(['device_relations', 'component_relations', 'device_parent_relations']);
 
     const fileClickHandlers = {
-        openAttachment: (row) => openAttachment(row),
+        openAttachment: (row, ui) => openAttachment(row, ui),
     };
 
     // =======================================================================
@@ -72,14 +77,41 @@ document.addEventListener('DOMContentLoaded', function () {
     const devicesTree   = JSON.parse(document.getElementById('devices-tree').textContent);
     const componentTree = JSON.parse(document.getElementById('component-tree').textContent);
 
-    window.createTree.render({
-        devices_tree:   devicesTree,
-        component_tree: componentTree,
-    });
+    // Настройки дерева: ленивая подгрузка листьев + прогресс года.
+    // doneStatuses — какие статусы считаем «выполненными» в счётчике «2026 (0/1)»:
+    // completed = «Изготовлен», stored = «Сдан» (см. production/constants.py)
+    const treeOpts = {
+        leavesUrl:    urls.tree_leaves,
+        doneStatuses: ['stored'],
+    };
+
+    window.createTree.render(
+        {
+            devices_tree:   devicesTree,
+            component_tree: componentTree,
+        },
+        ['devices', 'components'],
+        treeOpts
+    );
 
     nodes.treePanel.querySelectorAll('details').forEach((d) => {
-        d.open = true;
+        if (!d.parentElement.closest('details')) {
+            d.open = true;
+        }
     });
+
+    // Прямая ссылка на прибор/компонент (/production/device/123/):
+    // initial отдаёт view через json_script; async-обёртка, т.к. сам
+    // обработчик DOMContentLoaded у нас не async
+    const initialEl = document.getElementById('pr-initial');
+    const initial   = initialEl ? JSON.parse(initialEl.textContent) : null;
+    if (initial && initial.id) {
+        (async () => {
+            if (await ensureLoaded(initial.type, initial.id)) {
+                selectItem(initial.type, initial.id);
+            }
+        })();
+    }
 
     let currentType = null;
     let currentId   = null;
@@ -125,7 +157,12 @@ document.addEventListener('DOMContentLoaded', function () {
     // =======================================================================
     // 3. Общие контролы UI (вкладки, поиск, кнопки действий и клик по дереву)
     // =======================================================================
-    window.createTree.initAll();
+    window.createTree.initAll({
+        search: {
+            searchUrl: urls.tree_search,
+            leavesUrl: urls.tree_leaves,
+        }
+    });
 
     const actionsCtrl = window.actionButtons.init({
         onEdit: (editMode) => {
@@ -152,7 +189,7 @@ document.addEventListener('DOMContentLoaded', function () {
         panelSelector: '.sidebar-panel',
         canLeave: async () => {
             if (!actionsCtrl.isEditMode) return true;
-            return await window.createModal.confirm(UI_STRINGS.confirmUnsaved);
+            return await window.createModal.confirmUnsaved(handleSave);
         },
         onSelect: async (type, rawId) => {
             const id = Number(rawId);
@@ -208,6 +245,7 @@ document.addEventListener('DOMContentLoaded', function () {
             tables:           data.tables    || {},
             relations:        data.relations || [],
             parent_relations: data.parent_relations || [],
+            available_parent_relations: data.available_parent_relations || [],
         };
 
         return true;
@@ -222,6 +260,13 @@ document.addEventListener('DOMContentLoaded', function () {
 
         currentType = type;
         currentId   = id;
+
+        // Адресная строка отражает выбранное изделие: /production/device/123/
+        // (перезагрузка или отправка ссылки коллеге откроет ту же карточку)
+        const openUrlTpl = type === 'device' ? urls.open_device : urls.open_component;
+        if (openUrlTpl) {
+            history.replaceState(null, '', openUrlTpl.replace('/0/', `/${id}/`));
+        }
 
         const relKey    = pageData.relations_schema_key[type]
             || (type === 'device' ? 'device_relations' : 'component_relations');
@@ -240,6 +285,7 @@ document.addEventListener('DOMContentLoaded', function () {
             tables:               cloneTables(entry.tables),
             relations:            (entry.relations || []).map(r => ({ ...r })),
             parent_relations:     (entry.parent_relations || []).map(r => ({ ...r })),
+            available_parent_relations: (entry.available_parent_relations || []).map(r => ({ ...r })),
         };
 
         baseTitle = entry.panel_title;
@@ -268,7 +314,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // 5. Сохранение и удаление
     // =======================================================================
     async function handleSave() {
-        if (!actionsCtrl.isEditMode || !currentId) return;
+        if (!actionsCtrl.isEditMode || !currentId) return false;
 
         // Предварительная проверка таблицы связей:
         // одно и то же изделие (компонент или прибор) не может встречаться
@@ -285,23 +331,38 @@ document.addEventListener('DOMContentLoaded', function () {
                     UI_STRINGS.duplicateMessage(r.label || r.id, statusLabel),
                     UI_STRINGS.duplicateTitle
                 );
-                return;
+                return false;
             }
             seenPairs.add(key);
+        }
+
+        // readonly-таблицы (рабочий паспорт) не отправляем: сервер не
+        // пересоздаёт их строки, отметки о выполнении остаются на месте
+        const schemas        = payload.table_schemas || {};
+        const writableTables = {};
+        for (const [key, rows] of Object.entries(payload.tables || {})) {
+            if ((schemas[key]?.ui || {}).readonly) continue;
+            writableTables[key] = rows;
         }
 
         const result = await window.apiHelper.post(urls.save_instance, {
             object_type: currentType,
             object_id:   currentId,
             values:      payload.values,
-            tables:      payload.tables,
+            tables:      writableTables,
             relations:   payload.relations,
+            parent_relations: payload.parent_relations,
         });
-        if (!result) return;
+        if (!result) return false;
 
         payload.relations = (payload.relations || []).filter(
             r => r && r.id && r.kind
         );
+        payload.parent_relations = (payload.parent_relations || []).filter(
+            r => r && r.id
+        );
+
+        if (result.tables) payload.tables = result.tables;
 
         baseTitle = result.panel_title || baseTitle;
 
@@ -310,6 +371,7 @@ document.addEventListener('DOMContentLoaded', function () {
             values:      { ...payload.values },
             tables:      cloneTables(payload.tables),
             relations:   (payload.relations || []).map(r => ({ ...r })),
+            parent_relations: (payload.parent_relations || []).map(r => ({ ...r })),
         };
 
         pageData.available_relations = { device: [], component: [] };
@@ -322,13 +384,18 @@ document.addEventListener('DOMContentLoaded', function () {
         }
 
         if (result.trees) {
-            window.createTree.render(result.trees);
-            nodes.treePanel.querySelectorAll('details').forEach((d) => { d.open = true; });
+            window.createTree.render(result.trees, ['devices', 'components'], treeOpts);
+            nodes.treePanel.querySelectorAll('details').forEach((d) => {
+                if (!d.parentElement.closest('details')) {
+                    d.open = true;
+                }
+            });
         }
         highlightTreeNode(currentType, currentId);
 
         actionsCtrl.setEditMode(false);
         await window.createModal.alert(UI_STRINGS.alertSaved, UI_STRINGS.alertSavedTitle);
+        return true;
     }
 
     async function handleDelete() {
@@ -353,8 +420,12 @@ document.addEventListener('DOMContentLoaded', function () {
         pageData.relations_loaded    = { device: false, component: false };
 
         if (result.trees) {
-            window.createTree.render(result.trees);
-            nodes.treePanel.querySelectorAll('details').forEach((d) => { d.open = true; });
+            window.createTree.render(result.trees, ['devices', 'components'], treeOpts);
+            nodes.treePanel.querySelectorAll('details').forEach((d) => {
+                if (!d.parentElement.closest('details')) {
+                    d.open = true;
+                }
+            });
         }
         resetInterface();
     }
@@ -384,6 +455,7 @@ document.addEventListener('DOMContentLoaded', function () {
             section.innerHTML = `
                 <summary class="form-section-header">
                     <span data-table-title></span>
+                    <span data-table-note class="table-progress"></span>
                 </summary>
                 <div class="form-section-body">
                     <div data-table-wrap></div>
@@ -415,6 +487,15 @@ document.addEventListener('DOMContentLoaded', function () {
             const items = payload.tables[key];
             const ui    = schema.ui || {};
 
+            // Справочники для каскадов в ячейках (requireParentKeys/source_map):
+            // employees_by_role — ФИО по коду должности из role_<код> списков
+            const src = payload.sources || {};
+            const employeesByRole = {};
+            for (const [k, v] of Object.entries(src)) {
+                if (k.startsWith('role_')) employeesByRole[k.slice(5)] = v;
+            }
+            const tableSources = { ...src, employees_by_role: employeesByRole };
+
             if (!actionsCtrl.isEditMode && ui.sortBy) {
                 items.sort((a, b) =>
                     String(a[ui.sortBy] || '').localeCompare(String(b[ui.sortBy] || ''))
@@ -427,11 +508,87 @@ document.addEventListener('DOMContentLoaded', function () {
                 columns:         schema.columns || [],
                 items:           items,
                 isEditMode:      actionsCtrl.isEditMode,
+                sources:         tableSources,
+                onSelectChange:  (row, idx, tr, changedColKey) => {
+                    // Каскад «Должность → ФИО»: смена родителя сбрасывает
+                    // потомка и пересобирает таблицы (список ФИО перефильтруется)
+                    if (changedColKey === 'responsible_role') {
+                        row.executor_id = null;
+                        renderDynamicTables();
+                    }
+                },
                 onFileLinkClick: ui.fileClickHandler
-                    ? fileClickHandlers[ui.fileClickHandler]
+                    ? (row) => fileClickHandlers[ui.fileClickHandler](row, ui)
                     : null,
+                browseUrl:       ui.browseUrlKey ? urls[ui.browseUrlKey] : null,
+                completion:      ui.completion ? handleCompleteRow : null,
+                completionTitle: UI_STRINGS.rowHint,
+                completionMarks: {
+                    singleIcon:   '/static/main/img/tick-one.svg',
+                    doubleIcon:   '/static/main/img/tick-double.svg',
+                    singleTitle:  UI_STRINGS.tickOneTitle,
+                    doubleTitle:  UI_STRINGS.tickDoubleTitle,
+                },
             });
+
+            // Пустую секцию сворачиваем при открытии; в режиме правки
+            // держим открытой — там кнопка добавления строки.
+            const sectionEl = wrap.closest('details');
+            if (sectionEl) sectionEl.open = items.length > 0 || actionsCtrl.isEditMode;
+            if (ui.completion && sectionEl) updateCompletionCounter(key, sectionEl);
         }
+    }
+
+    // Счётчик «Исполнитель: x/y · БТК: x/y» на сворачиваемом заголовке секции
+    function updateCompletionCounter(key, sectionEl) {
+        const items    = payload.tables[key] || [];
+        const total    = items.length;
+        const execDone = items.filter(r => r.completion && r.completion.is_ok).length;
+        const btkDone  = items.filter(r => r.completion && r.completion.btk_is_ok).length;
+
+        // Единый title_note: span есть всегда, наполняет его любая фича
+        const noteEl = sectionEl.querySelector('[data-table-note]');
+        if (noteEl) noteEl.textContent = UI_STRINGS.progressText(execDone, btkDone, total);
+    }
+
+    // Плавающая галочка в паспорте → модалка отметки → POST complete-operation
+    async function handleCompleteRow(row) {
+        if (!row || !row.id) return;
+
+        const src = payload.sources || {};
+        // Списки ФИО по ролям: sources уже содержит role_<код> на каждую роль
+        const employeesByRole = {};
+        for (const [k, v] of Object.entries(src)) {
+            if (k.startsWith('role_')) employeesByRole[k.slice(5)] = v;
+        }
+        const values = await window.createModal.completion({
+            title:              UI_STRINGS.completionTitle,
+            operationLabel:     `${row.order || ''} — ${row.operation || ''}`,
+            norm:               row.norm || '',
+            values:             { ...(row.completion || {}) },
+            roleOptions:        src.RESPONSIBLE_ROLE_CHOICES || [],
+            employeeOptions:    src.employees_all || [],
+            btkEmployeeOptions: src.btk_employees || [],
+            employeesByRole:    employeesByRole,
+            submitText:         UI_STRINGS.completionBtn,
+            cancelText:         UI_STRINGS.cancelBtn,
+        });
+        if (!values) return;
+
+        const result = await window.apiHelper.post(urls.complete_operation, {
+            row_id:     row.id,
+            completion: values,
+        });
+        if (!result) return;
+
+        row.completion = result.completion;
+
+        // Локальный кеш тоже обновляем — при возврате к изделию отметки на месте
+        const cached = bucket(currentType)[currentId];
+        if (cached) cached.tables = cloneTables(payload.tables);
+
+        // Перерисовываем таблицы: обновятся и угловые отметки, и счётчик
+        renderDynamicTables();
     }
 
     async function openLinkedItem(row, fallbackType) {
@@ -454,6 +611,27 @@ document.addEventListener('DOMContentLoaded', function () {
 
         if (!actionsCtrl.isEditMode) {
             payload.relations = (payload.relations || []).filter(r => r && r.id);
+            // По алфавиту: категория → подкатегория → наименование.
+            // Дублирует сортировку на бэке — нужна, чтобы порядок
+            // не «прыгал» после сохранения без перезагрузки страницы.
+            payload.relations.sort((a, b) =>
+                String(a.category_display || '').localeCompare(String(b.category_display || ''), 'ru')
+                || String(a.subcategory_display || '').localeCompare(String(b.subcategory_display || ''), 'ru')
+                || String(a.label || '').localeCompare(String(b.label || ''), 'ru')
+            );
+        }
+
+        // Пустая таблица связей: «входимость» (readonly) не показываем вовсе,
+        // редактируемый состав сворачиваем при открытии.
+        const section  = nodes.relationsWrap.closest('details');
+        const hasItems = (payload.relations || []).length > 0;
+        if (section) {
+            if (ui.readonly && !hasItems) {
+                section.style.display = 'none';
+            } else {
+                section.style.display = '';
+                section.open = hasItems || actionsCtrl.isEditMode;
+            }
         }
 
         window.createRelationsTable.render({
@@ -475,18 +653,38 @@ document.addEventListener('DOMContentLoaded', function () {
 
         const schema = payload.table_schemas.device_parent_relations || {};
         const ui     = schema.ui || {};
+        const items  = payload.parent_relations || [];
+
+        if (!actionsCtrl.isEditMode) {
+            // По алфавиту: категория → подкатегория → наименование.
+            // Объединение категорий (merge) работает по соседним строкам.
+            items.sort((a, b) =>
+                String(a.category_display || '').localeCompare(String(b.category_display || ''), 'ru')
+                || String(a.subcategory_display || '').localeCompare(String(b.subcategory_display || ''), 'ru')
+                || String(a.label || '').localeCompare(String(b.label || ''), 'ru')
+            );
+        }
+
+        // Таблица редактируемая: пустую в просмотре не показываем,
+        // в правке держим открытой — там кнопка добавления строки.
+        if (nodes.parentsSection) {
+            nodes.parentsSection.style.display = (items.length || actionsCtrl.isEditMode) ? '' : 'none';
+            nodes.parentsSection.open = items.length > 0 || actionsCtrl.isEditMode;
+        }
 
         window.createRelationsTable.render({
             ...ui,
-            container:       nodes.parentsWrap,
-            columns:         schema.columns || [],
-            items:           payload.parent_relations || [],
-            isEditMode:      false,
-            onItemLinkClick: (row) => openLinkedItem(row, 'device'),
+            container:        nodes.parentsWrap,
+            columns:          schema.columns || [],
+            items:            items,
+            isEditMode:       actionsCtrl.isEditMode,
+            defaultNewRow:    { kind: 'device', id: '', category: '', subcategory: '', status: 'installed' },
+            availableOptions: payload.available_parent_relations || [],
+            onItemLinkClick:  (row) => openLinkedItem(row, 'device'),
         });
     }
 
-    async function openAttachment(row) {
+    async function openAttachment(row, ui) {
         if (!row || !row.url) return;
 
         const result = await window.apiHelper.post(urls.check_attachment_url, { url: row.url });
@@ -497,8 +695,12 @@ document.addEventListener('DOMContentLoaded', function () {
             return;
         }
 
-        const downloadUrl = urls.download_attachment.replace('/0/', `/${row.id}/`);
-        window.open(downloadUrl, '_blank', 'noopener');
+        // КД шаблона скачивается через passport_manager, доп. документы
+        // прибора — через собственный endpoint production (ui.downloadUrlKey)
+        const urlKey = (ui && ui.downloadUrlKey) || 'download_attachment';
+        const downloadUrl = urls[urlKey].replace('/0/', `/${row.id}/`);
+        // Непросматриваемые форматы — с предупреждением о скачивании
+        await window.openFileGuard.open(downloadUrl, row.url);
     }
 
     // =======================================================================
@@ -506,6 +708,34 @@ document.addEventListener('DOMContentLoaded', function () {
     // =======================================================================
     nodes.addDeviceBtn.addEventListener('click', () => openCreateModal('device'));
     nodes.addCompBtn.addEventListener('click', () => openCreateModal('component'));
+
+    // «100-102, 253» → ['100', '101', '102', '253']; null — если строка
+    // некорректна. Допустимы только цифры, запятые, дефисы и пробелы.
+    // Зеркало production_service.expand_serial_numbers (сервер перепроверяет).
+    function expandSerialNumbers(value) {
+        const raw = String(value ?? '').trim();
+        if (!raw || !/^[\d\s,-]+$/.test(raw)) return null;
+
+        const result = [];
+        for (const part of raw.split(',')) {
+            const p = part.trim();
+            if (!p) continue;
+            if (p.includes('-')) {
+                const bounds = p.split('-').map((b) => b.trim());
+                if (bounds.length !== 2 || !bounds.every((b) => /^\d+$/.test(b))) return null;
+                const start = parseInt(bounds[0], 10);
+                const end   = parseInt(bounds[1], 10);
+                if (end < start || end - start + 1 > 500) return null;
+                for (let n = start; n <= end; n++) result.push(String(n));
+            } else if (/^\d+$/.test(p)) {
+                result.push(p);
+            } else {
+                return null;
+            }
+        }
+        if (!result.length || result.length > 500) return null;
+        return [...new Set(result)];   // повторы в строке — одно изделие
+    }
 
     // Сегодняшняя дата в формате YYYY-MM-DD (локальная дата браузера).
     function todayISODate() {
@@ -517,7 +747,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     async function openCreateModal(type) {
         if (actionsCtrl.isEditMode) {
-            const ok = await window.createModal.confirm(UI_STRINGS.confirmUnsaved);
+            const ok = await window.createModal.confirmUnsaved(handleSave);
             if (!ok) return;
             if (currentId) selectItem(currentType, currentId, { editMode: false });
         }
@@ -530,34 +760,126 @@ document.addEventListener('DOMContentLoaded', function () {
         const createFields = (data.fields || []).filter(
             (f) => !f.readonly && f.key !== 'status'
         );
+        const tplField = createFields.find((f) => f.key === 'template_id');
+        const noun = type === 'device' ? 'приборы' : 'компоненты';
 
-        const values = await window.createModal.form({
-            title:         type === 'device' ? UI_STRINGS.createTitleDevice : UI_STRINGS.createTitleComponent,
-            fields:        createFields,
-            sources:       pageData.sources,
-            initialValues: { created_at: todayISODate() },
-            submitText:    UI_STRINGS.createBtn,
-        });
-        if (!values) return;
+        // POST создания с доступом к телу ошибки (список занятых зав. №).
+        // Общий alert apiHelper'а здесь отключён (throwOnError) — разбор наш.
+        async function createRequest(values) {
+            try {
+                const result = await window.apiHelper.request(urls.create_instance, {
+                    method: 'POST',
+                    body:   JSON.stringify({ object_type: type, values }),
+                    throwOnError: true,
+                });
+                return { result };
+            } catch (err) {
+                const existing = err.data?.existing_serials;
+                if (Array.isArray(existing) && existing.length) return { conflict: existing };
+                return { error: err.message };
+            }
+        }
 
-        const result = await window.apiHelper.post(urls.create_instance, {
-            object_type: type,
-            values:      values,
-        });
-        if (!result) return;
+        // Цикл: при любой ошибке ввода модалка возвращается с введёнными
+        // значениями (initialValues), а не сбрасывается на страницу
+        let initialValues = { created_at: todayISODate() };
+        let result = null;
+
+        while (!result) {
+            const values = await window.createModal.form({
+                title:         type === 'device' ? UI_STRINGS.createTitleDevice : UI_STRINGS.createTitleComponent,
+                fields:        createFields,
+                sources:       pageData.sources,
+                initialValues: initialValues,
+                submitText:    UI_STRINGS.createBtn,
+            });
+            if (!values) return;   // «Отмена» — единственный выход на страницу
+
+            // Групповое создание: «100-200, 253» в поле Зав. №
+            const serials = expandSerialNumbers(values.serial_number);
+            if (!serials) {
+                await window.createModal.alert('Проверьте заводские номера', 'Внимание');
+                initialValues = values;
+                continue;
+            }
+
+            const tplOpt = (tplField?.options || []).find(
+                (o) => String(o.value) === String(values.template_id)
+            );
+            const shortName = tplOpt?.label || 'выбранного шаблона';
+
+            if (serials.length > 1) {
+                const ok = await window.createModal.confirm(
+                    `Будут созданы ${noun} ${shortName}:\n${serials.join(', ')}`,
+                    'Создание изделий', 'Создать', 'Отмена'
+                );
+                if (!ok) {
+                    initialValues = values;
+                    continue;
+                }
+            }
+
+            let attempt = await createRequest(values);
+
+            // Часть номеров уже занята — предлагаем создать остальные
+            if (attempt.conflict) {
+                const existing = attempt.conflict;
+                const rest = serials.filter((s) => !existing.includes(s));
+                if (!rest.length) {
+                    await window.createModal.alert(
+                        `Заводские номера уже существуют: ${existing.join(', ')}`,
+                        'Внимание'
+                    );
+                    initialValues = values;
+                    continue;
+                }
+                const ok = await window.createModal.confirm(
+                    `Заводские номера ${existing.join(', ')} уже существуют — `
+                    + `будут созданы остальные:\n${rest.join(', ')}`,
+                    'Создание изделий', 'Создать', 'Отмена'
+                );
+                if (!ok) {
+                    initialValues = values;
+                    continue;
+                }
+                values.serial_number = rest.join(', ');
+                attempt = await createRequest(values);
+            }
+
+            if (attempt.error) {
+                await window.createModal.alert(attempt.error, 'Ошибка');
+                initialValues = values;
+                continue;
+            }
+            if (!attempt.result) {
+                initialValues = values;
+                continue;
+            }
+            result = attempt.result;
+        }
 
         pageData.available_relations = { device: [], component: [] };
         pageData.relations_loaded    = { device: false, component: false };
 
         if (result.trees) {
-            window.createTree.render(result.trees);
-            nodes.treePanel.querySelectorAll('details').forEach((d) => { d.open = true; });
+            window.createTree.render(result.trees, ['devices', 'components'], treeOpts);
+            nodes.treePanel.querySelectorAll('details').forEach((d) => {
+                if (!d.parentElement.closest('details')) {
+                    d.open = true;
+                }
+            });
+        }
+
+        const createdCount = Array.isArray(result.object_ids) ? result.object_ids.length : 1;
+        if (createdCount > 1) {
+            await window.createModal.alert(`Создано изделий: ${createdCount}`, 'Готово');
         }
 
         const ok = await ensureLoaded(type, result.object_id);
         if (!ok) return;
 
         highlightTreeNode(type, result.object_id);
-        selectItem(type, result.object_id, { editMode: true });
+        // Прибор уже сохранён в базе — открываем первый в режиме просмотра
+        selectItem(type, result.object_id);
     }
 });

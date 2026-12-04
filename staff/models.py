@@ -4,12 +4,14 @@ from django.db import models
 class Employee(models.Model):
     ROLE_CHOICES = [
         ('technologist', 'Технолог'),
+        ('kitter', 'Комплектовщик'),
         ('assembler_pcb', 'Монтажник плат'),
         ('assembler_mech', 'Сборщик'),
         ('assembler_dev', 'Монтажник приборов'),
         ('tester', 'Регулировщик'),
         ('optics', 'Оптик'),
         ('btk', 'БТК'),
+        ('engineer', 'Инженер'),
         ('master', 'Начальник'),
     ]
 

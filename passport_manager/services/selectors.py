@@ -6,7 +6,6 @@ from core_editor.exceptions import NotFoundError, ValidationError
 from core_editor.relations import composition_relation_schema, serialize_composition_item
 from core_editor.schema import apply_date_limits, extract_values
 from core_editor.tables import enrich_table_schemas, extract_tables
-from passport_manager.constants import COMPONENT_CATEGORY_CHOICES, DEVICE_CATEGORY_CHOICES
 from passport_manager.form_schema import component_meta_fields, device_meta_fields
 from passport_manager.models import ComponentTemplate, DeviceTemplate
 from passport_manager.services.sources import get_sources
@@ -34,15 +33,6 @@ QTY_COLUMN = {
     "default": 1, "min": 1, "width": "8%",
 }
 
-# Карта «категория → тип объекта»: по ней фронт понимает, какую карточку
-# создавать из строки состава (прибор или компонент).
-CATEGORY_KINDS = {
-    **{code: "device"    for code, _ in DEVICE_CATEGORY_CHOICES},
-    **{code: "component" for code, _ in COMPONENT_CATEGORY_CHOICES},
-}
-
-
-
 def build_relation_schemas(sources: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
     return {
         # Состав прибора смешанный: компоненты И приборы (БЧЭ ← ОИУС)
@@ -52,17 +42,13 @@ def build_relation_schemas(sources: Dict[str, Any]) -> Dict[str, Dict[str, Any]]
             cat_options=sources.get("COMPOSITION_CATEGORY_CHOICES", []),
             subcat_options=sources.get("COMPOSITION_SUBCATEGORY_CHOICES", []),
             extra_columns=[QTY_COLUMN],
-            allowCreate=True,
-            categoryKinds=CATEGORY_KINDS,
         ),
         # Компонент может входить только в приборы
         "component_relations": composition_relation_schema(
-            title="Входимость",
-            empty_text="Компонент пока не входит ни в один прибор.",
+            title="Применяемость",
+            empty_text="Компонент пока не применяется ни в одном приборе.",
             cat_options=sources.get("DEVICE_CATEGORY_CHOICES", []),
             subcat_options=sources.get("DEVICE_SUBCATEGORY_CHOICES", []),
-            allowCreate=True,
-            categoryKinds=CATEGORY_KINDS,
         ),
     }
 

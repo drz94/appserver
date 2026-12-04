@@ -24,14 +24,3 @@
     color: var(--primary-color);
 }
 
-.pm-audit-divider {
-    height: 2px;
-    background: var(--accent-color);
-    opacity: 1.0;
-    margin: 18px 0;
-}
-
-/* Поле даты в одну строку с сотрудником */
-.pm-date-inline {
-    flex: 0 0 140px;
-}

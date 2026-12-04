@@ -87,6 +87,9 @@ DOC_TYPES = {
     "letter":   "Письмо",
     "solution": "Техническое решение",
     "bom":      "Перечень элементов",
+    "act":      "Акт",
+    "program":  "Программа",
+    "PO":       "Конфигурационные данные",
     "other":    "Другое",
 }
 DOC_TYPE_CHOICES = [(key, label) for key, label in DOC_TYPES.items()]

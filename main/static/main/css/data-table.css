@@ -1,4 +1,4 @@
-﻿/* ==========================================================================
+/* ==========================================================================
    УНИВЕРСАЛЬНЫЕ ТАБЛИЦЫ (Data Tables)
    ========================================================================== */
 
@@ -109,6 +109,19 @@
     padding-left: 8px;
 }
 
+/* Включённый select — ВСЕГДА сплошной светлый фон: нативный выпадающий
+   список наследует фон селекта в момент открытия. Если фон прозрачный
+   или попадает под hover-подкраску строки (color-disabled-row-bg),
+   попап открывается сине-серым (в модалке он светлый — там у селекта
+   сплошной input-active). Поэтому селект не подкрашиваем даже на hover:
+   строка темнеет, селект остаётся светлым, попап стабильно белый.
+   Второй селектор с :hover нужен, чтобы победить hover-правило ниже
+   по специфичности. */
+.data-table td select:not(:disabled),
+.data-table--edit tbody tr:hover td select:not(:disabled) {
+    background-color: var(--input-active);
+}
+
 /* Ссылки перехода к связанным объектам */
 .data-table td a.table-item-link {
     text-decoration: underline;
@@ -150,23 +163,7 @@
     height: 40px;
 }
 
-/* --- Кнопки + и X --- */
-.table-row-actions-btn {
-    position: absolute;
-    right: 3px;
-    bottom: 3px;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    opacity: 0;
-    pointer-events: none;
-    z-index: 10;
-}
 
-.data-table tbody tr:hover .table-row-actions-btn {
-    opacity: 1;
-    pointer-events: auto;
-}
 
 .row-actions-btn {
     width: 18px;
@@ -174,7 +171,7 @@
     font-size: 14px;
     padding: 0;
     line-height: 1;
-    border-radius: 4px;
+    border-radius: var(--small-btn-radius, 4px);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -185,6 +182,138 @@
 
 .row-actions-btn--add { background: var(--color-btn-save); }
 .row-actions-btn--del { background: var(--color-btn-delete); }
+/* --- Таблицы с отметками о выполнении (ui.completion) ---
+   Строки кликабельны целиком. Disabled-контролы в ячейках не генерируют
+   события мыши и глотают клики — пропускаем их сквозь себя до строки.
+   Скоуп только на completable-таблицы: в таблице КД клик по disabled-полю
+   открывает вложение, там pointer-events трогать нельзя. */
+/* Кликабельные строки отметок: disabled-контролы не генерируют события
+   мыши и глотают клики — пропускаем их сквозь себя до строки.
+   Скоуп только на completable-таблицы: в таблице КД клик по
+   disabled-полю открывает вложение, там pointer-events трогать нельзя. */
+.data-table--completable tbody tr.row-clickable {
+    cursor: pointer;
+}
+.data-table--completable td :disabled {
+    pointer-events: none;
+}
+
+/* --- Подсветка строки: жирные внутренние полосы слева/справа ---
+   Наведение (hover) — белые, фокус в строке (клик/Tab в поле) — тёмные.
+   Псевдоэлементы с z-index: 9 рисуются поверх select и объединённых ячеек,
+   а --row-h и --row-left корректируют высоту и отступ при rowSpan. */
+.data-table tbody tr:hover {
+    --row-edge-color: #ffffff;
+}
+
+.data-table tbody tr:focus-within {
+    --row-edge-color: var(--primary-color);
+}
+
+/* Левый край (растягивается до края таблицы через --row-left при rowSpan) */
+.data-table tbody tr:hover td:first-child::before,
+.data-table tbody tr:focus-within td:first-child::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: var(--row-left, 0px);
+    right: 0;
+    height: var(--row-h, 100%);
+    box-shadow: inset 4px 0 0 var(--row-edge-color);
+    pointer-events: none;
+    z-index: 9;
+}
+
+/* Правый край */
+.data-table tbody tr:hover td:last-child::after,
+.data-table tbody tr:focus-within td:last-child::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    box-shadow: inset -4px 0 0 var(--row-edge-color);
+    pointer-events: none;
+    z-index: 9;
+}
+
+/* Последняя строка: нижняя полоса для средних ячеек */
+.data-table tbody tr:last-child:hover td:not(:first-child):not(:last-child)::after,
+.data-table tbody tr:last-child:focus-within td:not(:first-child):not(:last-child)::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    box-shadow: inset 0 -4px 0 var(--row-edge-color);
+    pointer-events: none;
+    z-index: 9;
+}
+
+/* Последняя строка: нижний левый угол (включая область под объединённой колонкой) */
+.data-table tbody tr:last-child:hover td:first-child::before,
+.data-table tbody tr:last-child:focus-within td:first-child::before {
+    border-bottom-left-radius: calc(var(--item-radius) - 1px);
+    box-shadow:
+        inset 4px 0 0 var(--row-edge-color),
+        inset 0 -4px 0 var(--row-edge-color);
+}
+
+/* Последняя строка: нижний правый угол */
+.data-table tbody tr:last-child:hover td:last-child::after,
+.data-table tbody tr:last-child:focus-within td:last-child::after {
+    border-bottom-right-radius: calc(var(--item-radius) - 1px);
+    box-shadow:
+        inset -4px 0 0 var(--row-edge-color),
+        inset 0 -4px 0 var(--row-edge-color);
+}
+
+/* --- Единый контейнер правого нижнего угла строки ---
+   Кнопки действий, иконки состояния — что угодно.
+   Без модификатора — виден всегда; --hover — только при наведении на строку;
+   --hidden — скрыт (JS переключает классом). */
+.table-row-right {
+    position: absolute;
+    right: 3px;
+    bottom: 3px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    z-index: 10;
+}
+
+.table-row-right--hover {
+    opacity: 0;
+    pointer-events: none;
+}
+
+.data-table tbody tr:hover .table-row-right--hover {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.table-row-right--hidden {
+    display: none;
+}
+
+/* Иконка состояния выполнения (tick-one / tick-double).
+   SVG вставляется инлайн из файла (create-table.js, loadStatusIcon);
+   штрих в файле — currentColor, поэтому цвет задаём через color:
+   всегда accent темы, независимо от цветов внутри SVG */
+.row-status-icon {
+    width: 30px;
+    height: 30px;
+    display: block;
+    color: var(--primary-color);
+}
+
+.row-status-icon svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+
+/* Подсказка «поставь меня»: двойная галочка на неотмеченной строке,
+   видна только при наведении (контейнер table-row-right--hover) */
+.row-status-icon--hint {
+    color: #ffffff;
+}
 
 /* --- Заблокированные ячейки (режим просмотра и readonly-колонки) --- */
 .data-table tbody td.cell-disabled {

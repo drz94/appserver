@@ -37,7 +37,7 @@ def handle_errors(view_func):
             return view_func(request, *args, **kwargs)
         except EditorError as exc:
             return JsonResponse(
-                {"success": False, "error": exc.message},
+                {"success": False, "error": exc.message, **exc.payload},
                 status=exc.status,
             )
         except Exception:

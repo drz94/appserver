@@ -38,15 +38,15 @@ def build_relation_schemas(sources: Dict[str, Any]) -> Dict[str, Dict[str, Any]]
         # Состав прибора смешанный: компоненты И приборы (БЧЭ ← ОИУС)
         "device_relations": composition_relation_schema(
             title="Состав прибора",
-            empty_text="В состав прибора пока не добавлены компоненты или приборы.",
+            empty_text="Отсутствует",
             cat_options=sources.get("COMPOSITION_CATEGORY_CHOICES", []),
             subcat_options=sources.get("COMPOSITION_SUBCATEGORY_CHOICES", []),
             extra_columns=[QTY_COLUMN],
         ),
         # Компонент может входить только в приборы
         "component_relations": composition_relation_schema(
-            title="Применяемость",
-            empty_text="Компонент пока не применяется ни в одном приборе.",
+            title="Входимость",
+            empty_text="Отсутствует",
             cat_options=sources.get("DEVICE_CATEGORY_CHOICES", []),
             subcat_options=sources.get("DEVICE_SUBCATEGORY_CHOICES", []),
         ),

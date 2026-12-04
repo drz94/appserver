@@ -17,7 +17,7 @@
     <!-- Левая панель -->
     <div class="panel sidebar-panel">
         <div class="panel-header">
-            <span>Производство</span>
+            <span>Изделия</span>
             <div class="tree-tabs">
                 <button type="button" class="tree-tab active" data-tab="devices">Приборы</button>
                 <button type="button" class="tree-tab" data-tab="components">Компоненты</button>
@@ -36,9 +36,8 @@
         </div>
 
         <div class="main-panel-content">
-            <div id="welcomeMessage" class="welcome-message">
-                Здесь будут отображаться сопроводительные документы изделия.
-                Выберите прибор или компонент слева для начала работы.
+            <div id="welcomeMessage" class="welcome-message" {% if initial %}style="display: none;"{% endif %}>
+                Здесь будут отображаться сопроводительные документы изделия. Выберите прибор или компонент слева для начала работы.
             </div>
 
             <form id="deviceForm" style="display: none;">
@@ -61,16 +60,6 @@
                         <div id="pr-relations-table-wrap"></div>
                     </div>
                 </details>
-
-                <details open class="form-section" id="pr-parents-section" style="display:none">
-                    <summary class="form-section-header">
-                        <span id="pr-parents-title">Входит в состав</span>
-                    </summary>
-                    <div class="form-section-body">
-                        <div id="pr-parents-table-wrap"></div>
-                    </div>
-                </details>
-
             </form>
 
         </div>

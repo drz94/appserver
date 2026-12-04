@@ -59,6 +59,8 @@
                         JSON.stringify(node.lazy_params || {}),
                     );
                     const fullPath = `${parentPath}::${node.title}`;
+                    // Открытость переживает перерисовку (как у обычных веток)
+                    const lazyOpen = isSubcatOpen(fullPath) ? " open" : "";
                     // Прогресс по статусам: «2026 (0/1)», если сервер прислал
                     // by_status/total, а приложение передало doneStatuses
                     let title = node.title;
@@ -74,7 +76,7 @@
                         title = `${node.title} (${done}/${node.total})`;
                     }
                     return `
-                    <details class="tree-subcat tree-lazy"
+                    <details class="tree-subcat tree-lazy"${lazyOpen}
                              data-path="${escapeHtml(fullPath)}"
                              data-lazy-params="${params}"
                              data-loaded="false">
@@ -311,6 +313,12 @@
             if (!container || !treeData) return;
             container.innerHTML = buildHtml(treeData, objType, opts);
             bindToggleHandlers(container, opts.leavesUrl);
+            // Ленивые ветки, восстановленные открытыми (openState),
+            // приходят с «Загрузка...» — догружаем листья сами:
+            // toggle-событие при вставке innerHTML не срабатывает
+            container
+                .querySelectorAll("details.tree-lazy[open]")
+                .forEach((d) => loadLazyBranch(d, container.__leavesUrl));
         });
     }
     function highlight(type, id, opts) {
@@ -468,5 +476,6 @@
         filter,
         bindSelection,
         initAll,
+        loadLazy: loadLazyBranch,
     };
 })(window);

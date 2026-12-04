@@ -73,7 +73,9 @@
     "get_schema": "{% url 'passport_manager:get_schema' %}",
     "check_attachment_url": "{% url 'passport_manager:check_attachment_url' %}",
     "download_attachment": "{% url 'passport_manager:download_attachment' 0 %}",
-    "browse_attachments": "{% url 'passport_manager:browse_attachments' %}"
+    "browse_attachments": "{% url 'passport_manager:browse_attachments' %}",
+    "open_device": "{% url 'passport_manager:open_device' 0 %}",
+    "open_component": "{% url 'passport_manager:open_component' 0 %}"
 }
 </script>
 {% endblock %}
@@ -81,5 +83,6 @@
 {% block extra_js %}
     {{ devices_tree|json_script:"devices-tree" }}
     {{ component_tree|json_script:"component-tree" }}
+    {{ initial|json_script:"pm-initial" }}
 <script src="{% static 'passport_manager/js/passport_manager.js' %}"></script>
 {% endblock %}

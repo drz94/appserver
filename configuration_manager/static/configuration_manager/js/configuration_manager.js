@@ -63,15 +63,16 @@ document.addEventListener('DOMContentLoaded', function () {
         onDelete: handleDelete,
     });
 
-    window.createTree.bindSelection({
-        panelSelector: '.sidebar-panel',
+    // Стандартная обвязка дерева (main/js/editor-common.js); данные
+    // конфигураций уже на странице — ensureLoaded не нужен, а при
+    // несохранённых правках достаточно простого confirm (без сохранения).
+    window.editorCommon.bindTreeSelection({
+        actionsCtrl,
+        ensureLoaded: async () => true,
+        selectItem:   (type, id) => selectConfig(id, false),
         canLeave: async () => {
             if (!actionsCtrl.isEditMode) return true;
             return await window.createModal.confirm('Изменения не сохранены. Продолжить?');
-        },
-        onSelect: async (type, id) => {
-            selectConfig(id, false);
-            return true;
         },
     });
 
@@ -86,10 +87,7 @@ document.addEventListener('DOMContentLoaded', function () {
         currentConfigId = idStr;
         draftValues     = JSON.parse(JSON.stringify(data));
 
-        window.createTree.highlight('device', idStr, {
-            panelSelector: '.sidebar-panel',
-            scroll:        true,
-        });
+        window.editorCommon.highlightTreeNode('device', idStr);
 
         nodes.welcome.style.display = 'none';
         nodes.form.style.display    = 'block';
@@ -127,10 +125,7 @@ document.addEventListener('DOMContentLoaded', function () {
         configsData[currentConfigId] = JSON.parse(JSON.stringify(draftValues));
 
         renderTree(result.trees);
-        window.createTree.highlight('device', currentConfigId, {
-            panelSelector: '.sidebar-panel',
-            scroll:        false,
-        });
+        window.editorCommon.highlightTreeNode('device', currentConfigId, { scroll: false });
 
         actionsCtrl.setEditMode(false);
         await window.createModal.alert('Сохранено успешно!', 'Готово');

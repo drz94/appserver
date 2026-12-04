@@ -15,5 +15,8 @@ urlpatterns = [
     path("check-attachment/", views.check_attachment_url_api, name="check_attachment_url"),
     path("<int:attachment_id>/", views.download_attachment_view, name="download_attachment"),
     path("browse-attachments/", views.browse_attachments_api, name="browse_attachments"),
+    # Прямые ссылки на шаблоны (отражаются в адресной строке при выборе в дереве)
+    path("device/<int:template_id>/",    views.passport_manager_home, {"obj_type": "device"},    name="open_device"),
+    path("component/<int:template_id>/", views.passport_manager_home, {"obj_type": "component"}, name="open_component"),
 
 ]

@@ -448,113 +448,53 @@ def save_instance(body: Dict[str, Any]) -> Dict[str, Any]:
                 ]
                 if links_to_create:
                     AssemblyHistory.objects.bulk_create(links_to_create)
+            else:
+                # Сохранение входимости компонента (в какие приборы он установлен)
+                raw_rows = body.get("relations") or []
+                allowed_dev_tpl_ids = set(
+                    DeviceTemplateComponent.objects.filter(component=obj.template)
+                    .values_list("device_id", flat=True)
+                )
 
-            # ---------- Входимость (куда установлено изделие) ----------
-            # Редактируется с карточки изделия — те же AssemblyHistory,
-            # но записанные «с другой стороны» (device = родитель).
-            # Для прибора строки приходят в body["parent_relations"],
-            # для компонента — в body["relations"] (его таблица и есть входимость).
-            parent_rows = (
-                body.get("parent_relations") if obj_type == "device"
-                else body.get("relations")
-            )
-            if parent_rows is not None:
-                parsed_parents = []   # [(parent_device_id, status)]
-                seen_parents = set()
-
-                for r in parent_rows or []:
+                parsed_dev_links = []
+                seen_pairs = set()
+                for r in raw_rows:
                     if not isinstance(r, dict):
                         continue
-                    pid_raw = str(r.get("id") or "").strip()
-                    if not pid_raw.isdigit():
+                    dev_id_str = str(r.get("id") or "").strip()
+                    if not dev_id_str.isdigit():
                         continue
-                    pid = int(pid_raw)
-                    st = r.get("status") if r.get("status") in valid_statuses else AssemblyHistory.STATUS_INSTALLED
+                    dev_id = int(dev_id_str)
+                    status = r.get("status") if r.get("status") in valid_statuses else AssemblyHistory.STATUS_INSTALLED
 
-                    pair = (pid, st)
-                    if pair in seen_parents:
-                        raise ValidationError(
-                            f"«{r.get('label') or f'ID {pid}'}» добавлен во входимость дважды "
-                            f"со статусом «{status_labels.get(st, st)}». "
-                            "Измените статус одной из строк или удалите дубль."
-                        )
-                    seen_parents.add(pair)
-                    parsed_parents.append((pid, st))
+                    if (dev_id, status) in seen_pairs:
+                        raise ValidationError("Дублирование прибора с одинаковым статусом в таблице входимости")
+                    seen_pairs.add((dev_id, status))
+                    parsed_dev_links.append((dev_id, status))
 
-                parent_map = {
+                dev_map = {
                     d.id: d for d in DeviceInstance.objects
-                    .select_related("template").filter(id__in=[p for p, _ in parsed_parents])
+                    .select_related("template").filter(id__in=[i for i, _ in parsed_dev_links])
                 }
 
-                # Допустимые родители и лимиты количества — по шаблону текущего изделия
-                if obj_type == "component":
-                    parent_qty = {
-                        link.device_id: link.qty
-                        for link in DeviceTemplateComponent.objects.filter(component=obj.template)
-                    }
-                else:
-                    parent_qty = {
-                        link.parent_id: link.qty
-                        for link in DeviceTemplateSubdevice.objects.filter(subdevice=obj.template)
-                    }
+                installed_dev_ids = []
+                for dev_id, status in parsed_dev_links:
+                    dev = dev_map.get(dev_id)
+                    if not dev:
+                        raise ValidationError(f"Прибор с ID {dev_id} не найден")
+                    if dev.template_id not in allowed_dev_tpl_ids:
+                        raise ValidationError("Этот компонент не входит в состав выбранного прибора по шаблону")
+                    if status == AssemblyHistory.STATUS_INSTALLED:
+                        installed_dev_ids.append(dev_id)
 
-                installed_parents = 0
-                for pid, st in parsed_parents:
-                    parent = parent_map.get(pid)
-                    if parent is None:
-                        raise ValidationError(
-                            f"Во входимости есть прибор с ID {pid}, которого нет в базе"
-                        )
-                    if pid == obj.id:
-                        raise ValidationError("Прибор не может быть установлен сам в себя")
+                if len(installed_dev_ids) > 1:
+                    raise ValidationError("Компонент не может быть одновременно установлен в несколько приборов")
 
-                    allowed_qty = parent_qty.get(parent.template_id)
-                    if allowed_qty is None:
-                        tpl_name = parent.template.short_name or parent.template.designation
-                        raise ValidationError(
-                            f"По шаблону в прибор «{tpl_name}» текущее изделие не входит"
-                        )
-
-                    if st == AssemblyHistory.STATUS_INSTALLED:
-                        installed_parents += 1
-                        # Лимит с учётом уже установленных в этот прибор изделий того же типа
-                        if obj_type == "component":
-                            already = AssemblyHistory.objects.filter(
-                                device_id=pid,
-                                status=AssemblyHistory.STATUS_INSTALLED,
-                                component__template_id=obj.template_id,
-                            ).exclude(component=obj).count()
-                        else:
-                            already = AssemblyHistory.objects.filter(
-                                device_id=pid,
-                                status=AssemblyHistory.STATUS_INSTALLED,
-                                subdevice__template_id=obj.template_id,
-                            ).exclude(subdevice=obj).count()
-                        if already + 1 > allowed_qty:
-                            tpl_name = parent.template.short_name or parent.template.designation
-                            raise ValidationError(
-                                f"По шаблону в «{tpl_name} зав. №{parent.serial_number}» входит "
-                                f"не более {allowed_qty} шт. таких изделий"
-                            )
-
-                if installed_parents > 1:
-                    raise ValidationError(
-                        "Изделие не может быть со статусом «Установлен» "
-                        "в нескольких приборах одновременно"
-                    )
-
-                # Перезаписываем входимость изделия
-                if obj_type == "component":
-                    AssemblyHistory.objects.filter(component=obj).delete()
+                obj.device_links.all().delete()
+                if parsed_dev_links:
                     AssemblyHistory.objects.bulk_create([
-                        AssemblyHistory(device_id=pid, component=obj, status=st)
-                        for pid, st in parsed_parents
-                    ])
-                else:
-                    AssemblyHistory.objects.filter(subdevice=obj).delete()
-                    AssemblyHistory.objects.bulk_create([
-                        AssemblyHistory(device_id=pid, subdevice=obj, status=st)
-                        for pid, st in parsed_parents
+                        AssemblyHistory(device_id=dev_id, component=obj, status=st)
+                        for dev_id, st in parsed_dev_links
                     ])
 
             updated_tables = extract_instance_tables(obj, passport, tables_spec)

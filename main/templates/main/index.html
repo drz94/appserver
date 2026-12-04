@@ -12,5 +12,44 @@
 {% endblock %}
 
 {% block body %}
+{% csrf_token %}
 
+<div class="panels">
+    <!-- Левая панель -->
+    <div class="panel sidebar-panel">
+        <div class="panel-header">
+            <span>Изделия</span>
+            <div class="tree-tabs">
+                <button type="button" class="tree-tab active" data-tab="devices">Приборы</button>
+                <button type="button" class="tree-tab" data-tab="components">Компоненты</button>
+            </div>
+        </div>
+
+        <div id="tab-devices" class="tree-panel active"></div>
+        <div id="tab-components" class="tree-panel"></div>
+    </div>
+
+    <!-- Правая панель -->
+    <div class="panel main-panel">
+        <div class="panel-header" id="device-config-form-title">
+            Начало работы
+            {% include 'main/action_buttons_block.html' %}
+        </div>
+
+        <div class="main-panel-content">
+            <div id="welcomeMessage" class="welcome-message" {% if initial %}style="display: none;"{% endif %}>
+                Здесь будут отображаться изделия из журнала приборов.
+            </div>
+
+        </div>
+    </div>
+</div>
+
+
+
+{% endblock %}
+
+{% block extra_js %}
+    {{ devices_tree|json_script:"devices-tree" }}
+    {{ component_tree|json_script:"component-tree" }}
 {% endblock %}

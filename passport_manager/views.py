@@ -7,14 +7,19 @@ from core_editor.http import handle_errors, json_body
 from passport_manager.services import passport_service, selectors, tree, attachments
 
 
-def passport_manager_home(request):
-    """Главная страница редактора паспортов."""
+def passport_manager_home(request, template_id=None, obj_type=None):
+    """Главная страница редактора паспортов.
+
+    template_id/obj_type приходят из прямой ссылки (/passports/device/12/) —
+    JS по ним выберет изделие в дереве после загрузки страницы.
+    """
     trees = tree.get_trees_data()
     context = {
         "title": "Паспорта",
         "header": "Редактор шаблонов паспортов",
         "devices_tree": trees["devices_tree"],
         "component_tree": trees["component_tree"],
+        "initial": {"type": obj_type, "id": template_id} if template_id else None,
         "version": "2.0",
     }
     return render(request, "passport_manager/passport_manager_home.html", context)

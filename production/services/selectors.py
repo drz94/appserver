@@ -69,7 +69,7 @@ def build_relation_schemas(sources: Dict[str, Any]) -> Dict[str, Dict[str, Any]]
     # Объединение одинаковых категорий (rowspan) в режиме просмотра,
     # как в конструкторской документации. Флаги ставим напрямую в ui,
     # а не через kwargs билдера — так не зависим от версии core_editor.
-    device_relations["ui"]["mergeByKey"] = "category"
+    device_relations["ui"]["mergeByKey"] = "category_display"
     device_relations["ui"]["mergeColumns"] = ["category"]
 
     # Входимость редактируется с карточки изделия (компонент → прибор,
@@ -82,26 +82,13 @@ def build_relation_schemas(sources: Dict[str, Any]) -> Dict[str, Dict[str, Any]]
         extra_columns=STATUS_EXTRA_COL,
         allowDuplicates=True,
     )
-    component_relations["ui"]["mergeByKey"] = "category"
+    component_relations["ui"]["mergeByKey"] = "category_display"
     component_relations["ui"]["mergeColumns"] = ["category"]
-
-    device_parent_relations = composition_relation_schema(
-        title="Входит в состав",
-        empty_text="Прибор пока не установлен ни в один прибор.",
-        cat_options=sources.get("INSTANCE_DEVICE_CATEGORY_CHOICES", []),
-        subcat_options=sources.get("INSTANCE_DEVICE_SUBCATEGORY_CHOICES", []),
-        extra_columns=STATUS_EXTRA_COL,
-        allowDuplicates=True,
-    )
-    device_parent_relations["ui"]["mergeByKey"] = "category"
-    device_parent_relations["ui"]["mergeColumns"] = ["category"]
 
     return {
         "device_relations": device_relations,
         # Компонент: в какие приборы установлен
         "component_relations": component_relations,
-        # Прибор: в какие приборы установлен сам
-        "device_parent_relations": device_parent_relations,
     }
 
 
@@ -284,6 +271,9 @@ def get_instance_details(
         if not f.get("create_only")
     ])
     values = extract_values(fields, obj, related_obj=tpl, related_target="template")
+    # Поле template_id — create_only, в fields его нет, но клиенту оно нужно,
+    # чтобы раскрывать дерево к изделию (revealInTree ищет ветку по шаблону)
+    values["template_id"] = obj.template_id
 
     tables_spec   = production_tables_schema(obj_type)
     table_schemas = {
@@ -315,32 +305,6 @@ def get_instance_details(
             (r.get("subcategory_display") or "").lower(),
             (r.get("label") or "").lower(),
         ))
-
-        # Куда установлен сам прибор (отдельная секция, редактируемая)
-        parent_relations = [
-            _serialize_instance_row(link.device, link.status, "device")
-            for link in obj.installed_in_links.select_related("device__template").order_by("id")
-        ]
-        # Сортировка как у состава — объединение категорий на фронте
-        # работает по соседним строкам
-        parent_relations.sort(key=lambda r: (
-            (r.get("category_display") or "").lower(),
-            (r.get("subcategory_display") or "").lower(),
-            (r.get("label") or "").lower(),
-        ))
-
-        # Кандидаты в родители: приборы, чей шаблон включает шаблон этого прибора
-        parent_tpl_ids = DeviceTemplateSubdevice.objects.filter(
-            subdevice=obj.template,
-        ).values_list("parent_id", flat=True)
-        available_parent_relations = [
-            _serialize_instance_row(d, kind="device")
-            for d in DeviceInstance.objects
-                .select_related("template")
-                .filter(template_id__in=parent_tpl_ids)
-                .exclude(id=obj.id)
-                .order_by("template__category", "template__short_name", "serial_number")
-        ]
 
         comp_tpl_ids = list(obj.template.components.values_list("id", flat=True))
         sub_tpl_ids  = list(obj.template.subdevices.values_list("id", flat=True))
@@ -388,7 +352,7 @@ def get_instance_details(
         )
         # Объединение категорий (rowspan) — как в build_relation_schemas;
         # здесь схема пересобирается, поэтому флаги ставим заново
-        device_schema["ui"]["mergeByKey"] = "category"
+        device_schema["ui"]["mergeByKey"] = "category_display"
         device_schema["ui"]["mergeColumns"] = ["category"]
         table_schemas["device_relations"] = device_schema
     else:
@@ -402,8 +366,6 @@ def get_instance_details(
             (r.get("subcategory_display") or "").lower(),
             (r.get("label") or "").lower(),
         ))
-        parent_relations = []
-        available_parent_relations = []
 
         # Кандидаты в родители: приборы, чей шаблон включает шаблон этого компонента
         parent_tpl_ids = DeviceTemplateComponent.objects.filter(
@@ -426,9 +388,7 @@ def get_instance_details(
         "tables":               extract_instance_tables(obj, passport, tables_spec),
         "table_schemas":        table_schemas,
         "relations":            relations,
-        "parent_relations":     parent_relations,
         "available_relations":  available_relations,
-        "available_parent_relations": available_parent_relations,
         "relations_schema_key": relations_key,
         "sources":              sources,
     }

@@ -30,11 +30,8 @@
     --color-disabled-row-text: #333333;
 
     --color-table-border: #c8d5e4;
-    
-    /* Бледные статусные фоны — производные от кнопочных цветов,
-       чтобы оттенки не расходились (запасной вариант для старых
-       браузеров: #d1f4e0 / #fad8d4) */
-    --pale-green:  color-mix(in srgb, var(--color-btn-save) 22%, #ffffff);
+
+    --pale-green:  #2ecc71;
     --pale-yellow: #fff9c4;
-    --pale-red:    color-mix(in srgb, var(--color-btn-delete) 22%, #ffffff);
+    --pale-red:    #e74c3c;
 }

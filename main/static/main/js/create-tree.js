@@ -442,7 +442,9 @@
     }
     function initAll(options = {}) {
         bindTabs(options.tabs);
-        bindTreeSearch(options.search);
+        // search: false — поиск на этой странице обрабатывает само приложение
+        // (например, главная фильтрует карточки, не трогая дерево)
+        if (options.search !== false) bindTreeSearch(options.search);
     }
     function bindSelection({
         panelSelector = ".sidebar-panel",

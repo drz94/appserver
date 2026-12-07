@@ -13,8 +13,8 @@ def _item_title(obj: Any) -> str:
 
 
 def _sort_key(obj: Any) -> Tuple[str, str, str, str]:
-    cat = obj.get_category_display() or "ЯЯЯ"
-    subcat = obj.get_subcategory_display() or "ЯЯЯ"
+    cat = obj.get_category_display() or "Без категории"
+    subcat = obj.get_subcategory_display() or "Без подкатегории"
     name = (obj.short_name or obj.designation or "").lower()
     designation = (obj.designation or "").lower()
     return (cat, subcat, name, designation)

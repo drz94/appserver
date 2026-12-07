@@ -16,9 +16,16 @@ from passport_manager.constants import (
     DEVICE_SUBCATEGORIES_BY_CATEGORY,
     DEVICE_SUBCATEGORY_CHOICES,
 )
-from passport_manager.models import DeviceTemplateComponent, DeviceTemplateSubdevice
+from django.urls import reverse
+
+from passport_manager.models import (
+    ComponentTemplate,
+    DeviceTemplate,
+    DeviceTemplateComponent,
+    DeviceTemplateSubdevice,
+)
 from production.form_schema import component_instance_fields, device_instance_fields
-from production.models import ComponentInstance, DeviceInstance
+from production.models import ComponentInstance, DeviceInstance, PassportRow
 from production.services.sources import get_sources
 from production.table_schema import production_tables_schema
 
@@ -69,7 +76,7 @@ def build_relation_schemas(sources: Dict[str, Any]) -> Dict[str, Dict[str, Any]]
     # Объединение одинаковых категорий (rowspan) в режиме просмотра,
     # как в конструкторской документации. Флаги ставим напрямую в ui,
     # а не через kwargs билдера — так не зависим от версии core_editor.
-    device_relations["ui"]["mergeByKey"] = "category_display"
+    device_relations["ui"]["mergeByKey"] = "category"
     device_relations["ui"]["mergeColumns"] = ["category"]
 
     # Входимость редактируется с карточки изделия (компонент → прибор,
@@ -82,13 +89,26 @@ def build_relation_schemas(sources: Dict[str, Any]) -> Dict[str, Dict[str, Any]]
         extra_columns=STATUS_EXTRA_COL,
         allowDuplicates=True,
     )
-    component_relations["ui"]["mergeByKey"] = "category_display"
+    component_relations["ui"]["mergeByKey"] = "category"
     component_relations["ui"]["mergeColumns"] = ["category"]
+
+    device_parent_relations = composition_relation_schema(
+        title="Входит в состав",
+        empty_text="Прибор пока не установлен ни в один прибор.",
+        cat_options=sources.get("INSTANCE_DEVICE_CATEGORY_CHOICES", []),
+        subcat_options=sources.get("INSTANCE_DEVICE_SUBCATEGORY_CHOICES", []),
+        extra_columns=STATUS_EXTRA_COL,
+        allowDuplicates=True,
+    )
+    device_parent_relations["ui"]["mergeByKey"] = "category"
+    device_parent_relations["ui"]["mergeColumns"] = ["category"]
 
     return {
         "device_relations": device_relations,
         # Компонент: в какие приборы установлен
         "component_relations": component_relations,
+        # Прибор: в какие приборы установлен сам
+        "device_parent_relations": device_parent_relations,
     }
 
 
@@ -306,6 +326,32 @@ def get_instance_details(
             (r.get("label") or "").lower(),
         ))
 
+        # Куда установлен сам прибор (отдельная секция, редактируемая)
+        parent_relations = [
+            _serialize_instance_row(link.device, link.status, "device")
+            for link in obj.installed_in_links.select_related("device__template").order_by("id")
+        ]
+        # Сортировка как у состава — объединение категорий на фронте
+        # работает по соседним строкам
+        parent_relations.sort(key=lambda r: (
+            (r.get("category_display") or "").lower(),
+            (r.get("subcategory_display") or "").lower(),
+            (r.get("label") or "").lower(),
+        ))
+
+        # Кандидаты в родители: приборы, чей шаблон включает шаблон этого прибора
+        parent_tpl_ids = DeviceTemplateSubdevice.objects.filter(
+            subdevice=obj.template,
+        ).values_list("parent_id", flat=True)
+        available_parent_relations = [
+            _serialize_instance_row(d, kind="device")
+            for d in DeviceInstance.objects
+                .select_related("template")
+                .filter(template_id__in=parent_tpl_ids)
+                .exclude(id=obj.id)
+                .order_by("template__category", "template__short_name", "serial_number")
+        ]
+
         comp_tpl_ids = list(obj.template.components.values_list("id", flat=True))
         sub_tpl_ids  = list(obj.template.subdevices.values_list("id", flat=True))
 
@@ -352,7 +398,7 @@ def get_instance_details(
         )
         # Объединение категорий (rowspan) — как в build_relation_schemas;
         # здесь схема пересобирается, поэтому флаги ставим заново
-        device_schema["ui"]["mergeByKey"] = "category_display"
+        device_schema["ui"]["mergeByKey"] = "category"
         device_schema["ui"]["mergeColumns"] = ["category"]
         table_schemas["device_relations"] = device_schema
     else:
@@ -366,6 +412,8 @@ def get_instance_details(
             (r.get("subcategory_display") or "").lower(),
             (r.get("label") or "").lower(),
         ))
+        parent_relations = []
+        available_parent_relations = []
 
         # Кандидаты в родители: приборы, чей шаблон включает шаблон этого компонента
         parent_tpl_ids = DeviceTemplateComponent.objects.filter(
@@ -388,7 +436,116 @@ def get_instance_details(
         "tables":               extract_instance_tables(obj, passport, tables_spec),
         "table_schemas":        table_schemas,
         "relations":            relations,
+        "parent_relations":     parent_relations,
         "available_relations":  available_relations,
+        "available_parent_relations": available_parent_relations,
         "relations_schema_key": relations_key,
         "sources":              sources,
+    }# ---------------------------------------------------------------------------
+# Главная страница (дашборд)
+# ---------------------------------------------------------------------------
+
+def get_instance_cards(obj_type: str, template_id: int, year: str) -> Dict[str, Any]:
+    """Карточки экземпляров шаблона за год: серийник, статус, дата смены статуса.
+
+    Сортировка — по дате последнего изменения статуса (свежие сверху);
+    для записей без status_changed_at (созданы до появления поля) — updated_at.
+    """
+    if obj_type == "device":
+        model, tpl_model, url_name = DeviceInstance, DeviceTemplate, "production:open_device"
+    elif obj_type == "component":
+        model, tpl_model, url_name = ComponentInstance, ComponentTemplate, "production:open_component"
+    else:
+        raise ValidationError("Неизвестный тип изделия")
+
+    tpl = tpl_model.objects.filter(id=template_id).first()
+    if not tpl:
+        raise NotFoundError("Шаблон не найден")
+
+    qs = model.objects.filter(template_id=tpl.id)
+    if year and year != "none":
+        qs = qs.filter(created_at__year=int(year))
+
+    items = list(qs.only(
+        "id", "serial_number", "status", "created_at", "updated_at", "status_changed_at",
+    ))
+
+    # Последняя отмеченная (is_ok) операция каждого экземпляра —
+    # самая дальняя по маршруту строка паспорта (макс. № п/п среди выполненных)
+    def _op_order_key(value):
+        try:
+            return (0, int(str(value).strip()))
+        except ValueError:
+            return (1, str(value))
+
+    last_op: Dict[Any, str] = {}
+    if items:
+        op_rows = (
+            PassportRow.objects
+            .filter(is_ok=True, **{f"{obj_type}_id__in": [it.id for it in items]})
+            .values_list(f"{obj_type}_id", "order", "operation")
+        )
+        best: Dict[Any, Any] = {}
+        for inst_id, order, operation in op_rows:
+            key = _op_order_key(order)
+            if inst_id not in best or key > best[inst_id]:
+                best[inst_id] = key
+                last_op[inst_id] = operation
+    items.sort(
+        key=lambda o: (o.status_changed_at or o.updated_at or o.created_at),
+        reverse=True,
+    )
+
+    # Счётчики для заголовка панели: Н — неисправные, Р — на регулировке, С — сдано
+    stats = {"broken": 0, "testing": 0, "stored": 0}
+    cards = []
+    for it in items:
+        if it.status in stats:
+            stats[it.status] += 1
+        changed = it.status_changed_at or it.updated_at or it.created_at
+        cards.append({
+            "id":                it.id,
+            "serial_number":     it.serial_number,
+            "status":            it.status,
+            "status_display":    it.get_status_display(),
+            "status_changed_at": changed.strftime("%d.%m.%Y") if changed else "",
+            "last_operation":    last_op.get(it.id, ""),
+            "url":               reverse(url_name, args=[it.id]),
+        })
+
+    return {
+        "type_title": tpl.short_name or tpl.designation,
+        "year":       year or "none",
+        "stats":      stats,
+        "cards":      cards,
+    }
+
+
+def get_instance_preview(device_id=None, component_id=None) -> Dict[str, Any]:
+    """Лёгкая карточка-превью одного экземпляра (без таблиц и связей)."""
+    if device_id:
+        obj = DeviceInstance.objects.select_related("template").filter(id=device_id).first()
+        obj_type = "device"
+    elif component_id:
+        obj = ComponentInstance.objects.select_related("template").filter(id=component_id).first()
+        obj_type = "component"
+    else:
+        raise ValidationError("Не передан id изделия")
+    if not obj:
+        raise NotFoundError("Изделие не найдено")
+
+    tpl = obj.template
+    changed = obj.status_changed_at or obj.updated_at or obj.created_at
+    return {
+        "id":                 obj.id,
+        "panel_title":        _panel_title(obj, obj_type),
+        "serial_number":      obj.serial_number,
+        "status":             obj.status,
+        "status_display":     obj.get_status_display(),
+        "status_changed_at":  changed.strftime("%d.%m.%Y") if changed else "",
+        "category_display":   tpl.get_category_display(),
+        "subcategory_display": tpl.get_subcategory_display(),
+        "designation":        tpl.designation,
+        "created_at":         obj.created_at.strftime("%d.%m.%Y") if obj.created_at else "",
+        "production_url":     reverse(f"production:open_{obj_type}", args=[obj.id]),
     }

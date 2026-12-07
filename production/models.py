@@ -2,12 +2,27 @@
 
 from django.db import models
 from django import forms
+from django.utils import timezone
 from staff.models import Employee
 from passport_manager.models import ModelChoiceCharField
 from production.constants import DEVICE_STATUS_CHOICES
 from passport_manager.constants import DOC_TYPE_CHOICES
 
         
+def _track_status_change(obj):
+    """Обновляет status_changed_at при смене статуса (и при создании)."""
+    if obj.pk:
+        old_status = (
+            type(obj).objects.filter(pk=obj.pk)
+            .values_list("status", flat=True)
+            .first()
+        )
+        if old_status is not None and old_status != obj.status:
+            obj.status_changed_at = timezone.now()
+    elif obj.status_changed_at is None:
+        obj.status_changed_at = timezone.now()
+
+
 class ComponentInstance(models.Model):
     """Реальная составная часть прибора."""
 
@@ -25,11 +40,18 @@ class ComponentInstance(models.Model):
     )
     created_at = models.DateTimeField("Дата начала сборки", auto_now_add=True)
     updated_at = models.DateTimeField("Дата последнего изменения", auto_now=True)
+    status_changed_at = models.DateTimeField(
+        "Дата изменения статуса", null=True, blank=True
+    )
 
     class Meta:
         verbose_name = "Производство: Компонент"
         verbose_name_plural = "Производство: Компоненты"
         unique_together = [("template", "serial_number")]
+
+    def save(self, *args, **kwargs):
+        _track_status_change(self)
+        super().save(*args, **kwargs)
 
     def __str__(self):
         name = self.template.short_name or self.template.designation
@@ -125,11 +147,18 @@ class DeviceInstance(models.Model):
         default=dict,
         blank=True,
     )
+    status_changed_at = models.DateTimeField(
+        "Дата изменения статуса", null=True, blank=True
+    )
 
     class Meta:
         verbose_name = "Производство: Прибор"
         verbose_name_plural = "Производство: Приборы"
         unique_together = [("template", "serial_number")]
+
+    def save(self, *args, **kwargs):
+        _track_status_change(self)
+        super().save(*args, **kwargs)
 
     def __str__(self):
         name = self.template.short_name or self.template.designation

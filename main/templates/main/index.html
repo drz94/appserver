@@ -1,4 +1,5 @@
 {% extends 'main/layout.html' %}
+{% load static %}
 {% block title %}
     {{ title }}
 {% endblock %}
@@ -15,7 +16,6 @@
 {% csrf_token %}
 
 <div class="panels">
-    <!-- Левая панель -->
     <div class="panel sidebar-panel">
         <div class="panel-header">
             <span>Изделия</span>
@@ -24,32 +24,36 @@
                 <button type="button" class="tree-tab" data-tab="components">Компоненты</button>
             </div>
         </div>
-
         <div id="tab-devices" class="tree-panel active"></div>
         <div id="tab-components" class="tree-panel"></div>
     </div>
 
-    <!-- Правая панель -->
     <div class="panel main-panel">
-        <div class="panel-header" id="device-config-form-title">
-            Начало работы
-            {% include 'main/action_buttons_block.html' %}
+        <div class="panel-header">
+            <span id="device-config-form-title">Начало работы</span>
+            <select id="operationFilter" class="operation-filter" hidden>
+                <option value="">Все операции</option>
+                {% for op in operation_names %}<option value="{{ op }}">{{ op }}</option>{% endfor %}
+            </select>
         </div>
-
         <div class="main-panel-content">
-            <div id="welcomeMessage" class="welcome-message" {% if initial %}style="display: none;"{% endif %}>
-                Здесь будут отображаться изделия из журнала приборов.
+            <div id="welcomeMessage" class="welcome-message">
+                Выберите тип изделия слева — справа появятся его экземпляры.
             </div>
-
+            <div id="main-cards" style="display:none;"></div>
         </div>
     </div>
 </div>
 
-
-
+<script id="main-urls" type="application/json">
+{
+    "cards": "{% url 'main:production_cards' %}"
+}
+</script>
 {% endblock %}
 
 {% block extra_js %}
     {{ devices_tree|json_script:"devices-tree" }}
     {{ component_tree|json_script:"component-tree" }}
+    <script src="{% static 'main/js/main.js' %}"></script>
 {% endblock %}

@@ -3,8 +3,8 @@
 
 {% block title %}{{ title }}{% endblock %}
 {% block header_buttons %}
-    <button class="btn" id="addCompPassportBtn">+ Паспорт компонента</button>
     <button class="btn" id="addDevicePassportBtn">+ Паспорт прибора</button>
+    <button class="btn" id="addCompPassportBtn">+ Паспорт компонента</button>
 {% endblock %}
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'passport_manager/css/passport_manager.css' %}">
@@ -51,19 +51,18 @@
                 </div>
             </details>
 
-        <div id="pm-tables-container"></div>
-
-        <details open class="form-section">
-            <summary class="form-section-header">
-                <span id="pm-relations-title">Связи</span>
-            </summary>
-            <div class="form-section-body">
-                <div id="pm-relations-table-wrap"></div>
-            </div>
-        </details>
-            </div>
+            <details open class="form-section">
+                <summary class="form-section-header">
+                    <span id="pm-relations-title">Связи</span>
+                </summary>
+                <div class="form-section-body">
+                    <div id="pm-relations-table-wrap"></div>
+                </div>
+            </details>
+        </form>
         </div>
-
+    </div>
+</div>
 <script id="pm-urls" type="application/json">
 {
     "get_template": "{% url 'passport_manager:template_rows' %}",

@@ -177,4 +177,112 @@ def search_production_trees(query: str, limit: int = 100) -> Dict[str, Any]:
     return {
         "devices_tree": _build_filtered(DeviceInstance, "Ничего не найдено"),
         "component_tree": _build_filtered(ComponentInstance, "Ничего не найдено"),
+    }# ---------------------------------------------------------------------------
+# Дерево главной страницы (дашборд): Категория → Подкатегория → Год → Изделие.
+# Лист — это shortname шаблона с id "template_id:год": клик по нему
+# открывает карточки экземпляров (см. selectors.get_instance_cards).
+# ---------------------------------------------------------------------------
+
+def _build_dashboard_tree(
+    instance_model,
+    template_model,
+    obj_type: str,
+    empty_message: str,
+    qs_filter=None,
+) -> Dict[str, Any]:
+    """Строит дерево до уровня «год — shortname» (без экземпляров)."""
+    qs = instance_model.objects
+    if qs_filter is not None:
+        qs = qs.filter(qs_filter)
+
+    groups = list(
+        qs.annotate(year=ExtractYear("created_at"))
+        .values("template_id", "year")
+        .annotate(total=Count("id"))
+    )
+
+    tpl_ids = {g["template_id"] for g in groups}
+    templates = {t.id: t for t in template_model.objects.filter(id__in=tpl_ids)}
+
+    # cat -> subcat -> (year_sort, year_str) -> list of shortname-листьев
+    grouped: Dict[str, Dict[str, Dict[str, List[Dict[str, Any]]]]] = {}
+    for g in groups:
+        tpl = templates.get(g["template_id"])
+        if not tpl:
+            continue
+        cat = tpl.get_category_display() or "Без категории"
+        subcat = tpl.get_subcategory_display() or "Без подкатегории"
+        year_val = g["year"]
+        year_str = str(year_val) if year_val else "Год не указан"
+        short = tpl.short_name if tpl.short_name else tpl.designation
+
+        grouped.setdefault(cat, {}).setdefault(subcat, {}).setdefault(
+            (year_val or 0, year_str), []
+        ).append({
+            "type": "leaf",
+            "id": f"{tpl.id}:{year_val if year_val is not None else 'none'}",
+            "title": short,
+        })
+
+    if not grouped:
+        return {"type": "branch", "children": [], "empty_message": empty_message}
+
+    cat_nodes = []
+    for cat in sorted(grouped.keys()):
+        subcat_nodes = []
+        for subcat in sorted(grouped[cat].keys()):
+            year_nodes = []
+            # Годы: свежие сверху
+            for (_sort, year_str) in sorted(grouped[cat][subcat].keys(), reverse=True):
+                leaves = grouped[cat][subcat][(_sort, year_str)]
+                leaves.sort(key=lambda x: x["title"].lower())
+                year_nodes.append({
+                    "type": "branch",
+                    "title": year_str,
+                    "children": leaves,
+                })
+            subcat_nodes.append({
+                "type": "branch",
+                "title": subcat,
+                "children": year_nodes,
+            })
+        cat_nodes.append({
+            "type": "branch",
+            "title": cat,
+            "children": subcat_nodes,
+        })
+
+    return {"type": "branch", "children": cat_nodes, "empty_message": empty_message}
+
+
+def get_dashboard_trees_data() -> Dict[str, Any]:
+    """Оба дерева главной страницы для первичной загрузки."""
+    return {
+        "devices_tree": _build_dashboard_tree(
+            DeviceInstance, DeviceTemplate, "device", "Приборы не созданы"
+        ),
+        "component_tree": _build_dashboard_tree(
+            ComponentInstance, ComponentTemplate, "component", "Компоненты не созданы"
+        ),
+    }
+
+
+def search_dashboard_trees(query: str) -> Dict[str, Any]:
+    """Поиск по серийному номеру / названию / децимальному — то же дерево."""
+    q = (query or "").strip()
+    if not q:
+        return get_dashboard_trees_data()
+
+    flt = (
+        Q(serial_number__icontains=q)
+        | Q(template__short_name__icontains=q)
+        | Q(template__designation__icontains=q)
+    )
+    return {
+        "devices_tree": _build_dashboard_tree(
+            DeviceInstance, DeviceTemplate, "device", "Ничего не найдено", flt
+        ),
+        "component_tree": _build_dashboard_tree(
+            ComponentInstance, ComponentTemplate, "component", "Ничего не найдено", flt
+        ),
     }

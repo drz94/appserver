@@ -17,25 +17,19 @@
 
 <div class="panels">
     <div class="panel sidebar-panel">
-        <div class="panel-header">
-            <span>Изделия</span>
-            <div class="tree-tabs">
-                <button type="button" class="tree-tab active" data-tab="devices">Приборы</button>
-                <button type="button" class="tree-tab" data-tab="components">Компоненты</button>
-            </div>
-        </div>
-        <div id="tab-devices" class="tree-panel active"></div>
-        <div id="tab-components" class="tree-panel"></div>
-    </div>
+    {% include 'main/panel_header.html' with 
+    title="Изделия" 
+    extra_content='<div class="tree-tabs">
+        <button type="button" class="tree-tab active" data-tab="devices">Приборы</button>
+        <button type="button" class="tree-tab" data-tab="components">Компоненты</button>
+    </div>' 
+    dynamic_id="sidebar-tabs" %}
 
     <div class="panel main-panel">
-        <div class="panel-header">
-            <span id="device-config-form-title">Начало работы</span>
-            <select id="operationFilter" class="operation-filter" hidden>
-                <option value="">Все операции</option>
-                {% for op in operation_names %}<option value="{{ op }}">{{ op }}</option>{% endfor %}
-            </select>
-        </div>
+        {% include 'main/components/panel_header.html' with 
+            title="Начало работы" 
+            show_actions=True 
+            dynamic_id="main-panel-dynamic" %}
         <div class="main-panel-content">
             <div id="welcomeMessage" class="welcome-message">
                 Выберите тип изделия слева — справа появятся его экземпляры.

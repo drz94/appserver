@@ -1,0 +1,84 @@
+.panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    height: 44px;
+    font-size: var(--font-size-title-panel);
+    margin-bottom: 20px;
+    padding-bottom: 10px;
+    color: #fff;
+    border-bottom: 2px solid var(--accent-color);
+}
+
+.panel-header-title {
+    flex: 1;
+    min-width: 0;
+}
+
+.panel-header-actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-left: auto;
+}
+
+/* Контейнер для динамического контента (кнопки, выпадашки, фильтры) */
+.panel-header-dynamic {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-left: 12px;
+}
+
+.panel-header-dynamic:empty {
+    display: none;
+}
+
+/* Выпадающее меню */
+.panel-header-dropdown {
+    position: relative;
+}
+
+.panel-header-dropdown-toggle {
+    background: var(--primary-color);
+    color: #fff;
+    padding: 6px 12px;
+    border: var(--btn-border);
+    border-radius: var(--btn-radius);
+    font-size: var(--font-size-common);
+    cursor: pointer;
+    transition: 0.3s;
+}
+
+.panel-header-dropdown-toggle:hover {
+    box-shadow: 0 3px 10px var(--accent-color);
+}
+
+.panel-header-dropdown-menu {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    margin-top: 8px;
+    background: var(--secondary-lighter-color);
+    border: 1px solid var(--accent-color);
+    border-radius: 8px;
+    box-shadow: var(--common-shadow);
+    min-width: 180px;
+    z-index: 100;
+    display: none;
+}
+
+.panel-header-dropdown-menu.show {
+    display: block;
+}
+
+.panel-header-dropdown-item {
+    padding: 10px 16px;
+    color: #fff;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.panel-header-dropdown-item:hover {
+    background: var(--primary-color);
+}

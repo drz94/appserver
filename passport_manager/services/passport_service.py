@@ -214,7 +214,41 @@ def _get_or_create_passport(obj: Any) -> PassportTemplate:
     obj.save(update_fields=["passport_template"])
     return tpl
 
+def _natural_order_key(order_val: Any):
+    """Сортирует '1', '2', '10', '010', '10а' в естественном числовом порядке."""
+    s = str(order_val or "").strip()
+    m = re.match(r"^(\d+)(.*)$", s)
+    if m:
+        return (0, int(m.group(1)), m.group(2).lower())
+    return (1, 0, s.lower())
 
+
+def _fill_passport_orders(tables_payload: Dict[str, Any]) -> None:
+    """Проставляет order с шагом 1 только в строках, где он не задан вручную."""
+    rows = tables_payload.get("passport")
+    if not isinstance(rows, list):
+        return
+
+    # Находим максимальный числовой номер среди уже заполненных вручную строк
+    max_num = 0
+    for r in rows:
+        if not isinstance(r, dict):
+            continue
+        raw = str(r.get("order") or "").strip()
+        m = re.match(r"^(\d+)", raw)
+        if m:
+            max_num = max(max_num, int(m.group(1)))
+
+    # Заполняем пустые order по порядку с шагом 1
+    for r in rows:
+        if not isinstance(r, dict):
+            continue
+        has_data = str(r.get("operation") or "").strip() or str(r.get("content") or "").strip()
+        if not has_data:
+            continue
+        if not str(r.get("order") or "").strip():
+            max_num += 1
+            r["order"] = str(max_num)
 def _split_fields_by_target(fields: List[Dict[str, Any]]) -> Dict[str, List[Dict[str, Any]]]:
     """Разделяет схему на поля основной модели (self) и поля паспорта (PassportTemplate)."""
     main_fields: List[Dict[str, Any]] = []
@@ -313,11 +347,17 @@ def save_template(body: Dict[str, Any]) -> Dict[str, Any]:
             obj.save()
             tpl.save()
 
+            _fill_passport_orders(tables_payload)
+
             updated_tables = save_tables(
                 parent=tpl,
                 tables_payload=tables_payload,
                 tables_spec=passport_tables_schema(),
             )
+            if isinstance(updated_tables.get("passport"), list):
+                updated_tables["passport"].sort(
+                    key=lambda r: (_natural_order_key(r.get("order")), r.get("id") or 0)
+                )
 
             if obj_type == "device":
                 _save_device_composition(obj, relation_rows)

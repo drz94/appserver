@@ -122,7 +122,7 @@ class PassportTemplateRow(models.Model):
         related_name='rows',
         verbose_name="Шаблон",
     )
-    order     = models.CharField("№ оп.", default=1, max_length=4)
+    order = models.CharField("№ оп.", max_length=10, blank=True, default="")
     operation = models.CharField("Наименование операции", max_length=200)
     content   = models.CharField("Содержание операции", max_length=500, blank=True)
     norm      = models.CharField("Значение по документации", max_length=200, blank=True, default='Соотв')

@@ -146,7 +146,11 @@ def _build_panel_title(obj, obj_type: str) -> str:
     parts.append(base)
 
     return " ".join(p for p in parts if p)
-    
+
+
+def _natural_sort_key(s):
+    return [int(text) if text.isdigit() else text.lower()
+            for text in re.split(r'([0-9]+)', str(s or '').strip())]
 def get_template_details(device_id: Any = None, component_id: Any = None) -> Dict[str, Any]:
     if device_id:
         obj_type = "device"
@@ -189,6 +193,13 @@ def get_template_details(device_id: Any = None, component_id: Any = None) -> Dic
         **build_relation_schemas(sources),
     }
 
+
+    tables = extract_tables(tpl, tables_spec)
+    if "passport" in tables:
+        tables["passport"].sort(
+            key=lambda r: (_natural_sort_key(r.get("order")), r.get("id") or 0)
+        )
+
     return {
         "object_type": obj_type,
         "object_id": obj.id,
@@ -196,7 +207,7 @@ def get_template_details(device_id: Any = None, component_id: Any = None) -> Dic
         "panel_title": _build_panel_title(obj, obj_type),
         "fields": fields,
         "values": values,
-        "tables": extract_tables(tpl, tables_spec),
+        "tables": tables,
         "table_schemas": table_schemas,
         "relations": relations,
         "available_relations": available_relations,

@@ -166,7 +166,9 @@ def _attach_completion(parent: Any, spec: Dict[str, Any], rows: List[Dict[str, A
         if mark:
             row["completion"] = mark
 
-
+def _natural_sort_key(s):
+    return [int(text) if text.isdigit() else text.lower()
+            for text in re.split(r'([0-9]+)', str(s or '').strip())]
 def extract_instance_tables(
     obj: Any,
     passport: Any,
@@ -174,6 +176,7 @@ def extract_instance_tables(
 ) -> Dict[str, List[Dict[str, Any]]]:
     """Собирает таблицы из разных владельцев (рабочий паспорт, сам прибор, шаблон паспорта)."""
     tpl_passport = getattr(obj.template, "passport_template", None)
+
 
     owners_map = {
         "passport":          passport,
@@ -198,6 +201,11 @@ def extract_instance_tables(
             labels = dict(spec["model"]._meta.get_field(sort_field).choices or [])
             rows.sort(key=lambda r: (
                 str(labels.get(r.get(sort_field), "")).lower(),
+                r.get("id") or 0,
+            ))
+        elif spec["key"] == "passport" and rows:
+            rows.sort(key=lambda r: (
+                _natural_sort_key(r.get("order")),
                 r.get("id") or 0,
             ))
 
@@ -446,7 +454,9 @@ def get_instance_details(
     }# ---------------------------------------------------------------------------
 # Главная страница (дашборд)
 # ---------------------------------------------------------------------------
-
+def _natural_sort_key(s):
+    return [int(text) if text.isdigit() else text.lower()
+            for text in re.split(r'([0-9]+)', s or '')]
 def get_instance_cards(obj_type: str, template_id: int, year: str, sort_by: str = "serial") -> Dict[str, Any]:
     """Карточки экземпляров шаблона за год с поддержкой сортировки и прогресса."""
     if obj_type == "device":
@@ -467,14 +477,6 @@ def get_instance_cards(obj_type: str, template_id: int, year: str, sort_by: str 
     items = list(qs.only(
         "id", "serial_number", "status", "created_at", "updated_at", "status_changed_at",
     ))
-    def _natural_sort_key(s):
-        return [int(text) if text.isdigit() else text.lower()
-                for text in re.split(r'([0-9]+)', s or '')]
-    def _op_order_key(value):
-        try:
-            return (0, int(str(value).strip()))
-        except ValueError:
-            return (1, str(value))
 
     progress_data = {}
     last_op = {}
@@ -506,7 +508,7 @@ def get_instance_cards(obj_type: str, template_id: int, year: str, sort_by: str 
             inst_id = getattr(row, f"{obj_type}_id")
             completed[inst_id] = completed.get(inst_id, 0) + 1
 
-            key = _op_order_key(row.order)
+            key = _natural_sort_key(row.order)
             if inst_id not in best or key > best[inst_id]:
                 best[inst_id] = key
                 last_op[inst_id] = f"{row.operation} • {row.content}" if row.content else row.operation

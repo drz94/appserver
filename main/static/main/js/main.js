@@ -230,12 +230,13 @@ document.addEventListener("DOMContentLoaded", function () {
                 <div class="card-left">
                     <div class="card-type">${esc(data.type_title)}</div>
                     <div class="card-serial">${esc(c.serial_number)}</div>
-                    ${c.progress ? `<div class="card-progress">Выполнено: ${esc(c.progress)}</div>` : ""}
+                    <div class="card-status">${esc(c.status_display)}</div>
                 </div>
                 <div class="card-right">
-                    <div class="card-status">${esc(c.status_display)}</div>
-                    <div class="card-date">${c.executor_name ? `${esc(c.executor_name)} • ` : ''}${esc(c.status_changed_at)}</div>
+                    ${c.progress ? `<div class="card-progress">Выполнено: ${esc(c.progress)}</div>` : ""}
                     ${c.last_operation ? `<div class="card-ops">${esc(c.last_operation)}</div>` : ""}
+                    <div class="card-date">${c.executor_name ? `${esc(c.executor_name)} • ` : ''}${esc(c.status_changed_at)}</div>
+
                 </div>
             </a>`).join("") + `</div>`;
     }

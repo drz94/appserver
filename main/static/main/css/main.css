@@ -18,6 +18,7 @@ body {
     align-items: center;
     justify-content: flex-start;
     padding-top: 20px;
+    background-attachment: fixed;
 }
 
 .container {
@@ -43,7 +44,7 @@ body {
     padding: 25px 15px;
     background-color: var(--secondary-lighter-color);
     border-radius: 12px;
-    box-shadow: var(--common-shadow);
+    box-shadow: var(--panel-shadow);
     border: var(--common-border);
     text-shadow: 0 10px 10px rgba(0, 0, 0, 0.5);
 }
@@ -112,7 +113,7 @@ body {
     border-radius: 12px;
     padding: 20px;
     background-color: var(--secondary-lighter-color);
-    box-shadow: var(--common-shadow);
+    box-shadow: var(--panel-shadow);
     border: var(--common-border);
     min-width: 0;
 }

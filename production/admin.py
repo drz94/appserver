@@ -126,7 +126,7 @@ class ComponentInstanceAdmin(admin.ModelAdmin):
 
     def passport_progress(self, obj):
         p = obj.passports.first()
-        return p.progress if p else "—"
+        return p.progress if p else "-"
     passport_progress.short_description = "Выполнено операций"
 
 
@@ -144,5 +144,5 @@ class DeviceInstanceAdmin(admin.ModelAdmin):
 
     def passport_progress(self, obj):
         p = obj.passports.first()
-        return p.progress if p else "—"
+        return p.progress if p else "-"
     passport_progress.short_description = "Выполнено операций"

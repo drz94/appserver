@@ -1,22 +1,18 @@
-/* ==========================================================================
-   Карточки экземпляров на главной странице (дашборд).
-   ========================================================================== */
-
 .instance-cards {
     display: flex;
     flex-direction: column;
-    padding: 15px;
-    gap: 10px;
-    overflow-y: auto;
-}
 
+    gap: 10px;
+
+}
 .instance-card {
-    display: flex;
-    justify-content: space-between;
+    display: grid;
+    grid-template-columns: minmax(140px, 1fr) minmax(0, 1fr) minmax(200px, 1.5fr);
     align-items: center;
+    gap: 16px;
     padding: 10px 14px;
-    border: 1px solid var(--accent-color);
-    border-left: 4px solid var(--accent-color);
+    border: 2px solid var(--accent-color);
+    border-left: 6px solid var(--accent-color);
     border-radius: var(--btn-radius);
     color: var(--primary-color);
     text-decoration: none;
@@ -26,11 +22,42 @@
     box-shadow: 0 5px 10px var(--accent-color);
 }
 
-.instance-card .card-left {
+/* Все три колонки обязаны иметь min-width: 0, иначе Grid не обрежет длинный текст */
+.instance-card .card-left,
+.instance-card .card-center,
+.instance-card .card-right {
     display: flex;
     flex-direction: column;
     gap: 2px;
     min-width: 0;
+}
+
+.instance-card .card-left {
+    align-items: flex-start;
+    text-align: left;
+}
+
+.instance-card .card-center {
+    align-items: center;
+    text-align: center;
+}
+
+.instance-card .card-right {
+    align-items: flex-end;
+    text-align: right;
+}
+
+/* Единое правило обрезки многоточием для любой строки внутри карточки */
+.instance-card .card-type,
+.instance-card .card-serial,
+.instance-card .card-progress,
+.instance-card .card-status,
+.instance-card .card-date,
+.instance-card .card-ops {
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .instance-card .card-type {
@@ -39,25 +66,18 @@
 
 .instance-card .card-serial {
     font-size: 18px;
-    font-weight: 600;
-}
-
-.instance-card .card-right {
-    text-align: right;
-    flex-shrink: 0;
+    font-weight: bold;
 }
 
 .instance-card .card-status {
-    font-weight: 600;
+    font-size: 18px;
+    font-weight: bold;
+    margin-bottom: 4px;
 }
 
-.instance-card .card-date {
-    color: var(--secondary-lighter-color);
-}
-
+.instance-card .card-date,
 .instance-card .card-ops {
     color: var(--secondary-lighter-color);
-    margin-top: 4px;
 }
 
 .instance-card .card-progress {
@@ -71,5 +91,3 @@
 .instance-card.status-testing     { background: var(--pale-yellow); }
 .instance-card.status-stored      { background: var(--pale-green); }
 .instance-card.status-broken      { background: var(--pale-red); }
-
-

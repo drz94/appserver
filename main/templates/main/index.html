@@ -11,7 +11,13 @@
     <a href="{% url 'configuration_manager:home' %}" class="btn">Произвести расчёт с локального ПК</a>
 
 {% endblock %}
-
+{% block extra_css %}
+<style>
+    :root {
+        --background-color: linear-gradient(180deg, var(--primary-color),var(--secondary-lighter-color) );
+    }
+</style>
+{% endblock %}
 {% block body %}
 {% csrf_token %}
 
@@ -29,7 +35,7 @@
         {% include 'main/panel_header.html' with title="Начало работы" title_id="device-config-form-title" dynamic_id="main-panel-dynamic" show_actions=False %}
         <div class="main-panel-content">
             <div id="welcomeMessage" class="welcome-message">
-                Выберите тип изделия слева — справа появятся его экземпляры.
+                Выберите тип изделия слева - справа появятся заводские номера изготовленных изделий этого типа.
             </div>
             <div id="main-cards" style="display:none;"></div>
         </div>

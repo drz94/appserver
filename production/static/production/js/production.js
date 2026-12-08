@@ -382,75 +382,40 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    function renderDynamicTables() {
-        const schemas = payload.table_schemas || {};
-
-        for (const [key, schema] of Object.entries(schemas)) {
-            if (RELATION_SCHEMA_KEYS.has(key)) continue;
-
-            const wrap = window.editorCommon.resolveTableSection(
-                nodes.form, nodes.tablesContainer, key, schema.title || key
-            );
-            if (!wrap) continue;
-
-            if (!Array.isArray(payload.tables[key])) {
-                payload.tables[key] = [];
-            }
-
-            const items = payload.tables[key];
-            const ui    = schema.ui || {};
-
-            // Справочники для каскадов в ячейках (requireParentKeys/source_map):
-            // employees_by_role — ФИО по коду должности из role_<код> списков
-            const src = payload.sources || {};
-            const employeesByRole = {};
-            for (const [k, v] of Object.entries(src)) {
-                if (k.startsWith('role_')) employeesByRole[k.slice(5)] = v;
-            }
-            const tableSources = { ...src, employees_by_role: employeesByRole };
-
-            if (!actionsCtrl.isEditMode && ui.sortBy) {
-                items.sort((a, b) =>
-                    String(a[ui.sortBy] || '').localeCompare(String(b[ui.sortBy] || ''))
-                );
-            }
-
-            window.createTable.render({
-                ...ui,
-                container:       wrap,
-                columns:         schema.columns || [],
-                items:           items,
-                isEditMode:      actionsCtrl.isEditMode,
-                sources:         tableSources,
-                onSelectChange:  (row, idx, tr, changedColKey) => {
-                    // Каскад «Должность → ФИО»: смена родителя сбрасывает
-                    // потомка и пересобирает таблицы (список ФИО перефильтруется)
-                    if (changedColKey === 'responsible_role') {
-                        row.executor_id = null;
-                        renderDynamicTables();
-                    }
-                },
-                onFileLinkClick: ui.fileClickHandler
-                    ? (row) => fileClickHandlers[ui.fileClickHandler](row, ui)
-                    : null,
-                browseUrl:       ui.browseUrlKey ? urls[ui.browseUrlKey] : null,
-                completion:      ui.completion ? handleCompleteRow : null,
-                completionTitle: UI_STRINGS.rowHint,
-                completionMarks: {
-                    singleIcon:   '/static/main/img/tick-one.svg',
-                    doubleIcon:   '/static/main/img/tick-double.svg',
-                    singleTitle:  UI_STRINGS.tickOneTitle,
-                    doubleTitle:  UI_STRINGS.tickDoubleTitle,
-                },
-            });
-
-            // Пустую секцию сворачиваем при открытии; в режиме правки
-            // держим открытой — там кнопка добавления строки.
-            const sectionEl = wrap.closest('details');
-            if (sectionEl) sectionEl.open = items.length > 0 || actionsCtrl.isEditMode;
-            if (ui.completion && sectionEl) updateCompletionCounter(key, sectionEl);
-        }
-    }
+  function renderDynamicTables() {
+      window.editorCommon.renderDynamicTables({
+          form:               nodes.form,
+          tablesContainer:    nodes.tablesContainer,
+          payload:            payload,
+          relationSchemaKeys: RELATION_SCHEMA_KEYS,
+          isEditMode:         actionsCtrl.isEditMode,
+          urls:               urls,
+          fileClickHandlers:  fileClickHandlers,
+          // Функция (key, ui): completion ставится ТОЛЬКО таблицам
+          // с ui.completion (рабочий паспорт). В остальных completion = null,
+          // строки не кликабельны и угловых подсказок нет.
+          extraRenderOptions: (key, ui) => ({
+              onSelectChange: (row, idx, tr, changedColKey) => {
+                  // Каскад «Должность → ФИО»
+                  if (changedColKey === 'responsible_role') {
+                      row.executor_id = null;
+                      renderDynamicTables();
+                  }
+              },
+              completion:      ui.completion ? handleCompleteRow : null,
+              completionTitle: UI_STRINGS.rowHint,
+              completionMarks: {
+                  singleIcon:  '/static/main/img/tick-one.svg',
+                  doubleIcon:  '/static/main/img/tick-double.svg',
+                  singleTitle: UI_STRINGS.tickOneTitle,
+                  doubleTitle: UI_STRINGS.tickDoubleTitle,
+              },
+          }),
+          afterRenderSection: (key, ui, sectionEl) => {
+              if (ui.completion && sectionEl) updateCompletionCounter(key, sectionEl);
+          },
+      });
+  }
 
     // Счётчик «Исполнитель: x/y · БТК: x/y» на сворачиваемом заголовке секции
     function updateCompletionCounter(key, sectionEl) {

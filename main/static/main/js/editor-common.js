@@ -148,7 +148,70 @@ window.editorCommon = (function () {
             await window.openFileGuard.open(downloadUrl, row.url);
         };
     }
+    function buildTableSources(rawSources) {
+        const src = rawSources || {};
+        const employeesByRole = {};
+        for (const [k, v] of Object.entries(src)) {
+            if (k.startsWith('role_')) employeesByRole[k.slice(5)] = v;
+        }
+        return { ...src, employees_by_role: employeesByRole };
+    }
 
+    function renderDynamicTables({
+        form,
+        tablesContainer,
+        payload,
+        relationSchemaKeys,
+        isEditMode,
+        urls,
+        fileClickHandlers = {},
+        extraRenderOptions = {},
+        afterRenderSection = null,
+    }) {
+        const schemas = payload.table_schemas || {};
+        const tableSources = buildTableSources(payload.sources);
+
+        for (const [key, schema] of Object.entries(schemas)) {
+            if (relationSchemaKeys.has(key)) continue;
+
+            const wrap = resolveTableSection(form, tablesContainer, key, schema.title || key);
+            if (!wrap) continue;
+
+            if (!Array.isArray(payload.tables[key])) {
+                payload.tables[key] = [];
+            }
+            const items = payload.tables[key];
+            const ui    = schema.ui || {};
+
+            if (!isEditMode && ui.sortBy) {
+                items.sort((a, b) =>
+                    String(a[ui.sortBy] || '').localeCompare(String(b[ui.sortBy] || ''))
+                );
+            }
+
+
+            const extra = typeof extraRenderOptions === 'function'
+                ? (extraRenderOptions(key, ui) || {})
+                : (extraRenderOptions || {});
+            window.createTable.render({
+                ...ui,
+                container:       wrap,
+                columns:         schema.columns || [],
+                items:           items,
+                isEditMode:      isEditMode,
+                sources:         tableSources,
+                browseUrl:       ui.browseUrlKey ? urls[ui.browseUrlKey] : null,
+                onFileLinkClick: ui.fileClickHandler && fileClickHandlers[ui.fileClickHandler]
+                    ? (row) => fileClickHandlers[ui.fileClickHandler](row, ui)
+                    : null,
+                ...extra,
+            });
+
+            const sectionEl = wrap.closest('details');
+            if (sectionEl) sectionEl.open = items.length > 0 || isEditMode;
+            if (afterRenderSection) afterRenderSection(key, ui, sectionEl);
+        }
+    }
     // -----------------------------------------------------------------------
     // 3. Навигация по прямой ссылке.
     //
@@ -214,11 +277,12 @@ window.editorCommon = (function () {
             },
         });
     }
-
     return {
         createEditorStore,
         resolveTableSection,
         createOpenAttachment,
+        buildTableSources,
+        renderDynamicTables,
         initDirectLink,
         highlightTreeNode,
         bindTreeSelection,

@@ -13,15 +13,12 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: 28px;
+    width: 28px;
     height: 26px;
-    padding: 0 8px;
     border-radius: var(--small-btn-radius);
     font-size: var(--font-size-small);
-    font-weight: 600;
-    font-style: normal;
+    font-weight: bold;
     color: var(--primary-color);
-    cursor: help;
 }
 .stat-badge.is-zero { opacity: 0.35; }
 .stat-badge.stat-broken {
@@ -75,8 +72,8 @@
 
 .stats-divider {
     width: 2px;
-    height: 18px;
+    height: 24px;
     color: var(--accent-color);
     background: currentColor;
-    margin: 0 2px;
+
 }

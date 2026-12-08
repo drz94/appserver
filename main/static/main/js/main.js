@@ -7,20 +7,18 @@ document.addEventListener("DOMContentLoaded", function () {
         alertErrorTitle: "Ошибка",
         emptyCards:      "Экземпляров нет",
         yearUnknown:     "Год не указан",
-        allStatuses: "Все",
-        totalTitle: "Всего",
+        allStatuses:     "Все",
+        totalTitle:      'Всего',
         panelTitle: (typeTitle, year, s, choices) => {
             const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({
                 '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
             }[c]));
-
             const badges = (choices || []).map(({ key, label }) => {
                 const n = s[key] || 0;
                 return `<span class="stat-badge stat-${key}${n ? '' : ' is-zero'}"`
                      + ` title="${esc(label)}">${n}</span>`;
             }).join('');
-
-            return `${esc(typeTitle)}, ${esc(year)} <span class="stats-badges">`
+            return `${esc(typeTitle)} <span class="stats-badges">`
                  + `<span class="stat-badge stat-total" title="${UI_STRINGS.totalTitle}">${s.total || 0}</span>`
                  + `<span class="stats-divider"></span>`
                  + badges
@@ -35,7 +33,9 @@ document.addEventListener("DOMContentLoaded", function () {
         "device-config-form-title"
     );
 
-
+    // 1. Селектор фильтра по статусу.
+    //    Пустой на старте — options наполняются из data.status_choices
+    //    (DEVICE_STATUS_CHOICES) при открытии карточек.
     panelTitle.addSelect({
         id: "statusFilter",
         className: "filter",
@@ -47,11 +47,11 @@ document.addEventListener("DOMContentLoaded", function () {
         },
     });
 
-    // 2. НОВЫЙ Селектор сортировки карточек
+    // 2. Селектор сортировки карточек
     panelTitle.addSelect({
         id: "cardSort",
         className: "filter",
-        hidden: true, // Скрыт по умолчанию, покажем при открытии карточек
+        hidden: true,
         items: [
             { value: "serial", label: "По зав.№" },
             { value: "date", label: "По дате изменения" },
@@ -60,7 +60,6 @@ document.addEventListener("DOMContentLoaded", function () {
         ],
         onChange: (value) => {
             currentSort = value;
-            // Перезагружаем карточки с новым типом сортировки
             const urlParams = new URLSearchParams(window.location.search);
             const openParam = urlParams.get("open");
             if (openParam) {
@@ -88,20 +87,17 @@ document.addEventListener("DOMContentLoaded", function () {
     const urls = JSON.parse(document.getElementById("main-urls").textContent);
 
     // =======================================================================
-    // 2. Дерево и поиск (без изменений)
+    // 2. Дерево и поиск
     // =======================================================================
     const devicesTree   = JSON.parse(document.getElementById("devices-tree").textContent);
     const componentTree = JSON.parse(document.getElementById("component-tree").textContent);
-
     window.createTree.render(
         { devices_tree: devicesTree, component_tree: componentTree },
         ["devices", "components"]
     );
-
     nodes.treePanel.querySelectorAll("details").forEach((d) => {
         if (!d.parentElement.closest("details")) d.open = true;
     });
-
     window.createTree.initAll({ search: false });
 
     if (nodes.searchInput) {
@@ -117,7 +113,6 @@ document.addEventListener("DOMContentLoaded", function () {
             }
         });
     }
-
     if (nodes.searchClear) {
         nodes.searchClear.addEventListener("click", () => {
             nodes.searchInput.value = "";
@@ -126,6 +121,9 @@ document.addEventListener("DOMContentLoaded", function () {
             nodes.searchInput.focus();
         });
     }
+
+    // Наполняем селектор статусами из ответа бэка (DEVICE_STATUS_CHOICES)
+    // со счётчиками: «Сдан (5)». Выбор сохраняется между обновлениями.
     function fillStatusFilter(data) {
         const el = document.getElementById("statusFilter");
         if (!el) return;
@@ -144,12 +142,13 @@ document.addEventListener("DOMContentLoaded", function () {
             opt.textContent = o.label;
             el.appendChild(opt);
         }
-        el.value = activeStatus;         // восстанавливаем выбор
-        if (el.value !== activeStatus) { // статуса больше нет в списке — сброс
+        el.value = activeStatus;
+        if (el.value !== activeStatus) {
             activeStatus = "";
             el.value = "";
         }
     }
+
     function applyCardFilters() {
         const q = (nodes.searchInput?.value || "").trim().toLowerCase();
         nodes.cardsWrap.querySelectorAll(".instance-card").forEach((c) => {
@@ -170,11 +169,10 @@ document.addEventListener("DOMContentLoaded", function () {
     // =======================================================================
     // 3. Карточки и Сортировка
     // =======================================================================
-    async function openCards(type, rawId, sortBy = "date") {
+    async function openCards(type, rawId, sortBy = "serial") {
         const [tplId, year] = String(rawId).split(":");
         if (!tplId) return false;
-
-        currentSort = sortBy; // Синхронизируем состояние
+        currentSort = sortBy;
 
         const data = await window.apiHelper.get(
             `${urls.cards}?obj_type=${type}&template_id=${tplId}&year=${year || "none"}&sort_by=${sortBy}`
@@ -183,7 +181,6 @@ document.addEventListener("DOMContentLoaded", function () {
 
         const yearLabel = data.year === "none" ? UI_STRINGS.yearUnknown : data.year;
 
-        // Обновляем заголовок панели
         const titleEl = document.getElementById("device-config-form-title");
         if (titleEl) {
             titleEl.innerHTML = UI_STRINGS.panelTitle(
@@ -195,6 +192,7 @@ document.addEventListener("DOMContentLoaded", function () {
         nodes.cardsWrap.innerHTML     = renderCards(data);
         nodes.cardsWrap.style.display = "block";
 
+        // Наполняем и показываем селектор статусов
         fillStatusFilter(data);
         const statusFilterEl = document.getElementById("statusFilter");
         if (statusFilterEl) statusFilterEl.hidden = false;
@@ -202,7 +200,7 @@ document.addEventListener("DOMContentLoaded", function () {
         const sortEl = document.getElementById("cardSort");
         if (sortEl) {
             sortEl.hidden = false;
-            sortEl.value = currentSort; // Устанавливаем текущее значение селекта
+            sortEl.value = currentSort;
         }
 
         applyCardFilters();
@@ -211,10 +209,10 @@ document.addEventListener("DOMContentLoaded", function () {
             { type, id: rawId, sort: sortBy }, "",
             `?open=${type}:${tplId}:${data.year}&sort=${sortBy}`
         );
-
         try {
             sessionStorage.setItem(STORAGE_KEY, `${type}:${tplId}:${data.year}:${sortBy}`);
         } catch (e) { /* ignore */ }
+
         return true;
     }
 
@@ -223,25 +221,22 @@ document.addEventListener("DOMContentLoaded", function () {
         if (!data.cards.length) {
             return `<div class="welcome-message">${esc(UI_STRINGS.emptyCards)}</div>`;
         }
-
         return `<div class="instance-cards">` + data.cards.map((c) => `
             <a class="instance-card status-${esc(c.status)}" href="${esc(c.url)}"
                data-status="${esc(c.status)}" data-progress="${c.progress_ratio || 0}">
                 <div class="card-left">
-                    <div class="card-type">${esc(data.type_title)}</div>
-                    <div class="card-serial">${esc(c.serial_number)}</div>
-                    <div class="card-status">${esc(c.status_display)}</div>
-                </div>
-                <div class="card-right">
+                    <div class="card-type" title="${esc(data.type_title)}">${esc(data.type_title)}</div>
+                    <div class="card-serial" title="${esc(c.serial_number)}">${esc(c.serial_number)}</div>
                     ${c.progress ? `<div class="card-progress">Выполнено: ${esc(c.progress)}</div>` : ""}
-                    ${c.last_operation ? `<div class="card-ops">${esc(c.last_operation)}</div>` : ""}
+                </div>
+                <div class="card-center"></div>
+                <div class="card-right">
+                    <div class="card-status">${esc(c.status_display)}</div>
                     <div class="card-date">${c.executor_name ? `${esc(c.executor_name)} • ` : ''}${esc(c.status_changed_at)}</div>
-
+                    ${c.last_operation ? `<div class="card-ops" title="${esc(c.last_operation)}">${esc(c.last_operation)}</div>` : ""}
                 </div>
             </a>`).join("") + `</div>`;
     }
-
-    // Глобальный слушатель change больше не нужен, так как onChange обрабатывается внутри panelTitle.addSelect
 
     // =======================================================================
     // 4. Восстановление состояния
@@ -252,14 +247,12 @@ document.addEventListener("DOMContentLoaded", function () {
             open = sessionStorage.getItem(STORAGE_KEY);
         } catch (e) { /* ignore */ }
     }
-
     if (open) {
         const parts = open.split(":");
         const type = parts[0];
         const tplId = parts[1];
         const year = parts[2];
-        const sort = parts[3] || "date";
-
+        const sort = parts[3] || "serial";
         if (type && tplId) {
             (async () => {
                 currentSort = sort;

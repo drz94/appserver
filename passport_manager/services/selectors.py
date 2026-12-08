@@ -1,7 +1,7 @@
 """Чтение схем, паспортов и связей (только SELECT-операции)."""
 
 from typing import Any, Dict, List
-
+import re
 from core_editor.exceptions import NotFoundError, ValidationError
 from core_editor.relations import composition_relation_schema, serialize_composition_item
 from core_editor.schema import apply_date_limits, extract_values
@@ -34,22 +34,28 @@ QTY_COLUMN = {
 }
 
 def build_relation_schemas(sources: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
+    device_relations = composition_relation_schema(
+        title="Состав прибора",
+        empty_text="Отсутствует",
+        cat_options=sources.get("COMPOSITION_CATEGORY_CHOICES", []),
+        subcat_options=sources.get("COMPOSITION_SUBCATEGORY_CHOICES", []),
+        extra_columns=[QTY_COLUMN],
+    )
+    device_relations["ui"]["mergeByKey"] = "category"
+    device_relations["ui"]["mergeColumns"] = ["category"]
+
+    component_relations = composition_relation_schema(
+        title="Входимость",
+        empty_text="Отсутствует",
+        cat_options=sources.get("DEVICE_CATEGORY_CHOICES", []),
+        subcat_options=sources.get("DEVICE_SUBCATEGORY_CHOICES", []),
+    )
+    component_relations["ui"]["mergeByKey"] = "category"
+    component_relations["ui"]["mergeColumns"] = ["category"]
+
     return {
-        # Состав прибора смешанный: компоненты И приборы (БЧЭ ← ОИУС)
-        "device_relations": composition_relation_schema(
-            title="Состав прибора",
-            empty_text="Отсутствует",
-            cat_options=sources.get("COMPOSITION_CATEGORY_CHOICES", []),
-            subcat_options=sources.get("COMPOSITION_SUBCATEGORY_CHOICES", []),
-            extra_columns=[QTY_COLUMN],
-        ),
-        # Компонент может входить только в приборы
-        "component_relations": composition_relation_schema(
-            title="Входимость",
-            empty_text="Отсутствует",
-            cat_options=sources.get("DEVICE_CATEGORY_CHOICES", []),
-            subcat_options=sources.get("DEVICE_SUBCATEGORY_CHOICES", []),
-        ),
+        "device_relations": device_relations,
+        "component_relations": component_relations,
     }
 
 

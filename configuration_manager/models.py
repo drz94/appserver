@@ -25,4 +25,4 @@ class DeviceCalculationConfig(models.Model):
         unique_together = [("device_template", "name")]
 
     def __str__(self):
-        return f"{self.device_template.designation} — {self.name}"
+        return f"{self.device_template.designation} - {self.name}"

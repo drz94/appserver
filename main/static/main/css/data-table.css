@@ -73,7 +73,12 @@
 .data-table tbody tr:last-child td:last-child {
     border-bottom-right-radius: calc(var(--item-radius) - 1px);
 }
-
+.data-table tbody tr:last-child td:last-child,
+.data-table tbody tr:last-child td:last-child > select,
+.data-table tbody tr:last-child td:last-child > input,
+.data-table tbody tr:last-child td:last-child > textarea {
+    border-bottom-right-radius: calc(var(--item-radius) - 1px);
+}
 /* --- Единый стиль для ВСЕХ элементов внутри ячеек (текст, инпуты, селекты, ссылки) --- */
 .data-table td > span:not(.int-stepper),
 .data-table td input:not(.int-stepper__value),
@@ -127,7 +132,6 @@
     text-decoration: underline;
     text-decoration-color: var(--primary-color);
     text-underline-offset: 4px;
-    font-weight: 500;
     cursor: pointer;
 }
 

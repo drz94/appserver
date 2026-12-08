@@ -111,7 +111,7 @@ def production_tables_schema(obj_type: str) -> List[Dict[str, Any]]:
             "order_by": ("order", "id"),
             "require_keys": ("operation",),
             "ui": {
-                "emptyText": "Записей нет. Добавьте первую запись.",
+                "emptyText": "Записей нет. Добавьте первую.",
             },
             "columns": [
                 {"key": "order", "title": "№", "width": "6%", "type": "order"},
@@ -119,9 +119,9 @@ def production_tables_schema(obj_type: str) -> List[Dict[str, Any]]:
                 col_from_field(RouteSheetRow, "responsible_role", "16%", "select",
                                source="RESPONSIBLE_ROLE_CHOICES"),
                 {"key": "executor_id", "title": "ФИО", "width": "16%",
-                 "type": "select", "source": "employees_all", "default": None},
-                # default=None: пустая дата уходит в БД как NULL,
-                # а не как "" (DateField от пустой строки падает)
+                 "type": "select", "source": "employees_all", "default": None,
+                 "requireParentKeys": ["responsible_role"],
+                 "source_map": "employees_by_role"},
                 col_from_field(RouteSheetRow, "date", "15%", "date", default=None),
             ],
         })

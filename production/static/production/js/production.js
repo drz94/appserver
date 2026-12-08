@@ -110,6 +110,11 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const actionsCtrl = window.actionButtons.init({
         onEdit: (editMode) => {
+            // 1. Запоминаем текущую позицию скролла до перерисовки DOM
+            const winScrollY = window.scrollY;
+            const panelBody  = nodes.form.parentElement;
+            const boxScrollY = panelBody ? panelBody.scrollTop : 0;
+
             nodes.form.classList.toggle('edit-mode', editMode);
 
             if (currentId) {
@@ -123,6 +128,12 @@ document.addEventListener('DOMContentLoaded', function () {
                 renderDynamicTables();
                 renderRelationsTable();
             }
+
+            // 2. Возвращаем скролл на место после того, как браузер пересчитает высоту таблиц
+            requestAnimationFrame(() => {
+                window.scrollTo(0, winScrollY);
+                if (panelBody) panelBody.scrollTop = boxScrollY;
+            });
         },
         onSave:   handleSave,
         onDelete: handleDelete,

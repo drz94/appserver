@@ -29,14 +29,14 @@ def _parse_rows(raw_rows, kinds, force_kind=None):
     return parsed
 
 
-def _installed_elsewhere(ids, fk_field, obj):
+def _installed_elsewhere(ids, relation, obj):
     return (
-        AssemblyHistory.objects.filter(**{f"{fk_field}__in": ids}, status=INSTALLED)
-        .exclude(device=obj)
-        .select_related("device__template", f"{fk_field}__template")
+        AssemblyHistory.objects
+        .filter(**{f"{relation}_id__in": ids}, status=INSTALLED)
+        .exclude(device_id=obj.id)
+        .select_related("device__template", f"{relation}__template")
         .first()
     )
-
 
 def save_device_composition(obj, raw_rows):
     """Полностью перезаписывает состав прибора (компоненты + входящие приборы)."""
@@ -72,16 +72,20 @@ def save_device_composition(obj, raw_rows):
             raise ValidationError(MSG.qty_exceeded(
                 limit, (tpl.short_name or tpl.designation) if tpl else f"#{tpl_id}", count))
 
-    for kind, fk in (("component", "component_id"), ("device", "subdevice_id")):
+    for kind, relation in (("component", "component"), ("device", "subdevice")):
         ids = [i for k, i, st in links if k == kind and st == INSTALLED]
         if not ids:
             continue
-        conflict = _installed_elsewhere(ids, fk, obj)
+        conflict = _installed_elsewhere(ids, relation, obj)
         if conflict:
-            item = getattr(conflict, kind)
+            item = getattr(conflict, relation)   # component ИЛИ subdevice
+            tpl = conflict.device.template
             raise ConflictError(MSG.already_installed(
-                kind, item.serial_number,
-                conflict.device.template.short_name, conflict.device.serial_number))
+                kind,
+                item.serial_number,
+                tpl.short_name or tpl.designation,
+                conflict.device.serial_number,
+            ))
 
     obj.component_links.all().delete()
     AssemblyHistory.objects.bulk_create([

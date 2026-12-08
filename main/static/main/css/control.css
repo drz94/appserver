@@ -201,6 +201,10 @@ select.form-control:disabled {
 .form-section-body {
     padding-top: 12px;
 }
+.form-section-body,
+.data-table,
+#pm-tables-container,
+#pr-tables-container { overflow-anchor: none; }
 
 input[type="number"].form-control:disabled::-webkit-inner-spin-button,
 input[type="number"].form-control:disabled::-webkit-outer-spin-button {

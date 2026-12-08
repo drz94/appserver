@@ -334,7 +334,6 @@ document.addEventListener('DOMContentLoaded', function () {
             window.createTree.render(result.trees, ['devices', 'components'], treeOpts);
         }
         await revealInTree(currentType, currentId);
-
         actionsCtrl.setEditMode(false);
         await window.createModal.alert(UI_STRINGS.alertSaved, UI_STRINGS.alertSavedTitle);
         return true;

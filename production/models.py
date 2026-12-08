@@ -102,7 +102,26 @@ class AssemblyHistory(models.Model):
     updated_at = models.DateField("Дата", auto_now=True)
 
     class Meta:
-        verbose_name = "Элемент состава прибора"
+        constraints = [
+            models.CheckConstraint(
+                check=(
+                    models.Q(component__isnull=False, subdevice__isnull=True)
+                    | models.Q(component__isnull=True, subdevice__isnull=False)
+                ),
+                name="assembly_link_component_xor_subdevice",
+            ),
+            models.UniqueConstraint(
+                fields=["device", "component", "status"],
+                condition=models.Q(component__isnull=False),
+                name="assembly_unique_device_component_status",
+            ),
+            models.UniqueConstraint(
+                fields=["device", "subdevice", "status"],
+                condition=models.Q(subdevice__isnull=False),
+                name="assembly_unique_device_subdevice_status",
+            ),
+        ]
+        verbose_name = "Часть состава прибора"
         verbose_name_plural = "Состав приборов"
         ordering = ["id"]
         constraints = [

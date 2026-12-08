@@ -18,8 +18,6 @@ from staff.models import Employee
 from passport_manager.models import (
     ComponentTemplate,
     DeviceTemplate,
-    DeviceTemplateComponent,
-    DeviceTemplateSubdevice,
 )
 from production.models import (
     ComponentInstance,
@@ -27,7 +25,6 @@ from production.models import (
     Passport,
     PassportExtraField,
     PassportRow,
-    AssemblyHistory,
 )
 from production.services.selectors import (
     SCHEMA_BUILDERS,
@@ -36,10 +33,10 @@ from production.services.selectors import (
     extract_instance_tables,
     serialize_completion,
 )
-from production.services.sources import get_sources
 from production.services.tree import get_trees_data
 from production.table_schema import production_tables_schema
-
+from production.services import errors_messages as MSG
+from production.services.relations import save_device_composition, save_component_membership
 
 # ---------------------------------------------------------------------------
 # Формирование заголовков
@@ -236,13 +233,18 @@ def create_instance(body: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def save_instance(body: Dict[str, Any]) -> Dict[str, Any]:
+    """Сохранение карточки экземпляра: поля, таблицы и связи.
+
+    Связи (состав прибора / входимость компонента) целиком проверяются
+    и перезаписываются в relations.py; тексты ошибок — в errors_messages.
+    """
     obj_type = body.get("object_type")
     obj_id   = body.get("object_id")
     values   = body.get("values") or {}
     tables_payload = body.get("tables") or {}
 
     if obj_type not in SCHEMA_BUILDERS or not obj_id:
-        raise ValidationError("Некорректные параметры запроса")
+        raise ValidationError(MSG.BAD_REQUEST)
 
     inst_cls, _ = _get_models(obj_type)
 
@@ -263,7 +265,7 @@ def save_instance(body: Dict[str, Any]) -> Dict[str, Any]:
                     .get(id=obj_id)
                 )
             except inst_cls.DoesNotExist:
-                raise NotFoundError(f"Изделие с ID {obj_id} не найдено")
+                raise NotFoundError(MSG.instance_not_found(obj_id))
 
             if values.get("created_at") == "":
                 values["created_at"] = None
@@ -289,218 +291,36 @@ def save_instance(body: Dict[str, Any]) -> Dict[str, Any]:
             if update_fields:
                 passport.save(update_fields=update_fields)
 
-            # Сохраняем таблицы по owner'ам (passport / instance)
-            tables_spec     = production_tables_schema(obj_type)
-            # readonly-таблицы (рабочий паспорт) не сохраняем: строки не пересоздаются,
-            # отметки о выполнении на них остаются нетронутыми
-            passport_specs  = [
+            # Сохраняем таблицы по owner'ам (passport / instance).
+            # readonly-таблицы (рабочий паспорт) не сохраняем: строки
+            # не пересоздаются, отметки о выполнении остаются нетронутыми
+            tables_spec    = production_tables_schema(obj_type)
+            passport_specs = [
                 s for s in tables_spec
                 if s.get("owner") == "passport" and not s.get("ui", {}).get("readonly")
             ]
-            instance_specs  = [s for s in tables_spec if s.get("owner") == "instance"]
+            instance_specs = [s for s in tables_spec if s.get("owner") == "instance"]
 
             save_tables(passport, tables_payload, passport_specs)
             if instance_specs:
                 save_tables(obj, tables_payload, instance_specs)
 
-            valid_statuses = {AssemblyHistory.STATUS_INSTALLED, AssemblyHistory.STATUS_REMOVED}
-            status_labels = dict(AssemblyHistory.STATUS_CHOICES)
-
+            # Связи: состав прибора ИЛИ входимость компонента.
+            # Два явных вызова вместо вложенного else — ловушки с отступами
+            # больше нет. Дубли, норма qty по шаблону и занятые слоты
+            # целевого прибора проверяются внутри relations.py —
+            # в обе стороны кросс-редактирования.
             if obj_type == "device":
-                raw_rows = body.get("relations") or []
-
-                # Состав по шаблону: допустимые типы и лимиты количества
-                comp_qty = {
-                    link.component_id: link.qty
-                    for link in obj.template.template_component_links.all()
-                }
-                sub_qty = {
-                    link.subdevice_id: link.qty
-                    for link in obj.template.subdevice_links.all()
-                }
-
-                # Разбираем строки таблицы «Состав прибора» один раз
-                parsed_links = []   # [(kind, item_id, status)]
-                seen_pairs = set()  # (kind, item_id, status) — дубли запрещены
-
-                for r in raw_rows:
-                    if not isinstance(r, dict):
-                        continue
-                    kind = r.get("kind")
-                    item_id = str(r.get("id") or "").strip()
-                    if kind not in ("component", "device") or not item_id.isdigit():
-                        continue
-                    item_id_int = int(item_id)
-                    status = r.get("status") if r.get("status") in valid_statuses else AssemblyHistory.STATUS_INSTALLED
-
-                    pair = (kind, item_id_int, status)
-                    if pair in seen_pairs:
-                        raise ValidationError(
-                            f"«{r.get('label') or f'ID {item_id_int}'}» добавлен в таблицу дважды "
-                            f"со статусом «{status_labels.get(status, status)}». "
-                            "Измените статус одной из строк или удалите дубль."
-                        )
-                    seen_pairs.add(pair)
-                    parsed_links.append((kind, item_id_int, status))
-
-                comp_ids = [i for k, i, _ in parsed_links if k == "component"]
-                dev_ids  = [i for k, i, _ in parsed_links if k == "device"]
-
-                comp_map = {
-                    c.id: c for c in ComponentInstance.objects
-                    .select_related("template").filter(id__in=comp_ids)
-                }
-                dev_map = {
-                    d.id: d for d in DeviceInstance.objects
-                    .select_related("template").filter(id__in=dev_ids)
-                }
-
-                for kind, item_id, status in parsed_links:
-                    item = comp_map.get(item_id) if kind == "component" else dev_map.get(item_id)
-                    if item is None:
-                        raise ValidationError(
-                            f"В составе есть {'компонент' if kind == 'component' else 'прибор'} "
-                            f"с ID {item_id}, которого нет в базе"
-                        )
-
-                    allowed_qty = comp_qty.get(item.template_id) if kind == "component" else sub_qty.get(item.template_id)
-                    if allowed_qty is None:
-                        tpl_name = item.template.short_name or item.template.designation
-                        raise ValidationError(
-                            f"«{tpl_name} зав. №{item.serial_number}» не входит в состав "
-                            f"этого прибора по шаблону"
-                        )
-
-                    if kind == "device" and item_id == obj.id:
-                        raise ValidationError("Прибор не может быть установлен сам в себя")
-
-                # Лимит количества: установленных изделий одного типа не больше qty шаблона
-                installed_counts: Dict[tuple, int] = {}
-                for kind, item_id, status in parsed_links:
-                    if status != AssemblyHistory.STATUS_INSTALLED:
-                        continue
-                    item = comp_map[item_id] if kind == "component" else dev_map[item_id]
-                    key = (kind, item.template_id)
-                    installed_counts[key] = installed_counts.get(key, 0) + 1
-
-                for (kind, tpl_id), count in installed_counts.items():
-                    limit = comp_qty.get(tpl_id) if kind == "component" else sub_qty.get(tpl_id)
-                    if limit is not None and count > limit:
-                        tpl_cls = ComponentTemplate if kind == "component" else DeviceTemplate
-                        tpl_name_obj = tpl_cls.objects.filter(id=tpl_id).first()
-                        tpl_name = (tpl_name_obj.short_name or tpl_name_obj.designation) if tpl_name_obj else f"#{tpl_id}"
-                        raise ValidationError(
-                            f"По шаблону в прибор входит не более {limit} шт. «{tpl_name}», "
-                            f"а установлено {count}"
-                        )
-
-                # Изделие со статусом «Установлен» не может числиться в другом приборе
-                installed_comp_ids = [
-                    i for k, i, st in parsed_links
-                    if k == "component" and st == AssemblyHistory.STATUS_INSTALLED
-                ]
-                if installed_comp_ids:
-                    conflict_link = (
-                        AssemblyHistory.objects.filter(
-                            component_id__in=installed_comp_ids,
-                            status=AssemblyHistory.STATUS_INSTALLED,
-                        )
-                        .exclude(device=obj)
-                        .select_related("device__template", "component__template")
-                        .first()
-                    )
-                    if conflict_link:
-                        raise ConflictError(
-                            f"Компонент №{conflict_link.component.serial_number} уже установлен в "
-                            f"{conflict_link.device.template.short_name} №{conflict_link.device.serial_number}"
-                        )
-
-                installed_dev_ids = [
-                    i for k, i, st in parsed_links
-                    if k == "device" and st == AssemblyHistory.STATUS_INSTALLED
-                ]
-                if installed_dev_ids:
-                    conflict_link = (
-                        AssemblyHistory.objects.filter(
-                            subdevice_id__in=installed_dev_ids,
-                            status=AssemblyHistory.STATUS_INSTALLED,
-                        )
-                        .exclude(device=obj)
-                        .select_related("device__template", "subdevice__template")
-                        .first()
-                    )
-                    if conflict_link:
-                        raise ConflictError(
-                            f"Прибор №{conflict_link.subdevice.serial_number} уже установлен в "
-                            f"{conflict_link.device.template.short_name} №{conflict_link.device.serial_number}"
-                        )
-
-                # Перезаписываем состав прибора
-                obj.component_links.all().delete()
-                links_to_create = [
-                    AssemblyHistory(
-                        device=obj,
-                        component_id=item_id if kind == "component" else None,
-                        subdevice_id=item_id if kind == "device" else None,
-                        status=st,
-                    )
-                    for kind, item_id, st in parsed_links
-                ]
-                if links_to_create:
-                    AssemblyHistory.objects.bulk_create(links_to_create)
+                save_device_composition(obj, body.get("relations"))
             else:
-                # Сохранение входимости компонента (в какие приборы он установлен)
-                raw_rows = body.get("relations") or []
-                allowed_dev_tpl_ids = set(
-                    DeviceTemplateComponent.objects.filter(component=obj.template)
-                    .values_list("device_id", flat=True)
-                )
-
-                parsed_dev_links = []
-                seen_pairs = set()
-                for r in raw_rows:
-                    if not isinstance(r, dict):
-                        continue
-                    dev_id_str = str(r.get("id") or "").strip()
-                    if not dev_id_str.isdigit():
-                        continue
-                    dev_id = int(dev_id_str)
-                    status = r.get("status") if r.get("status") in valid_statuses else AssemblyHistory.STATUS_INSTALLED
-
-                    if (dev_id, status) in seen_pairs:
-                        raise ValidationError("Дублирование прибора с одинаковым статусом в таблице входимости")
-                    seen_pairs.add((dev_id, status))
-                    parsed_dev_links.append((dev_id, status))
-
-                dev_map = {
-                    d.id: d for d in DeviceInstance.objects
-                    .select_related("template").filter(id__in=[i for i, _ in parsed_dev_links])
-                }
-
-                installed_dev_ids = []
-                for dev_id, status in parsed_dev_links:
-                    dev = dev_map.get(dev_id)
-                    if not dev:
-                        raise ValidationError(f"Прибор с ID {dev_id} не найден")
-                    if dev.template_id not in allowed_dev_tpl_ids:
-                        raise ValidationError("Этот компонент не входит в состав выбранного прибора по шаблону")
-                    if status == AssemblyHistory.STATUS_INSTALLED:
-                        installed_dev_ids.append(dev_id)
-
-                if len(installed_dev_ids) > 1:
-                    raise ValidationError("Компонент не может быть одновременно установлен в несколько приборов")
-
-                obj.device_links.all().delete()
-                if parsed_dev_links:
-                    AssemblyHistory.objects.bulk_create([
-                        AssemblyHistory(device_id=dev_id, component=obj, status=st)
-                        for dev_id, st in parsed_dev_links
-                    ])
+                save_component_membership(obj, body.get("relations"))
 
             updated_tables = extract_instance_tables(obj, passport, tables_spec)
 
     except IntegrityError as exc:
-        raise ConflictError("Изделие с таким заводским номером уже существует") from exc
+        # Уникальные индексы AssemblyHistory (дубль установки) и
+        # unique_together по заводскому номеру
+        raise ConflictError(MSG.INTEGRITY_CONFLICT) from exc
 
     return {
         "panel_title": _panel_title(obj, obj_type),

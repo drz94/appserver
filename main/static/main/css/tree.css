@@ -123,7 +123,7 @@
 .tree-leaf.active {
     outline: 2px solid var(--accent-color);
     outline-offset: -2px;
-    background-color: var(--text-color);
+    background-color: var(--input-active);
     color: var(--primary-color);
 }
 
@@ -146,6 +146,6 @@
 }
 
 .tree-tab.active {
-    background: var(--accent-color);
+    background: var(--input-active);
     color: var(--primary-color);
 }

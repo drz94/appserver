@@ -113,7 +113,6 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    transition: border-color 0.15s ease, opacity 0.15s ease;
 }
 
 .fb-up-btn img {
@@ -150,7 +149,6 @@
     overflow-y: auto;
     border: var(--common-border);
     border-radius: var(--item-radius);
-    transition: opacity 0.12s ease;
 }
 
 .fb-list.is-loading {
@@ -166,7 +164,6 @@
     align-items: center;
     gap: 10px;
     font-size: var(--font-size-common);
-    transition: background-color 0.12s ease;
 }
 
 .fb-row:last-child {
@@ -235,7 +232,6 @@
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    transition: border-color 0.15s ease;
 }
 
 .filedialog-btn img {

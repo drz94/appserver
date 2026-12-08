@@ -16,7 +16,11 @@
     width: 100%;
 }
 
-/* Группа квадратных радиокнопок для выбора осей */
+.radio-group {
+    display: flex;
+    gap: 8px;
+}
+
 .radio-group {
     display: flex;
     gap: 8px;

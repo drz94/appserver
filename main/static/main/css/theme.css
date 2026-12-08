@@ -26,12 +26,12 @@
     --color-btn-delete: #e74c3c;
 
     --input-active: #eef3f8;
-    --color-disabled-row-bg: #abc5db;
+    --input-disabled: #abc5db;
     --color-disabled-row-text: #333333;
 
     --color-table-border: #c8d5e4;
 
-    --pale-green:  #2ecc71;
+    --pale-green:  #dcedc8;
     --pale-yellow: #fff9c4;
-    --pale-red:    #e74c3c;
+    --pale-red:    #ffcdd2;
 }

@@ -13,7 +13,7 @@
     height: 44px;
     border: var(--common-border);
     border-radius: var(--btn-radius, 8px);
-    background: var(--color-disabled-row-bg);
+    background: var(--input-disabled);
 
     display: none;
     align-items: center;

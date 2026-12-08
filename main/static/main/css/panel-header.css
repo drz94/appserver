@@ -1,7 +1,11 @@
+/* ==========================================================================
+   PANEL HEADER — унифицированная структура заголовка панели
+   ========================================================================== */
 .panel-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 12px;
     height: 44px;
     font-size: var(--font-size-title-panel);
     margin-bottom: 20px;
@@ -11,74 +15,130 @@
 }
 
 .panel-header-title {
-    flex: 1;
+    margin: 0;
+    font-size: inherit; /* keeps the h2 from ignoring .panel-header's font-size */
+    color: inherit;
+    flex: 0 1 auto;
     min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
-.panel-header-actions {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-    margin-left: auto;
-}
-
-/* Контейнер для динамического контента (кнопки, выпадашки, фильтры) */
+/* Контейнер для динамического контента (кнопки, фильтры, табы) */
 .panel-header-dynamic {
     display: flex;
     gap: 8px;
     align-items: center;
-    margin-left: 12px;
+    flex: 1 1 auto;
+    justify-content: flex-end;
+    min-width: 0;
 }
 
 .panel-header-dynamic:empty {
     display: none;
 }
 
-/* Выпадающее меню */
-.panel-header-dropdown {
-    position: relative;
+/* Контейнер для action buttons (edit/save/delete) */
+.panel-header-actions {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    flex-shrink: 0;
+    margin-left: 12px;
 }
 
-.panel-header-dropdown-toggle {
+/* ==========================================================================
+   DROPDOWN в panel-header
+   ========================================================================== */
+.panel-dropdown {
+    position: relative;
+    display: inline-block;
+}
+
+.panel-dropdown-toggle {
     background: var(--primary-color);
     color: #fff;
-    padding: 6px 12px;
+    padding: 6px 14px;
     border: var(--btn-border);
     border-radius: var(--btn-radius);
     font-size: var(--font-size-common);
     cursor: pointer;
-    transition: 0.3s;
+    transition: 0.2s;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
 }
 
-.panel-header-dropdown-toggle:hover {
+.panel-dropdown-toggle:hover {
     box-shadow: 0 3px 10px var(--accent-color);
 }
 
-.panel-header-dropdown-menu {
+.panel-dropdown-toggle::after {
+    content: "▾";
+    font-size: 0.8em;
+    opacity: 0.7;
+}
+
+.panel-dropdown-menu {
     position: absolute;
-    top: 100%;
+    top: calc(100% + 4px);
     right: 0;
-    margin-top: 8px;
     background: var(--secondary-lighter-color);
     border: 1px solid var(--accent-color);
     border-radius: 8px;
     box-shadow: var(--common-shadow);
     min-width: 180px;
-    z-index: 100;
+    z-index: 1000;
     display: none;
+    overflow: hidden;
 }
 
-.panel-header-dropdown-menu.show {
+.panel-dropdown-menu.show {
     display: block;
 }
 
-.panel-header-dropdown-item {
+.panel-dropdown-item {
     padding: 10px 16px;
     color: #fff;
     cursor: pointer;
-    transition: background 0.2s;
+    transition: background 0.15s;
+    font-size: var(--font-size-common);
+    white-space: nowrap;
 }
 
-.panel-header-dropdown-item:hover {
+.panel-dropdown-item:hover {
     background: var(--primary-color);
+    color: var(--accent-color);
+}
+
+.panel-dropdown-item--separator {
+    height: 1px;
+    background: var(--accent-color);
+    margin: 4px 0;
+    padding: 0;
+    cursor: default;
+}
+
+/* ==========================================================================
+   OPERATION FILTER (select в panel-header)
+   ========================================================================== */
+.panel-header .filter {
+    font-size: var(--font-size-common);
+    color: var(--primary-color);
+    background: var(--input-active);
+    border: 1px solid var(--accent-color);
+    border-radius: var(--item-radius);
+    padding: 4px 8px;
+    max-width: 220px;
+    cursor: pointer;
+}
+.filter {
+    min-width: 220px;
+    width: 220px;
+    max-width: 220px;
+}
+.panel-header .filter[hidden] {
+    display: none;
 }

@@ -15,17 +15,13 @@
 {% csrf_token %}
 <div class="panels">
     <div class="panel sidebar-panel">
-        <div class="panel-header">
-            <span>Конфигурации</span>
-        </div>
+        {% include 'main/panel_header.html' with title="Конфигурации" title_id="sidebar-title" dynamic_id="sidebar-dynamic" %}
 
         <div class="tree-panel active" id="tab-devices"></div>
     </div>
 
     <section class="panel main-panel">
-        <div class="panel-header" id="device-config-form-title">Начало работы
-            {% include 'main/action_buttons_block.html' %}
-        </div>
+        {% include 'main/panel_header.html' with title="Начало работы" title_id="device-config-form-title" dynamic_id="main-panel-dynamic" show_actions=True %}
         <div class="main-panel-content">
             <div class="welcome-message" id="welcomeMessage">
                 Здесь будет отображаться форма для редактирования конфигурации выбранного прибора.

@@ -17,19 +17,16 @@
 
 <div class="panels">
     <div class="panel sidebar-panel">
-    {% include 'main/panel_header.html' with 
-    title="Изделия" 
-    extra_content='<div class="tree-tabs">
-        <button type="button" class="tree-tab active" data-tab="devices">Приборы</button>
-        <button type="button" class="tree-tab" data-tab="components">Компоненты</button>
-    </div>' 
-    dynamic_id="sidebar-tabs" %}
+        {% with tabs_html='<div class="tree-tabs"><button type="button" class="tree-tab active" data-tab="devices">Приборы</button><button type="button" class="tree-tab" data-tab="components">Компоненты</button></div>' %}
+            {% include 'main/panel_header.html' with title="Изделия" title_id="sidebar-title" dynamic_id="sidebar-dynamic" extra_content=tabs_html %}
+        {% endwith %}
+
+        <div id="tab-devices" class="tree-panel active"></div>
+        <div id="tab-components" class="tree-panel"></div>
+    </div>
 
     <div class="panel main-panel">
-        {% include 'main/components/panel_header.html' with 
-            title="Начало работы" 
-            show_actions=True 
-            dynamic_id="main-panel-dynamic" %}
+        {% include 'main/panel_header.html' with title="Начало работы" title_id="device-config-form-title" dynamic_id="main-panel-dynamic" show_actions=False %}
         <div class="main-panel-content">
             <div id="welcomeMessage" class="welcome-message">
                 Выберите тип изделия слева — справа появятся его экземпляры.
@@ -47,6 +44,7 @@
 {% endblock %}
 
 {% block extra_js %}
+    {{ urls|json_script:"main-urls" }}
     {{ devices_tree|json_script:"devices-tree" }}
     {{ component_tree|json_script:"component-tree" }}
     <script src="{% static 'main/js/main.js' %}"></script>

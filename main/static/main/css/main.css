@@ -77,7 +77,6 @@ body {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    transition: all 0.2s ease;
     border-radius: 4px;
     padding: 4px;
 }
@@ -141,15 +140,15 @@ body {
     flex: 1;
     display: flex;
     align-items: center;
-    justify-content: center;
+    justify-content: flex-start;
     flex-direction: column;
     text-align: center;
     color: #fff;
     line-height: 1.6;
     border: var(--common-border);
-    border-radius: 12px;
+    border-radius: var(--item-radius);
     margin: 0;
-    padding: 40px 30px;
+    padding: 16px 30px 30px;
 }
 
 #deviceForm {
@@ -174,7 +173,6 @@ body {
     justify-content: space-between;
     overflow: hidden;
     cursor: pointer;
-    transition: background-color 0.15s ease;
 }
 
 .list-item:hover {
@@ -245,14 +243,13 @@ body {
     font-size: var(--font-size-common);
 }
 
-/* Модификатор для поля поиска на базе .btn */
 .btn.header-search {
     position: relative;
     display: inline-flex;
     align-items: center;
-    background: #fff;
+    background: var(--input-active);
     color: var(--primary-color);
-    padding: 10px 28px 10px 15px; /* ← зарезервировали 28px справа под крестик */
+    padding: 10px 28px 10px 15px;
     cursor: text;
 }
 .header-search-icon {
@@ -309,7 +306,6 @@ body {
     cursor: pointer;
     padding: 0;
     opacity: 0.5;
-    transition: opacity 0.15s ease, background-color 0.15s ease;
 }
 
 .header-search-clear[hidden] {

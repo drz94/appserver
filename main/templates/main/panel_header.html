@@ -1,16 +1,14 @@
 {# main/templates/main/components/panel_header.html #}
 <div class="panel-header">
-    <span class="panel-header-title">{{ title }}</span>
-    {% if extra_content %}
-    <div class="panel-header-dynamic" id="{{ dynamic_id|default:'panel-dynamic' }}">
-        {{ extra_content }}
+    <h2 class="panel-header-title" id="{{ title_id|default:'device-config-form-title' }}">{{ title }}</h2>
+
+    <div class="panel-header-dynamic" id="{{ dynamic_id|default:'panel-header-dynamic' }}">
+        {% if extra_content %}{{ extra_content|safe }}{% endif %}
     </div>
-    {% else %}
-    <div class="panel-header-dynamic" id="{{ dynamic_id|default:'panel-dynamic' }}"></div>
-    {% endif %}
-    {% if show_actions %}
-    <div class="panel-header-actions" id="{{ actions_id|default:'panel-actions' }}">
-        {% include 'main/action_buttons_block.html' %}
-    </div>
+
+    {% if show_actions and show_actions != "False" %}
+        <div class="panel-header-actions">
+            {% include 'main/action_buttons_block.html' %}
+        </div>
     {% endif %}
 </div>

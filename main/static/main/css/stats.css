@@ -1,0 +1,82 @@
+/* ==========================================================================
+СТАТИСТИКА В ЗАГОЛОВКЕ ПАНЕЛИ (БЕЙДЖИ)
+========================================================================== */
+.stats-badges {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: 12px;
+    vertical-align: middle;
+}
+
+.stat-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 28px;
+    height: 26px;
+    padding: 0 8px;
+    border-radius: var(--small-btn-radius);
+    font-size: var(--font-size-small);
+    font-weight: 600;
+    font-style: normal;
+    color: var(--primary-color);
+    cursor: help;
+}
+.stat-badge.is-zero { opacity: 0.35; }
+.stat-badge.stat-broken {
+    background-color: var(--pale-red);
+}
+
+.stat-badge.stat-testing {
+    background-color: var(--pale-yellow);
+}
+
+.stat-badge.stat-stored {
+    background-color: var(--pale-green);
+}
+
+/* Описываем саму подсказку и прячем её */
+.stat-badge[data-tooltip]::after {
+    content: attr(data-tooltip);
+    display: none;
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--primary-color);
+    color: #fff;
+    padding: 4px 8px;
+    border-radius: var(--small-btn-radius);
+    font-size: var(--font-size-small);
+    white-space: nowrap;
+    pointer-events: none;
+    z-index: 10;
+}
+
+/* На hover — только показываем */
+.stat-badge[data-tooltip]:hover::after {
+    display: block;
+}
+
+/* Чтобы у последнего бейджа подсказка не уходила вправо за пределы блока */
+.stat-badge:last-child[data-tooltip]:hover::after {
+    left: auto;
+    right: 0;
+    transform: none;
+}
+
+.stat-badge.stat-total       { background: var(--input-active); }
+.stat-badge.stat-in_progress { background: var(--input-disabled); }
+.stat-badge.stat-completed   { background: var(--input-active); }
+.stat-badge.stat-testing     { background: var(--pale-yellow); }
+.stat-badge.stat-stored      { background: var(--pale-green); }
+.stat-badge.stat-broken      { background: var(--pale-red); }
+
+.stats-divider {
+    width: 2px;
+    height: 18px;
+    color: var(--accent-color);
+    background: currentColor;
+    margin: 0 2px;
+}

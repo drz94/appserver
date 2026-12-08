@@ -317,7 +317,7 @@
 
 /* --- Заблокированные ячейки (режим просмотра и readonly-колонки) --- */
 .data-table tbody td.cell-disabled {
-    background-color: var(--color-disabled-row-bg);
+    background-color: var(--input-disabled);
     color: var(--color-disabled-row-text);
 }
 

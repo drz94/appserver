@@ -1,82 +1,149 @@
-class PanelHeaderManager {
-    constructor(containerId) {
-        this.container = document.getElementById(containerId);
+/**
+ * create-panel-title.js
+ * Управление динамическим контентом в panel-header.
+ * Позволяет добавлять кнопки, выпадающие меню, фильтры и т.д.
+ */
+
+class PanelTitleManager {
+    /**
+     * @param {string} dynamicContainerId — id контейнера .panel-header-dynamic
+     * @param {string} titleId — id элемента с заголовком
+     */
+    constructor(dynamicContainerId, titleId) {
+        this.container = document.getElementById(dynamicContainerId);
+        this.titleEl = document.getElementById(titleId);
     }
 
-    // Добавить кнопки действий
-    addActionButtons(buttons) {
-        this.container.innerHTML = '';
-        buttons.forEach(btn => {
-            const button = document.createElement('button');
-            button.className = 'action-btn';
-            button.title = btn.title;
-            button.innerHTML = btn.icon;
-            if (btn.disabled) button.disabled = true;
-            if (btn.onClick) button.addEventListener('click', btn.onClick);
-            this.container.appendChild(button);
+    /**
+     * Изменить заголовок панели
+     */
+    setTitle(text) {
+        if (this.titleEl) {
+            this.titleEl.textContent = text;
+        }
+    }
+
+    /**
+     * Очистить динамический контейнер
+     */
+    clear() {
+        if (this.container) {
+            this.container.innerHTML = '';
+        }
+    }
+
+    /**
+     * Добавить select (например, operationFilter)
+     * @param {Object} options
+     * @param {string} options.id — id элемента
+     * @param {string} options.className — доп. класс
+     * @param {Array} options.items — [{value, label}]
+     * @param {Function} options.onChange — callback(value)
+     * @param {boolean} options.hidden — скрыт ли изначально
+     */
+    addSelect({ id, className = '', items = [], onChange, hidden = false }) {
+        const select = document.createElement('select');
+        select.id = id;
+        select.className = className;
+        if (hidden) select.hidden = true;
+
+        items.forEach(item => {
+            const opt = document.createElement('option');
+            opt.value = item.value;
+            opt.textContent = item.label;
+            select.appendChild(opt);
         });
+
+        if (onChange) {
+            select.addEventListener('change', (e) => onChange(e.target.value));
+        }
+
+        this.container.appendChild(select);
+        return select;
     }
 
-    // Добавить выпадающее меню
+    /**
+     * Добавить выпадающее меню
+     * @param {string} label — текст кнопки
+     * @param {Array} items — [{label, action, onClick, separator}]
+     * @returns {HTMLElement} — элемент меню для внешнего управления
+     */
     addDropdown(label, items) {
-        this.container.innerHTML = `
-            <div class="panel-header-dropdown">
-                <button class="panel-header-dropdown-toggle">${label} ▾</button>
-                <div class="panel-header-dropdown-menu">
-                    ${items.map(item => `
-                        <div class="panel-header-dropdown-item" data-action="${item.action}">
-                            ${item.label}
-                        </div>
-                    `).join('')}
-                </div>
-            </div>
-        `;
+        const wrapper = document.createElement('div');
+        wrapper.className = 'panel-dropdown';
 
-        const toggle = this.container.querySelector('.panel-header-dropdown-toggle');
-        const menu = this.container.querySelector('.panel-header-dropdown-menu');
+        const toggle = document.createElement('button');
+        toggle.className = 'panel-dropdown-toggle';
+        toggle.type = 'button';
+        toggle.textContent = label;
+
+        const menu = document.createElement('div');
+        menu.className = 'panel-dropdown-menu';
+
+        items.forEach(item => {
+            if (item.separator) {
+                const sep = document.createElement('div');
+                sep.className = 'panel-dropdown-item panel-dropdown-item--separator';
+                menu.appendChild(sep);
+                return;
+            }
+            const el = document.createElement('div');
+            el.className = 'panel-dropdown-item';
+            el.textContent = item.label;
+            el.dataset.action = item.action || '';
+            if (item.onClick) {
+                el.addEventListener('click', () => {
+                    item.onClick();
+                    menu.classList.remove('show');
+                });
+            }
+            menu.appendChild(el);
+        });
 
         toggle.addEventListener('click', (e) => {
             e.stopPropagation();
+            // Закрыть все другие dropdown
+            document.querySelectorAll('.panel-dropdown-menu.show').forEach(m => {
+                if (m !== menu) m.classList.remove('show');
+            });
             menu.classList.toggle('show');
         });
 
-        // Закрыть при клике вне
-        document.addEventListener('click', () => menu.classList.remove('show'));
+        wrapper.appendChild(toggle);
+        wrapper.appendChild(menu);
+        this.container.appendChild(wrapper);
 
-        // Обработка кликов по пунктам
-        menu.querySelectorAll('.panel-header-dropdown-item').forEach(item => {
-            item.addEventListener('click', () => {
-                const action = item.dataset.action;
-                const handler = items.find(i => i.action === action)?.onClick;
-                if (handler) handler();
-                menu.classList.remove('show');
-            });
-        });
+        return menu;
     }
 
-    // Добавить фильтр (select)
-    addFilter(options, onChange) {
-        const select = document.createElement('select');
-        select.className = 'operation-filter';
-        options.forEach(opt => {
-            const option = document.createElement('option');
-            option.value = opt.value;
-            option.textContent = opt.label;
-            select.appendChild(option);
-        });
-        select.addEventListener('change', (e) => onChange(e.target.value));
-        this.container.appendChild(select);
+    /**
+     * Добавить кнопку
+     */
+    addButton({ text, className = '', onClick, id }) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = text;
+        btn.className = className;
+        if (id) btn.id = id;
+        if (onClick) btn.addEventListener('click', onClick);
+        this.container.appendChild(btn);
+        return btn;
     }
 
-    // Очистить
-    clear() {
-        this.container.innerHTML = '';
+    /**
+     * Показать/скрыть элемент по id
+     */
+    toggleElement(id, show) {
+        const el = document.getElementById(id);
+        if (el) {
+            el.hidden = !show;
+        }
     }
 }
 
-// Пример использования:
-// const headerManager = new PanelHeaderManager('main-panel-dynamic');
-// headerManager.addDropdown('Действия', [
-//     { label: 'Экспорт', action: 'export', onClick: () => console.log('export') },
-//     { label: 'Печать', action: 'print', onClick: () => console.log('print') }
-// ]);
+// Закрытие dropdown при клике вне
+document.addEventListener('click', () => {
+    document.querySelectorAll('.panel-dropdown-menu.show').forEach(m => {
+        m.classList.remove('show');
+    });
+});

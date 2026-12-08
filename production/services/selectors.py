@@ -1,6 +1,7 @@
 """Чтение карточек экземпляров, рабочих паспортов и связей в производстве."""
 from typing import Any, Dict, List
-
+from django.db.models import Count
+import re
 from core_editor.exceptions import NotFoundError, ValidationError
 from core_editor.relations import (
     attach_parent_category,
@@ -28,6 +29,7 @@ from production.form_schema import component_instance_fields, device_instance_fi
 from production.models import ComponentInstance, DeviceInstance, PassportRow
 from production.services.sources import get_sources
 from production.table_schema import production_tables_schema
+from production.constants import DEVICE_STATUS_CHOICES
 
 # Состав прибора смешанный: категории/подкатегории и компонентов, и приборов
 COMPOSITION_CATEGORY_CHOICES_ALL = DEVICE_CATEGORY_CHOICES + COMPONENT_CATEGORY_CHOICES
@@ -445,12 +447,8 @@ def get_instance_details(
 # Главная страница (дашборд)
 # ---------------------------------------------------------------------------
 
-def get_instance_cards(obj_type: str, template_id: int, year: str) -> Dict[str, Any]:
-    """Карточки экземпляров шаблона за год: серийник, статус, дата смены статуса.
-
-    Сортировка — по дате последнего изменения статуса (свежие сверху);
-    для записей без status_changed_at (созданы до появления поля) — updated_at.
-    """
+def get_instance_cards(obj_type: str, template_id: int, year: str, sort_by: str = "serial") -> Dict[str, Any]:
+    """Карточки экземпляров шаблона за год с поддержкой сортировки и прогресса."""
     if obj_type == "device":
         model, tpl_model, url_name = DeviceInstance, DeviceTemplate, "production:open_device"
     elif obj_type == "component":
@@ -469,55 +467,101 @@ def get_instance_cards(obj_type: str, template_id: int, year: str) -> Dict[str, 
     items = list(qs.only(
         "id", "serial_number", "status", "created_at", "updated_at", "status_changed_at",
     ))
-
-    # Последняя отмеченная (is_ok) операция каждого экземпляра —
-    # самая дальняя по маршруту строка паспорта (макс. № п/п среди выполненных)
+    def _natural_sort_key(s):
+        return [int(text) if text.isdigit() else text.lower()
+                for text in re.split(r'([0-9]+)', s or '')]
     def _op_order_key(value):
         try:
             return (0, int(str(value).strip()))
         except ValueError:
             return (1, str(value))
 
-    last_op: Dict[Any, str] = {}
+    progress_data = {}
+    last_op = {}
+    last_executor = {}
+
     if items:
-        op_rows = (
+        inst_ids = [it.id for it in items]
+
+        # 1. Считаем общее количество шагов
+        total_rows = (
             PassportRow.objects
-            .filter(is_ok=True, **{f"{obj_type}_id__in": [it.id for it in items]})
-            .values_list(f"{obj_type}_id", "order", "operation")
+            .filter(**{f"{obj_type}_id__in": inst_ids})
+            .values(f"{obj_type}_id")
+            .annotate(total=Count("id"))
         )
-        best: Dict[Any, Any] = {}
-        for inst_id, order, operation in op_rows:
-            key = _op_order_key(order)
+        totals = {row[f"{obj_type}_id"]: row["total"] for row in total_rows}
+
+        # 2. Одним запросом забираем выполненные строки (is_ok=True) с исполнителем
+        done_rows = (
+            PassportRow.objects
+            .select_related("executor")
+            .filter(is_ok=True, **{f"{obj_type}_id__in": inst_ids})
+        )
+
+        completed: Dict[int, int] = {}
+        best: Dict[int, Any] = {}
+
+        for row in done_rows:
+            inst_id = getattr(row, f"{obj_type}_id")
+            completed[inst_id] = completed.get(inst_id, 0) + 1
+
+            key = _op_order_key(row.order)
             if inst_id not in best or key > best[inst_id]:
                 best[inst_id] = key
-                last_op[inst_id] = operation
-    items.sort(
-        key=lambda o: (o.status_changed_at or o.updated_at or o.created_at),
-        reverse=True,
-    )
+                last_op[inst_id] = f"{row.operation} • {row.content}" if row.content else row.operation
+                last_executor[inst_id] = str(row.executor) if row.executor else ""
 
-    # Счётчики для заголовка панели: Н — неисправные, Р — на регулировке, С — сдано
-    stats = {"broken": 0, "testing": 0, "stored": 0}
+        for it in items:
+            tid = it.id
+            t = totals.get(tid, 0)
+            c = completed.get(tid, 0)
+            progress_data[tid] = {
+                "completed": c,
+                "total": t,
+                "ratio": c / t if t > 0 else 0.0,
+            }
+
+    # 3. Сортировка
+    if sort_by == "progress":
+        items.sort(key=lambda o: progress_data.get(o.id, {}).get("ratio", 0.0), reverse=True)
+    elif sort_by == "operation":
+        items.sort(key=lambda o: last_op.get(o.id, ""))
+    elif sort_by == "date":
+        items.sort(key=lambda o: (o.status_changed_at or o.updated_at or o.created_at), reverse=True)
+    else:  # "serial" по умолчанию
+        items.sort(key=lambda o: _natural_sort_key(o.serial_number))
+
+    stats = {code: 0 for code, _ in DEVICE_STATUS_CHOICES}
     cards = []
     for it in items:
         if it.status in stats:
             stats[it.status] += 1
         changed = it.status_changed_at or it.updated_at or it.created_at
+        prog = progress_data.get(it.id, {"completed": 0, "total": 0})
+
         cards.append({
-            "id":                it.id,
-            "serial_number":     it.serial_number,
-            "status":            it.status,
-            "status_display":    it.get_status_display(),
+            "id": it.id,
+            "serial_number": it.serial_number,
+            "status": it.status,
+            "status_display": it.get_status_display(),
             "status_changed_at": changed.strftime("%d.%m.%Y") if changed else "",
-            "last_operation":    last_op.get(it.id, ""),
-            "url":               reverse(url_name, args=[it.id]),
+            "executor_name": last_executor.get(it.id, ""),
+            "last_operation": last_op.get(it.id, ""),
+            "progress": f"{prog['completed']} / {prog['total']}",
+            "progress_ratio": prog["ratio"],
+            "url": reverse(url_name, args=[it.id]),
         })
 
     return {
         "type_title": tpl.short_name or tpl.designation,
-        "year":       year or "none",
-        "stats":      stats,
-        "cards":      cards,
+        "year": year or "none",
+        # total = реальное число карточек, а не сумма частей
+        "stats": {**stats, "total": len(items)},
+        "status_choices": [
+            {"key": code, "label": label} for code, label in DEVICE_STATUS_CHOICES
+        ],
+        "cards": cards,
     }
 
 

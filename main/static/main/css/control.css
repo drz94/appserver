@@ -101,7 +101,7 @@ select.form-control {
 /* Режим просмотра в форме: тот же вид, что у .form-control:disabled —
    сплошной фон без прозрачности (opacity давал грязный оттенок на тёмном фоне) */
 .int-stepper--field.int-stepper--disabled {
-    background-color: var(--color-disabled-row-bg);
+    background-color: var(--input-disabled);
     color: var(--color-disabled-row-text);
 }
 
@@ -135,7 +135,7 @@ select.form-control:disabled,
 }
 
 .form-control:disabled {
-    background-color: var(--color-disabled-row-bg);
+    background-color: var(--input-disabled);
     color: var(--color-disabled-row-text);
     opacity: 1;
     cursor: default;
@@ -171,7 +171,6 @@ select.form-control:disabled {
     color: var(--text-color);
     cursor: pointer;
     user-select: none;
-    transition: color 0.15s ease;
 }
 
 .form-section-header::-webkit-details-marker {
@@ -190,8 +189,7 @@ select.form-control:disabled {
     flex-shrink: 0;
     border-right: 2px solid currentColor;
     border-bottom: 2px solid currentColor;
-    transform: rotate(-45deg); /* смотрит вправо в закрытом состоянии */
-    transition: transform 0.2s ease;
+    transform: rotate(-45deg);
     margin-right: 6px;
     opacity: 0.8;
 }
@@ -268,7 +266,7 @@ select.form-control option {
 }
 
 .tick-control:disabled {
-    background: var(--color-disabled-row-bg);
+    background: var(--input-disabled);
     cursor: default;
 }
 

@@ -7,15 +7,70 @@ document.addEventListener("DOMContentLoaded", function () {
         alertErrorTitle: "Ошибка",
         emptyCards:      "Экземпляров нет",
         yearUnknown:     "Год не указан",
-        // Заголовок панели: тип, год и счётчики статусов
-        // (Н — неисправные, Р — на регулировке, С — сдано)
-        panelTitle: (typeTitle, year, s) =>
-            `${typeTitle}, ${year} (Н: ${s.broken} / Р: ${s.testing} / С: ${s.stored})`,
+        allStatuses: "Все",
+        totalTitle: "Всего",
+        panelTitle: (typeTitle, year, s, choices) => {
+            const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[c]));
+
+            const badges = (choices || []).map(({ key, label }) => {
+                const n = s[key] || 0;
+                return `<span class="stat-badge stat-${key}${n ? '' : ' is-zero'}"`
+                     + ` title="${esc(label)}">${n}</span>`;
+            }).join('');
+
+            return `${esc(typeTitle)}, ${esc(year)} <span class="stats-badges">`
+                 + `<span class="stat-badge stat-total" title="${UI_STRINGS.totalTitle}">${s.total || 0}</span>`
+                 + `<span class="stats-divider"></span>`
+                 + badges
+                 + `</span>`;
+        },
     };
 
-    // Последний выбранный узел — чтобы главная не забывала своё состояние
-    // при переходе в журнал и обратно (живёт, пока открыта вкладка)
     const STORAGE_KEY = "main.open";
+
+    const panelTitle = new PanelTitleManager(
+        "main-panel-dynamic",
+        "device-config-form-title"
+    );
+
+
+    panelTitle.addSelect({
+        id: "statusFilter",
+        className: "filter",
+        hidden: true,
+        items: [{ value: "", label: UI_STRINGS.allStatuses }],
+        onChange: (value) => {
+            activeStatus = value;
+            applyCardFilters();
+        },
+    });
+
+    // 2. НОВЫЙ Селектор сортировки карточек
+    panelTitle.addSelect({
+        id: "cardSort",
+        className: "filter",
+        hidden: true, // Скрыт по умолчанию, покажем при открытии карточек
+        items: [
+            { value: "serial", label: "По зав.№" },
+            { value: "date", label: "По дате изменения" },
+            { value: "progress", label: "По количеству выполненных шагов" },
+            { value: "operation", label: "По последней операции" },
+        ],
+        onChange: (value) => {
+            currentSort = value;
+            // Перезагружаем карточки с новым типом сортировки
+            const urlParams = new URLSearchParams(window.location.search);
+            const openParam = urlParams.get("open");
+            if (openParam) {
+                const parts = openParam.split(":");
+                const type = parts[0];
+                const rawId = parts.slice(1).join(":");
+                openCards(type, rawId, currentSort);
+            }
+        },
+    });
 
     // =======================================================================
     // 1. DOM
@@ -23,45 +78,32 @@ document.addEventListener("DOMContentLoaded", function () {
     const nodes = {
         treePanel:   document.querySelector(".sidebar-panel"),
         welcome:     document.getElementById("welcomeMessage"),
-        title:       document.getElementById("device-config-form-title"),
         cardsWrap:   document.getElementById("main-cards"),
         searchInput: document.getElementById("treeSearchInput"),
         searchClear: document.getElementById("treeSearchClear"),
-        opFilter:    document.getElementById("operationFilter"),
     };
 
-    // Активный фильтр по операции ("" — все)
-    let activeOperation = "";
-
+    let activeStatus = "";
+    let currentSort = "serial";
     const urls = JSON.parse(document.getElementById("main-urls").textContent);
 
     // =======================================================================
-    // 2. Дерево: Категория → Подкатегория → Год → Изделие (shortname).
-    //    Лист — тип изделия за год, его id = "template_id:год".
-    //    Дерево небольшое и целиком на клиенте — поиск без сервера:
-    //    initAll без searchUrl включает мгновенный клиентский фильтр.
+    // 2. Дерево и поиск (без изменений)
     // =======================================================================
     const devicesTree   = JSON.parse(document.getElementById("devices-tree").textContent);
     const componentTree = JSON.parse(document.getElementById("component-tree").textContent);
 
     window.createTree.render(
-        {
-            devices_tree:   devicesTree,
-            component_tree: componentTree,
-        },
+        { devices_tree: devicesTree, component_tree: componentTree },
         ["devices", "components"]
     );
 
-    // Верхний уровень дерева раскрыт по умолчанию (как в production.js)
     nodes.treePanel.querySelectorAll("details").forEach((d) => {
         if (!d.parentElement.closest("details")) d.open = true;
     });
 
-    // Вкладки — штатно, а поиск на главной обрабатываем сами (ниже)
     window.createTree.initAll({ search: false });
 
-    // Поиск фильтрует ТОЛЬКО карточки (зав. №, статус, дата) —
-    // дерево не перерисовывается и не сворачивается
     if (nodes.searchInput) {
         nodes.searchInput.addEventListener("input", () => {
             if (nodes.searchClear) nodes.searchClear.hidden = !nodes.searchInput.value;
@@ -75,6 +117,7 @@ document.addEventListener("DOMContentLoaded", function () {
             }
         });
     }
+
     if (nodes.searchClear) {
         nodes.searchClear.addEventListener("click", () => {
             nodes.searchInput.value = "";
@@ -83,21 +126,36 @@ document.addEventListener("DOMContentLoaded", function () {
             nodes.searchInput.focus();
         });
     }
-
-    // Карточки фильтруются текстовым запросом И выбранной операцией
+    function fillStatusFilter(data) {
+        const el = document.getElementById("statusFilter");
+        if (!el) return;
+        const stats = data.stats || {};
+        el.innerHTML = "";
+        const opts = [
+            { value: "", label: `${UI_STRINGS.allStatuses} (${stats.total ?? 0})` },
+            ...(data.status_choices || []).map((c) => ({
+                value: c.key,
+                label: `${c.label} (${stats[c.key] ?? 0})`,
+            })),
+        ];
+        for (const o of opts) {
+            const opt = document.createElement("option");
+            opt.value = o.value;
+            opt.textContent = o.label;
+            el.appendChild(opt);
+        }
+        el.value = activeStatus;         // восстанавливаем выбор
+        if (el.value !== activeStatus) { // статуса больше нет в списке — сброс
+            activeStatus = "";
+            el.value = "";
+        }
+    }
     function applyCardFilters() {
         const q = (nodes.searchInput?.value || "").trim().toLowerCase();
         nodes.cardsWrap.querySelectorAll(".instance-card").forEach((c) => {
-            const textOk = !q || c.textContent.toLowerCase().includes(q);
-            const opOk   = !activeOperation || c.dataset.operation === activeOperation;
-            c.style.display = textOk && opOk ? "" : "none";
-        });
-    }
-
-    if (nodes.opFilter) {
-        nodes.opFilter.addEventListener("change", () => {
-            activeOperation = nodes.opFilter.value;
-            applyCardFilters();
+            const textOk   = !q || c.textContent.toLowerCase().includes(q);
+            const statusOk = !activeStatus || c.dataset.status === activeStatus;
+            c.style.display = textOk && statusOk ? "" : "none";
         });
     }
 
@@ -110,37 +168,53 @@ document.addEventListener("DOMContentLoaded", function () {
     });
 
     // =======================================================================
-    // 3. Карточки экземпляров
+    // 3. Карточки и Сортировка
     // =======================================================================
-    async function openCards(type, rawId) {
-        // rawId = "templateId:год" (год может быть "none")
+    async function openCards(type, rawId, sortBy = "date") {
         const [tplId, year] = String(rawId).split(":");
         if (!tplId) return false;
 
+        currentSort = sortBy; // Синхронизируем состояние
+
         const data = await window.apiHelper.get(
-            `${urls.cards}?obj_type=${type}&template_id=${tplId}&year=${year || "none"}`
+            `${urls.cards}?obj_type=${type}&template_id=${tplId}&year=${year || "none"}&sort_by=${sortBy}`
         );
         if (!data) return false;
 
         const yearLabel = data.year === "none" ? UI_STRINGS.yearUnknown : data.year;
-        nodes.title.textContent = UI_STRINGS.panelTitle(data.type_title, yearLabel, data.stats);
+
+        // Обновляем заголовок панели
+        const titleEl = document.getElementById("device-config-form-title");
+        if (titleEl) {
+            titleEl.innerHTML = UI_STRINGS.panelTitle(
+                data.type_title, yearLabel, data.stats, data.status_choices
+            );
+        }
 
         nodes.welcome.style.display   = "none";
         nodes.cardsWrap.innerHTML     = renderCards(data);
         nodes.cardsWrap.style.display = "block";
-        if (nodes.opFilter) nodes.opFilter.hidden = false;
-        // Не сбиваем активные фильтры на свежей порции карточек
+
+        fillStatusFilter(data);
+        const statusFilterEl = document.getElementById("statusFilter");
+        if (statusFilterEl) statusFilterEl.hidden = false;
+
+        const sortEl = document.getElementById("cardSort");
+        if (sortEl) {
+            sortEl.hidden = false;
+            sortEl.value = currentSort; // Устанавливаем текущее значение селекта
+        }
+
         applyCardFilters();
 
-        // Адресная строка отражает выбор: /?open=device:12:2026
-        // (replaceState — не плодим историю на каждый клик по дереву)
         history.replaceState(
-            { type, id: rawId }, "",
-            `?open=${type}:${tplId}:${data.year}`
+            { type, id: rawId, sort: sortBy }, "",
+            `?open=${type}:${tplId}:${data.year}&sort=${sortBy}`
         );
+
         try {
-            sessionStorage.setItem(STORAGE_KEY, `${type}:${tplId}:${data.year}`);
-        } catch (e) { /* приватный режим — живём без восстановления */ }
+            sessionStorage.setItem(STORAGE_KEY, `${type}:${tplId}:${data.year}:${sortBy}`);
+        } catch (e) { /* ignore */ }
         return true;
     }
 
@@ -149,28 +223,27 @@ document.addEventListener("DOMContentLoaded", function () {
         if (!data.cards.length) {
             return `<div class="welcome-message">${esc(UI_STRINGS.emptyCards)}</div>`;
         }
-        // Цвет карточки = статус экземпляра (класс status-<код>, см. main.css)
+
         return `<div class="instance-cards">` + data.cards.map((c) => `
             <a class="instance-card status-${esc(c.status)}" href="${esc(c.url)}"
-               data-operation="${esc(c.last_operation || "")}">
+               data-status="${esc(c.status)}" data-progress="${c.progress_ratio || 0}">
                 <div class="card-left">
                     <div class="card-type">${esc(data.type_title)}</div>
                     <div class="card-serial">${esc(c.serial_number)}</div>
+                    ${c.progress ? `<div class="card-progress">Выполнено: ${esc(c.progress)}</div>` : ""}
                 </div>
                 <div class="card-right">
                     <div class="card-status">${esc(c.status_display)}</div>
-                    <div class="card-date">${esc(c.status_changed_at)}</div>
-                    ${c.last_operation
-                        ? `<div class="card-ops">${esc(c.last_operation)}</div>`
-                        : ""}
+                    <div class="card-date">${c.executor_name ? `${esc(c.executor_name)} • ` : ''}${esc(c.status_changed_at)}</div>
+                    ${c.last_operation ? `<div class="card-ops">${esc(c.last_operation)}</div>` : ""}
                 </div>
             </a>`).join("") + `</div>`;
     }
 
+    // Глобальный слушатель change больше не нужен, так как onChange обрабатывается внутри panelTitle.addSelect
+
     // =======================================================================
-    // 4. Восстановление состояния.
-    //    Приоритет — у прямой ссылки ?open=device:12:2026;
-    //    иначе — последний выбор из sessionStorage (вернулись из журнала).
+    // 4. Восстановление состояния
     // =======================================================================
     let open = new URLSearchParams(window.location.search).get("open");
     if (!open) {
@@ -178,21 +251,25 @@ document.addEventListener("DOMContentLoaded", function () {
             open = sessionStorage.getItem(STORAGE_KEY);
         } catch (e) { /* ignore */ }
     }
+
     if (open) {
-        const [type, tplId, year] = open.split(":");
+        const parts = open.split(":");
+        const type = parts[0];
+        const tplId = parts[1];
+        const year = parts[2];
+        const sort = parts[3] || "date";
+
         if (type && tplId) {
             (async () => {
+                currentSort = sort;
                 const rawId = `${tplId}:${year || "none"}`;
-                const ok = await openCards(type, rawId);
+                const ok = await openCards(type, rawId, sort);
                 if (ok) {
                     window.editorCommon.highlightTreeNode(type, rawId);
                 } else {
-                    // Узел исчез (тип удалён) — приветствие и чистый адрес
                     nodes.welcome.style.display = "";
                     history.replaceState(null, "", window.location.pathname);
-                    try {
-                        sessionStorage.removeItem(STORAGE_KEY);
-                    } catch (e) { /* ignore */ }
+                    try { sessionStorage.removeItem(STORAGE_KEY); } catch (e) { /* ignore */ }
                 }
             })();
         }

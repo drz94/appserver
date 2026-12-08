@@ -188,7 +188,7 @@
                 });
 
                 label.appendChild(radio);
-                label.appendChild(document.createTextNode(optLabel));
+                //label.appendChild(document.createTextNode(optLabel));
                 group.appendChild(label);
             });
 
@@ -237,7 +237,6 @@
                 'align-items: center',
                 'justify-content: center',
                 'flex-shrink: 0',
-                'transition: border-color 0.15s ease',
             ].join(';');
 
             const icon = document.createElement('img');

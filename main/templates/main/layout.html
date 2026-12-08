@@ -6,13 +6,14 @@
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title>AppServer | {% block title %}{{ title }}{% endblock %}</title>
         <link rel="stylesheet" href="{% static 'main/css/main.css'%}?v=1">
+        <link rel="stylesheet" href="{% static 'main/css/stats.css' %}?v=1">
         <link rel="stylesheet" href="{% static 'main/css/theme.css'%}?v=1">
         <link rel="stylesheet" href="{% static 'main/css/tree.css'%}?v=1">
         <link rel="stylesheet" href="{% static 'main/css/data-table.css' %}?v=1">
         <link rel="stylesheet" href="{% static 'main/css/modal.css' %}?v=1">
         <link rel="stylesheet" href="{% static 'main/css/control.css' %}?v=1">
         <link rel="stylesheet" href="{% static 'main/css/totop.css' %}?v=1">
-        <link rel="stylesheet" href="{% static 'main/css/card.css' %}?v=1">
+        <link rel="stylesheet" href="{% static 'main/css/cards.css' %}?v=1">
         <link rel="stylesheet" href="{% static 'main/css/panel-header.css' %}?v=1">
         {% block extra_css %}
         {% endblock %}
@@ -52,6 +53,7 @@
 
         {% block extra_js %}
         {% endblock %}
+        <script src="{% static 'main/js/create-title-panel.js' %}"></script>
         <script src="{% static 'main/js/filter-by-completition.js' %}"></script>
         <script src="{% static 'main/js/open-file-guard.js' %}"></script>
         <script src="{% static 'main/js/create-tree.js' %}"></script>
@@ -65,8 +67,7 @@
         <script src="{% static 'main/js/action-buttons.js' %}"></script>
         <script src="{% static 'main/js/api-helper.js' %}"></script>
         <script src="{% static 'main/js/editor-common.js' %}"></script>
-        <script src="{% static 'main/js/totop.js' %}"></script>
-        <script src="{% static 'main/js/create-panel-header.js' %}"></script>
+        <script src="{% static 'main/js/totop.js' %}"></script>        
         <button type="button" id="toTopBtn" class="to-top-btn" title="Наверх" aria-label="Наверх">
             <img src="{% static 'main/img/totop.svg' %}" alt="">
         </button>

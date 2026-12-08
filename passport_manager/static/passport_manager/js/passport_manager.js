@@ -310,21 +310,43 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function renderDynamicTables() {
         const schemas = payload.table_schemas || {};
+        console.group('renderDynamicTables');
+        console.log('tablesContainer:', nodes.tablesContainer);
+        console.log('isEditMode:', actionsCtrl.isEditMode);
+
+        // Справочники для каскадов (как в production.js)
+        const src = payload.sources || {};
+        const employeesByRole = {};
+        for (const [k, v] of Object.entries(src)) {
+            if (k.startsWith('role_')) employeesByRole[k.slice(5)] = v;
+        }
+        const tableSources = { ...src, employees_by_role: employeesByRole };
 
         for (const [key, schema] of Object.entries(schemas)) {
             if (RELATION_SCHEMA_KEYS.has(key)) continue;
 
+            console.groupCollapsed(`📋 key="${key}", title="${schema.title}"`);
+            console.log('schema:', schema);
+            console.log('items до:', payload.tables[key]);
+
             const wrap = window.editorCommon.resolveTableSection(
                 nodes.form, nodes.tablesContainer, key, schema.title || key
             );
-            if (!wrap) continue;
+            console.log('wrap (контейнер):', wrap);
+
+            if (!wrap) {
+                console.warn('⚠️ resolveTableSection вернул null');
+                console.groupEnd();
+                continue;
+            }
 
             if (!Array.isArray(payload.tables[key])) {
                 payload.tables[key] = [];
             }
-
             const items = payload.tables[key];
             const ui    = schema.ui || {};
+
+            console.log('items после инициализации:', items);
 
             if (!actionsCtrl.isEditMode && ui.sortBy) {
                 items.sort((a, b) =>
@@ -332,23 +354,30 @@ document.addEventListener('DOMContentLoaded', function () {
                 );
             }
 
-            window.createTable.render({
-                ...ui,
-                container:       wrap,
-                columns:         schema.columns || [],
-                items:           items,
-                isEditMode:      actionsCtrl.isEditMode,
-                browseUrl:       ui.browseUrlKey ? urls[ui.browseUrlKey] : null,
-                onFileLinkClick: ui.fileClickHandler
-                    ? fileClickHandlers[ui.fileClickHandler]
-                    : null,
-            });
+            try {
+                window.createTable.render({
+                    ...ui,
+                    container:       wrap,
+                    columns:         schema.columns || [],
+                    items:           items,
+                    isEditMode:      actionsCtrl.isEditMode,
+                    sources:         tableSources,  // ← ДОБАВЛЕНО!
+                    browseUrl:       ui.browseUrlKey ? urls[ui.browseUrlKey] : null,
+                    onFileLinkClick: ui.fileClickHandler
+                        ? (row) => fileClickHandlers[ui.fileClickHandler](row, ui)
+                        : null,
+                });
+                console.log('✅ createTable.render отработал');
+            } catch (e) {
+                console.error('❌ createTable.render упал:', e);
+            }
 
-            // Пустую секцию сворачиваем при открытии; в режиме правки
-            // держим открытой — там кнопка добавления строки.
             const sectionEl = wrap.closest('details');
+            console.log('sectionEl:', sectionEl, 'open:', sectionEl?.open);
             if (sectionEl) sectionEl.open = items.length > 0 || actionsCtrl.isEditMode;
+            console.groupEnd();
         }
+        console.groupEnd();
     }
 
     function renderRelationsTable() {

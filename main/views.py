@@ -58,6 +58,7 @@ def production_cards_api(request):
             obj_type=request.GET.get("obj_type", "device"),
             template_id=int(request.GET["template_id"]),
             year=request.GET.get("year", "none"),
+            sort_by=request.GET.get("sort_by", "serial"),
         )
     except NotFoundError as e:
         return JsonResponse({"success": False, "error": str(e)}, status=404)

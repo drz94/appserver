@@ -16,13 +16,9 @@
 <div class="panels">
     <!-- Левая панель -->
     <div class="panel sidebar-panel">
-        <div class="panel-header">
-            <span>Изделия</span>
-            <div class="tree-tabs">
-                <button type="button" class="tree-tab active" data-tab="devices">Приборы</button>
-                <button type="button" class="tree-tab" data-tab="components">Компоненты</button>
-            </div>
-        </div>
+        {% with tabs_html='<div class="tree-tabs"><button type="button" class="tree-tab active" data-tab="devices">Приборы</button><button type="button" class="tree-tab" data-tab="components">Компоненты</button></div>' %}
+            {% include 'main/panel_header.html' with title="Изделия" title_id="sidebar-title" dynamic_id="sidebar-dynamic" extra_content=tabs_html %}
+        {% endwith %}
 
         <div id="tab-devices" class="tree-panel active"></div>
         <div id="tab-components" class="tree-panel"></div>
@@ -30,10 +26,9 @@
 
     <!-- Правая панель -->
     <div class="panel main-panel">
-        <div class="panel-header" id="device-config-form-title">
-            Начало работы
-            {% include 'main/action_buttons_block.html' %}
-        </div>
+    {% with header_title="Начало работы" %}
+        {% include 'main/panel_header.html' with title=header_title title_id="device-config-form-title" dynamic_id="main-panel-dynamic" show_actions=True %}
+    {% endwith %}
 
         <div class="main-panel-content">
             <div id="welcomeMessage" class="welcome-message">
@@ -44,16 +39,16 @@
   
             <details open class="form-section">
                 <summary class="form-section-header">
-                    <span>Общие</span>
+                    <span>Общие сведения</span>
                 </summary>
                 <div class="form-section-body">
                     <div id="pm-meta-fields"></div>
                 </div>
             </details>
-
+            <div id="pm-tables-container"></div>
             <details open class="form-section">
                 <summary class="form-section-header">
-                    <span id="pm-relations-title">Связи</span>
+                    <span id="pm-relations-title">Состав</span>
                 </summary>
                 <div class="form-section-body">
                     <div id="pm-relations-table-wrap"></div>

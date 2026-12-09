@@ -11,7 +11,7 @@ from passport_manager.services.relations import (
     component_membership_payload, serialize_device_composition,
 )
 from passport_manager.services.sources import get_sources
-from passport_manager.services.template_tables import extract_template_tables
+from passport_manager.services.tables import extract_template_tables
 from passport_manager.services.ui import panel_title
 from passport_manager.table_schema import passport_tables_schema
 

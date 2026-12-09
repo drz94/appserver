@@ -12,7 +12,7 @@ from .models import (
     PassportTemplateExtraField,
     PassportTemplateRow,
 )
-from .services.passport_service import clone_passport_data
+from .services.service import clone_passport_data
 from .services.sources import invalidate_sources_cache
 
 

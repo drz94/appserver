@@ -14,7 +14,7 @@ from core_editor.utils import as_int, order_key
 from passport_manager.models import ComponentTemplate, DeviceTemplate
 from passport_manager.services import errors_messages as MSG
 from passport_manager.services.fields import SCHEMA_BUILDERS, enrich_fields
-from passport_manager.services.passport_creator import (
+from passport_manager.services.creator import (
     clone_passport_data,
     fill_passport_orders,
     get_or_create_passport,

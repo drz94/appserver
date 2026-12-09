@@ -6,7 +6,7 @@ from core_editor.schema import apply_date_limits, extract_values
 from core_editor.tables import enrich_table_schemas
 from production.models import ComponentInstance, DeviceInstance
 from production.services.fields import SCHEMA_BUILDERS, enrich_fields
-from production.services.instance_table import extract_instance_tables
+from production.services.tables import extract_instance_tables
 from production.services.relations import (
     build_relation_schemas, component_relations_payload, device_relations_payload,
 )

@@ -3,9 +3,9 @@
 from django.shortcuts import render
 from django.views.decorators.http import require_POST
 from django.http import FileResponse, JsonResponse
-from passport_manager.services import attachments, passport_service, tree
+from passport_manager.services import attachments, service, tree
 from passport_manager.services.fields import get_schema_for_type
-from passport_manager.services.template_card import get_template_details
+from passport_manager.services.card import get_template_details
 from core_editor.http import handle_errors, json_body
 
 def passport_manager_home(request, template_id=None, obj_type=None):
@@ -40,7 +40,7 @@ def get_template_rows_api(request):
 @require_POST
 def save_template_api(request):
     body = json_body(request)
-    result = passport_service.save_template(body)
+    result = service.save_template(body)
     response_data = {"success": True}
     response_data.update(result)
     return JsonResponse(response_data)
@@ -50,7 +50,7 @@ def save_template_api(request):
 @require_POST
 def delete_template_api(request):
     body = json_body(request)
-    result = passport_service.delete_template(body)
+    result = service.delete_template(body)
     response_data = {"success": True}
     response_data.update(result)
     return JsonResponse(response_data)
@@ -60,7 +60,7 @@ def delete_template_api(request):
 @require_POST
 def create_object_api(request):
     body = json_body(request)
-    result = passport_service.create_object(body)
+    result = service.create_object(body)
     response_data = {"success": True}
     response_data.update(result)
     return JsonResponse(response_data)

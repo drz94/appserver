@@ -1,43 +1,13 @@
 """Бизнес-логика создания, сохранения и удаления экземпляров в производстве."""
-
-import re
-from datetime import date
 from typing import Any, Dict, List
-
-from django.db import IntegrityError, transaction
-
-from core_editor.exceptions import ConflictError, NotFoundError, ValidationError
-from core_editor.schema import (
-    apply_fields,
-    assert_no_future_dates,
-    validate_required,
-)
-from core_editor.tables import save_tables
-from production.services.sources import get_sources, invalidate_sources_cache
-from staff.models import Employee
-from passport_manager.models import (
-    ComponentTemplate,
-    DeviceTemplate,
-)
-from production.models import (
-    ComponentInstance,
-    DeviceInstance,
-    Passport,
-    PassportExtraField,
-    PassportRow,
-)
-from production.services.selectors import (
-    SCHEMA_BUILDERS,
-    _panel_title,
-    enrich_fields,
-    extract_instance_tables,
-    serialize_completion,
-)
-from production.services.tree import get_trees_data
-from production.table_schema import production_tables_schema
-from production.services import errors_messages as MSG
+from production.services.fields import SCHEMA_BUILDERS, enrich_fields
+from production.services.instance_table import extract_instance_tables
 from production.services.relations import save_device_composition, save_component_membership
-
+from production.services.completion import serialize_completion
+from production.services import errors_messages as MSG
+from production.models import Passport
+from production.services.helpers import expand_serial_numbers
+from production.services.ui import panel_title, passport_title
 # ---------------------------------------------------------------------------
 # Формирование заголовков
 # ---------------------------------------------------------------------------
@@ -120,50 +90,6 @@ def _init_passport_from_template(obj: Any, obj_type: str) -> Passport:
         PassportExtraField.objects.bulk_create(extras_to_create)
 
     return passport
-
-
-# ---------------------------------------------------------------------------
-# Групповое создание по заводским номерам
-# ---------------------------------------------------------------------------
-
-_SERIAL_BUNCH_ALLOWED = re.compile(r"^[\d\s,\-]+$")
-_SERIAL_BUNCH_MAX = 500  # страховка от случайного «1-999999999»
-
-
-def expand_serial_numbers(value: Any) -> List[str]:
-    """'100-102, 253' -> ['100', '101', '102', '253'].
-
-    Допустимы только цифры, запятые, дефисы и пробелы. Пустые части
-    пропускаются, повторы номеров схлопываются (порядок сохраняется).
-    Любая другая строка — ValidationError «Проверьте заводские номера».
-    """
-    raw = str(value or "").strip()
-    if not raw or not _SERIAL_BUNCH_ALLOWED.match(raw):
-        raise ValidationError("Проверьте заводские номера")
-
-    result: List[str] = []
-    for part in raw.split(","):
-        part = part.strip()
-        if not part:
-            continue
-        if "-" in part:
-            bounds = [b.strip() for b in part.split("-")]
-            if len(bounds) != 2 or not all(b.isdigit() for b in bounds):
-                raise ValidationError("Проверьте заводские номера")
-            start, end = int(bounds[0]), int(bounds[1])
-            if end < start or end - start + 1 > _SERIAL_BUNCH_MAX:
-                raise ValidationError("Проверьте заводские номера")
-            result.extend(str(n) for n in range(start, end + 1))
-        elif part.isdigit():
-            result.append(part)
-        else:
-            raise ValidationError("Проверьте заводские номера")
-
-    if not result or len(result) > _SERIAL_BUNCH_MAX:
-        raise ValidationError("Проверьте заводские номера")
-
-    # Повторы в самой строке не создают одно и то же изделие дважды
-    return list(dict.fromkeys(result))
 
 
 # ---------------------------------------------------------------------------

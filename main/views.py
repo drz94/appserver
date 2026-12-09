@@ -9,7 +9,7 @@ from production.services.tree import (
     search_dashboard_trees,
 )
 from passport_manager.constants import OPERATION_NAMES_FOR_PASSPORT
-from production.services.selectors import get_instance_cards, get_instance_preview
+from production.services.cards import get_instance_cards, get_instance_preview
 
 
 def index(request):

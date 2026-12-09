@@ -57,86 +57,7 @@ class ComponentInstance(models.Model):
         name = self.template.short_name or self.template.designation
         return f"{name} зав. №{self.serial_number}"
 
-class AssemblyHistory(models.Model):
-    """Связь «прибор — элемент состава»: заполнен ровно один из FK.
 
-    - component — установленный компонент;
-    - subdevice — установленный прибор (БЧЭ ← ОИУС).
-    """
-
-    STATUS_INSTALLED = "installed"
-    STATUS_REMOVED = "removed"
-    STATUS_CHOICES = [
-        (STATUS_INSTALLED, "Установлен"),
-        (STATUS_REMOVED, "Снят"),
-    ]
-
-    device = models.ForeignKey(
-        "DeviceInstance",
-        on_delete=models.CASCADE,
-        related_name="component_links",
-        verbose_name="Прибор",
-    )
-    component = models.ForeignKey(
-        "ComponentInstance",
-        null=True,
-        blank=True,
-        on_delete=models.CASCADE,
-        related_name="device_links",
-        verbose_name="Компонент",
-    )
-    subdevice = models.ForeignKey(
-        "DeviceInstance",
-        null=True,
-        blank=True,
-        on_delete=models.CASCADE,
-        related_name="installed_in_links",
-        verbose_name="Входящий прибор",
-    )
-    status = models.CharField(
-        "Статус",
-        max_length=20,
-        choices=STATUS_CHOICES,
-        default=STATUS_INSTALLED,
-    )
-    updated_at = models.DateField("Дата", auto_now=True)
-
-    class Meta:
-        constraints = [
-            models.CheckConstraint(
-                check=(
-                    models.Q(component__isnull=False, subdevice__isnull=True)
-                    | models.Q(component__isnull=True, subdevice__isnull=False)
-                ),
-                name="assembly_link_component_xor_subdevice",
-            ),
-            models.UniqueConstraint(
-                fields=["device", "component", "status"],
-                condition=models.Q(component__isnull=False),
-                name="assembly_unique_device_component_status",
-            ),
-            models.UniqueConstraint(
-                fields=["device", "subdevice", "status"],
-                condition=models.Q(subdevice__isnull=False),
-                name="assembly_unique_device_subdevice_status",
-            ),
-        ]
-        verbose_name = "Часть состава прибора"
-        verbose_name_plural = "Состав приборов"
-        ordering = ["id"]
-        constraints = [
-            models.CheckConstraint(
-                check=(
-                    models.Q(component__isnull=False, subdevice__isnull=True)
-                    | models.Q(component__isnull=True, subdevice__isnull=False)
-                ),
-                name="assembly_link_component_xor_subdevice",
-            ),
-        ]
-
-    def __str__(self):
-        item = self.component or self.subdevice
-        return f"{self.device} ← {item} [{self.get_status_display()}]"
 class DeviceInstance(models.Model):
     """Реальный прибор, состоящий из компонентов."""
 
@@ -376,41 +297,108 @@ class RouteSheetRow(models.Model):
         status = "Выполнено" if self.is_done else "Нет"
         return f"№{self.order} {self.operation} [{status}]"
 
+class AssemblyHistory(models.Model):
+    """Связь «прибор — элемент состава»: заполнен ровно один из FK.
 
-
-class DeviceDocument(models.Model):
-    """Дополнительный документ прибора: акты, программы, служебные записки.
-
-    В отличие от конструкторской документации (PassportAttachment шаблона)
-    заполняется в цехе в процессе жизни конкретного прибора.
+    - component — установленный компонент;
+    - subdevice — установленный прибор (БЧЭ ← ОИУС).
     """
 
+    STATUS_INSTALLED = "installed"
+    STATUS_REMOVED = "removed"
+    STATUS_CHOICES = [
+        (STATUS_INSTALLED, "Установлен"),
+        (STATUS_REMOVED, "Снят"),
+    ]
+
     device = models.ForeignKey(
-        DeviceInstance,
+        "DeviceInstance",
         on_delete=models.CASCADE,
-        related_name="documents",
+        related_name="component_links",
         verbose_name="Прибор",
     )
-    attach_type = models.CharField(
-        "Тип",
+    component = models.ForeignKey(
+        "ComponentInstance",
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="device_links",
+        verbose_name="Компонент",
+    )
+    subdevice = models.ForeignKey(
+        "DeviceInstance",
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="installed_in_links",
+        verbose_name="Входящий прибор",
+    )
+    status = models.CharField(
+        "Статус",
         max_length=20,
-        choices=DOC_TYPE_CHOICES,
-        blank=True,
-        default="",
+        choices=STATUS_CHOICES,
+        default=STATUS_INSTALLED,
     )
-    url = models.CharField(
-        "Ссылка",
-        max_length=1000,
-        blank=True,
-        default="",
-        # CharField, а не URLField: file:// и UNC (\\server\share) URLField не примет
+    updated_at = models.DateField("Дата", auto_now=True)
+
+    class Meta:
+        verbose_name = "Часть состава прибора"
+        verbose_name_plural = "Состав приборов"
+        ordering = ["id"]
+        constraints = [
+            models.CheckConstraint(
+                check=(
+                    models.Q(component__isnull=False, subdevice__isnull=True)
+                    | models.Q(component__isnull=True, subdevice__isnull=False)
+                ),
+                name="assembly_link_component_xor_subdevice",
+            ),
+            models.UniqueConstraint(
+                fields=["device", "component", "status"],
+                condition=models.Q(component__isnull=False),
+                name="assembly_unique_device_component_status",
+            ),
+            models.UniqueConstraint(
+                fields=["device", "subdevice", "status"],
+                condition=models.Q(subdevice__isnull=False),
+                name="assembly_unique_device_subdevice_status",
+            ),
+        ]
+
+    def __str__(self):
+        item = self.component or self.subdevice
+        return f"{self.device} ← {item} [{self.get_status_display()}]"
+
+class DeviceDocument(models.Model):
+    """Дополнительный документ изделия (прибора ИЛИ компонента)."""
+
+    device = models.ForeignKey(
+        DeviceInstance, null=True, blank=True,
+        on_delete=models.CASCADE, related_name="documents",
+        verbose_name="Прибор",
     )
+    component = models.ForeignKey(
+        ComponentInstance, null=True, blank=True,
+        on_delete=models.CASCADE, related_name="documents",
+        verbose_name="Компонент",
+    )
+    attach_type = models.CharField("Тип", max_length=20, choices=DOC_TYPE_CHOICES, blank=True, default="")
+    url = models.CharField("Ссылка", max_length=1000, blank=True, default="")
     note = models.TextField("Примечание", blank=True, default="")
 
     class Meta:
         verbose_name = "Дополнительный документ"
         verbose_name_plural = "Дополнительные документы"
         ordering = ["id"]
+        constraints = [
+            models.CheckConstraint(
+                check=(
+                    models.Q(device__isnull=False, component__isnull=True)
+                    | models.Q(device__isnull=True, component__isnull=False)
+                ),
+                name="document_device_xor_component",
+            ),
+        ]
 
     def __str__(self):
         return f"{self.get_attach_type_display() or '—'}: {self.url[:60]}"

@@ -1,35 +1,30 @@
-"""Отметки о выполнении операций рабочего паспорта (исполнитель + БТК)."""
+"""Отметки о выполнении: чтение (serialize/attach) и запись (save)."""
 from datetime import date
 from typing import Any, Dict, List
 
 from core_editor.exceptions import NotFoundError, ValidationError
 from production.models import PassportRow
 from production.services import errors_messages as MSG
+from production.services.helpers import as_int, clean_str, iso_date
 from staff.models import Employee
 
 
 def serialize_completion(row: Any) -> Dict[str, Any]:
-    """Отметки строки паспорта в JSON для фронта."""
     return {
         "responsible_role": row.responsible_role or "",
         "executor_id":      row.executor_id or "",
-        "executor_date":    row.executor_date.isoformat() if row.executor_date else "",
+        "executor_date":    iso_date(row.executor_date),
         "actual":           row.actual or "",
         "is_ok":            bool(row.is_ok),
         "btk_id":           row.btk_id or "",
-        "btk_date":         row.btk_date.isoformat() if row.btk_date else "",
+        "btk_date":         iso_date(row.btk_date),
         "btk_actual":       row.btk_actual or "",
         "btk_is_ok":        bool(row.btk_is_ok),
     }
 
 
-def attach_completion(parent: Any, spec: Dict[str, Any],
-                      rows: List[Dict[str, Any]]) -> None:
-    """Подмешивает отметки в сериализованные строки таблицы (ui.completion).
-
-    Паспорт readonly и не уходит в replace_rows при сохранении — ID строк
-    стабильны, отметки живут на самих строках PassportRow.
-    """
+def attach_completion(parent: Any, spec: Dict[str, Any], rows: List[Dict[str, Any]]) -> None:
+    """Подмешивает отметки в сериализованные строки (ui.completion)."""
     ids = [r["id"] for r in rows if isinstance(r.get("id"), int)]
     if not ids:
         return
@@ -42,16 +37,17 @@ def attach_completion(parent: Any, spec: Dict[str, Any],
 
 
 def _emp_or_none(raw: Any, label: str):
-    raw = str(raw or "").strip()
+    raw = clean_str(raw)
     if not raw:
         return None
-    if not raw.isdigit() or not Employee.objects.filter(id=int(raw)).exists():
+    emp_id = as_int(raw)
+    if emp_id is None or not Employee.objects.filter(id=emp_id).exists():
         raise ValidationError(MSG.bad_employee(label))
-    return int(raw)
+    return emp_id
 
 
 def _date_or_none(raw: Any, label: str):
-    raw = str(raw or "").strip()
+    raw = clean_str(raw)
     if not raw:
         return None
     try:
@@ -64,25 +60,23 @@ def _date_or_none(raw: Any, label: str):
 
 
 def save_completion(body: Dict[str, Any]) -> Dict[str, Any]:
-    """POST complete-operation: отметка исполнителя и БТК на строке паспорта."""
-    row_id = body.get("row_id")
+    row_id = as_int(body.get("row_id"))
     data   = body.get("completion") or {}
-    if not str(row_id).isdigit():
+    if row_id is None:
         raise ValidationError(MSG.BAD_REQUEST)
     try:
-        row = PassportRow.objects.get(id=int(row_id))
+        row = PassportRow.objects.get(id=row_id)
     except PassportRow.DoesNotExist:
         raise NotFoundError(MSG.ROW_NOT_FOUND)
 
-    row.responsible_role = str(data.get("responsible_role") or "").strip()[:20]
+    row.responsible_role = clean_str(data.get("responsible_role"))[:20]
     row.executor_id      = _emp_or_none(data.get("executor_id"), "Исполнитель")
     row.executor_date    = _date_or_none(data.get("executor_date"), "Исполнитель")
-    row.actual           = str(data.get("actual") or "").strip()
-    # Галочка не живёт без ФИО — тихая серверная страховка (без алертов)
+    row.actual           = clean_str(data.get("actual"))
     row.is_ok            = bool(data.get("is_ok")) and bool(row.executor_id)
     row.btk_id           = _emp_or_none(data.get("btk_id"), "БТК")
     row.btk_date         = _date_or_none(data.get("btk_date"), "БТК")
-    row.btk_actual       = str(data.get("btk_actual") or "").strip()
+    row.btk_actual       = clean_str(data.get("btk_actual"))
     row.btk_is_ok        = bool(data.get("btk_is_ok")) and bool(row.btk_id)
     row.save()
     return {"completion": serialize_completion(row)}

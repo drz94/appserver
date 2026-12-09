@@ -13,6 +13,7 @@ from passport_manager.models import (
 )
 from production.models import AssemblyHistory, ComponentInstance, DeviceInstance
 from production.services import errors_messages as MSG
+from production.services.helpers import clean_str, template_name
 
 # Состав прибора смешанный: категории/подкатегории компонентов И приборов
 COMPOSITION_CATEGORY_CHOICES_ALL = DEVICE_CATEGORY_CHOICES + COMPONENT_CATEGORY_CHOICES
@@ -53,21 +54,14 @@ def build_relation_schemas(sources: Dict[str, Any]) -> Dict[str, Dict[str, Any]]
         subcat_options=sources.get("INSTANCE_COMPONENT_SUBCATEGORY_CHOICES", []),
         extra_columns=STATUS_EXTRA_COL, allowDuplicates=True))
     component_relations = _merged(composition_relation_schema(
-        title="Входит в состав прибора",
+        title="Входимость",
         empty_text="Компонент пока не установлен ни в один прибор.",
-        cat_options=sources.get("INSTANCE_DEVICE_CATEGORY_CHOICES", []),
-        subcat_options=sources.get("INSTANCE_DEVICE_SUBCATEGORY_CHOICES", []),
-        extra_columns=STATUS_EXTRA_COL, allowDuplicates=True))
-    device_parent_relations = _merged(composition_relation_schema(
-        title="Входит в состав",
-        empty_text="Прибор пока не установлен ни в один прибор.",
         cat_options=sources.get("INSTANCE_DEVICE_CATEGORY_CHOICES", []),
         subcat_options=sources.get("INSTANCE_DEVICE_SUBCATEGORY_CHOICES", []),
         extra_columns=STATUS_EXTRA_COL, allowDuplicates=True))
     return {
         "device_relations": device_relations,
         "component_relations": component_relations,
-        "device_parent_relations": device_parent_relations,
     }
 
 
@@ -76,7 +70,7 @@ def build_relation_schemas(sources: Dict[str, Any]) -> Dict[str, Dict[str, Any]]
 # ---------------------------------------------------------------------------
 def serialize_instance_row(item: Any, status: str = "", kind: str = "") -> Dict[str, Any]:
     tpl = item.template
-    short = tpl.short_name or tpl.designation
+    short = template_name(tpl)
     row = {
         "kind": kind, "id": item.id,
         "category": tpl.category or "",
@@ -185,7 +179,7 @@ def _parse_rows(raw_rows, kinds, force_kind=None):
         if not isinstance(r, dict):
             continue
         kind = force_kind or r.get("kind")
-        rid = str(r.get("id") or "").strip()
+        rid = clean_str(r.get("id"))
         if kind not in kinds or not rid.isdigit():
             continue
         rid = int(rid)
@@ -222,8 +216,7 @@ def save_device_composition(obj, raw_rows):
             raise ValidationError(MSG.item_not_in_db(kind, item_id))
         limit = (comp_qty if kind == "component" else sub_qty).get(item.template_id)
         if limit is None:
-            raise ValidationError(MSG.not_in_composition(
-                item.template.short_name or item.template.designation, item.serial_number))
+            raise ValidationError(MSG.not_in_composition(template_name(item.template)))
         if kind == "device" and item_id == obj.id:
             raise ValidationError(MSG.SELF_INSTALL)
         if st == INSTALLED:
@@ -235,7 +228,7 @@ def save_device_composition(obj, raw_rows):
             tpl_cls = ComponentTemplate if kind == "component" else DeviceTemplate
             tpl = tpl_cls.objects.filter(id=tpl_id).first()
             raise ValidationError(MSG.qty_exceeded(
-                limit, (tpl.short_name or tpl.designation) if tpl else f"#{tpl_id}", count))
+                limit, (template_name(tpl)) if tpl else f"#{tpl_id}", count))
     for kind, relation in (("component", "component"), ("device", "subdevice")):
         ids = [i for k, i, st in links if k == kind and st == INSTALLED]
         if not ids:
@@ -246,7 +239,7 @@ def save_device_composition(obj, raw_rows):
             tpl = conflict.device.template
             raise ConflictError(MSG.already_installed(
                 kind, item.serial_number,
-                tpl.short_name or tpl.designation, conflict.device.serial_number))
+                template_name(tpl), conflict.device.serial_number))
     obj.component_links.all().delete()
     AssemblyHistory.objects.bulk_create([
         AssemblyHistory(device=obj,
@@ -263,7 +256,7 @@ def save_component_membership(obj, raw_rows):
                    for l in DeviceTemplateComponent.objects.filter(component=obj.template)}
     dev_map = {d.id: d for d in DeviceInstance.objects.select_related("template")
                .filter(id__in=[i for _, i, _ in links])}
-    tpl_name = obj.template.short_name or obj.template.designation
+    tpl_name = template_name(obj.template)
     installed_dev_ids = []
     for _, dev_id, st in links:
         dev = dev_map.get(dev_id)

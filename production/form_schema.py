@@ -10,7 +10,7 @@ def device_instance_fields() -> List[Dict[str, Any]]:
             "title": "Категория",
             "type": "enum",
             "target": None,
-            "source": "DEVICE_CATEGORY_CHOICES",  # или COMPONENT_CATEGORY_CHOICES
+            "source": "DEVICE_CATEGORY_CHOICES", 
             "create_only": True,
             "affects": {"field": "subcategory", "filter_by": "category"},
         },
@@ -19,17 +19,17 @@ def device_instance_fields() -> List[Dict[str, Any]]:
             "title": "Подкатегория",
             "type": "enum",
             "target": None,
-            "source": "DEVICE_SUBCATEGORY_CHOICES",  # или COMPONENT_SUBCATEGORY_CHOICES
+            "source": "DEVICE_SUBCATEGORY_CHOICES", 
             "depends_on": "category",
             "create_only": True,
             "affects": {"field": "template_id", "filter_by": "subcategory"},
         },
         {
             "key": "template_id",
-            "title": "Тип прибора",  # или "Тип компонента"
+            "title": "Тип прибора",  
             "type": "fk",
             "target": "self",
-            "source": "device_templates",  # или "component_templates"
+            "source": "device_templates",
             "depends_on": "subcategory",
             "required": True,
             "create_only": True,
@@ -50,7 +50,7 @@ def component_instance_fields() -> List[Dict[str, Any]]:
             "title": "Категория",
             "type": "enum",
             "target": None,
-            "source": "COMPONENT_CATEGORY_CHOICES",  # или COMPONENT_CATEGORY_CHOICES
+            "source": "COMPONENT_CATEGORY_CHOICES", 
             "create_only": True,
             "affects": {"field": "subcategory", "filter_by": "category"},
         },
@@ -59,17 +59,17 @@ def component_instance_fields() -> List[Dict[str, Any]]:
             "title": "Подкатегория",
             "type": "enum",
             "target": None,
-            "source": "COMPONENT_SUBCATEGORY_CHOICES",  # или COMPONENT_SUBCATEGORY_CHOICES
+            "source": "COMPONENT_SUBCATEGORY_CHOICES",  
             "depends_on": "category",
             "create_only": True,
             "affects": {"field": "template_id", "filter_by": "subcategory"},
         },
         {
             "key": "template_id",
-            "title": "Тип компонента",  # или "Тип компонента"
+            "title": "Тип компонента",  
             "type": "fk",
             "target": "self",
-            "source": "component_templates",  # или "component_templates"
+            "source": "component_templates",  
             "depends_on": "subcategory",
             "required": True,
             "create_only": True,

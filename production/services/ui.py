@@ -1,11 +1,11 @@
 """Заголовки панелей и паспортов, собираемые из объекта (presentation)."""
 from typing import Any
-
+from production.services.helpers import template_name
 
 def panel_title(obj: Any, obj_type: str) -> str:
     """Заголовок правой панели — по подкатегории (ОИУС / Катушка / ...)."""
     tpl = obj.template
-    short = tpl.short_name or tpl.designation
+    short = template_name(tpl)
     subcategory = tpl.get_subcategory_display() or tpl.subcategory
     if not subcategory:
         subcategory = "Прибор" if obj_type == "device" else "Компонент"
@@ -15,7 +15,7 @@ def panel_title(obj: Any, obj_type: str) -> str:
 def passport_title(obj: Any, obj_type: str) -> str:
     """Заголовок Passport.title — без слов 'Прибор'/'Компонент'."""
     tpl = obj.template
-    short = tpl.short_name or tpl.designation
+    short = template_name(tpl)
     if obj_type == "device":
         parts = ["Паспорт"]
         if tpl.denotation:

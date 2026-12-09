@@ -1,24 +1,18 @@
 """Декларативное описание таблиц производства."""
-
 from typing import Any, Dict, List
 
 from core_editor.tables import col_from_field
 from passport_manager.models import PassportAttachment
-from production.models import (
-    DeviceDocument,
-    PassportExtraField,
-    PassportRow,
-    RouteSheetRow,
-)
+from production.models import DeviceDocument, PassportExtraField, PassportRow, RouteSheetRow
+
+w = [6, 15, 64, 15]
 
 
 def production_tables_schema(obj_type: str) -> List[Dict[str, Any]]:
-    w = [6, 15, 64, 15]
+    owner_fk = "device" if obj_type == "device" else "component"
 
     tables: List[Dict[str, Any]] = [
-        # ---------------------------------------------------------------
-        # Паспорт (только чтение — заполняется автоматически из шаблона)
-        # ---------------------------------------------------------------
+        # Паспорт (только чтение, отметки о выполнении)
         {
             "key": "passport",
             "title": "Паспорт",
@@ -43,64 +37,27 @@ def production_tables_schema(obj_type: str) -> List[Dict[str, Any]]:
                 col_from_field(PassportRow, "norm",      f"{w[3]}%", "readonly"),
             ],
         },
-
-        # ---------------------------------------------------------------
-        # Доп. поля паспорта (только чтение — копия из шаблона)
-        # ---------------------------------------------------------------
-        {
-            "key": "extra",
-            "title": "Дополнительные поля паспорта",
-            "owner": "passport",
-            "model": PassportExtraField,              
-            "related_name": "extra_fields",
-            "template_fk": "passport",
-            "order_by": ("id",),
-            "require_keys": ("name",),
-            "ui": {
-                "emptyText": "Отсутствуют",
-                "allowAddDelete": False,
-            },
-            "columns": [
-                {"key": "order", "title": "№", "width": f"{w[0]}%", "type": "order"},
-                col_from_field(PassportExtraField, "name",  f"{w[1]}%",         "readonly"),
-                col_from_field(PassportExtraField, "value", f"{w[2] + w[3]}%",  "text"),
-            ],
-        },
-
-        # ---------------------------------------------------------------
-        # Конструкторская документация (только чтение — из шаблона)
-        # ---------------------------------------------------------------
-        {
-            "key": "attachments",
-            "title": "Конструкторская документация",
-            "owner": "template_passport",
-            "model": PassportAttachment,
-            "related_name": "attachments",
-            "order_by": ("attach_type", "id"),
-            "ui": {
-                "emptyText": "Отсутствует",
-                "mergeByKey": "attach_type",
-                "mergeColumns": ["attach_type"],
-                "sortByChoices": "attach_type",
-                "readonly": True,
-                "fileClickHandler": "openAttachment",
-            },
-            "columns": [
-                {"key": "order", "title": "№", "width": f"{w[0]}%", "type": "order"},
-                col_from_field(PassportAttachment, "attach_type", f"{w[1]}%", "select", source="DOC_TYPE_CHOICES"),
-                col_from_field(PassportAttachment, "url",         f"{w[2]}%", "filedialog"),
-                col_from_field(PassportAttachment, "note",        f"{w[3]}%", "textarea"),
-            ],
-        },
     ]
 
-    # ---------------------------------------------------------------
-    # Сопроводительный лист — ЕДИНСТВЕННАЯ таблица, где можно добавлять
-    # ---------------------------------------------------------------
+    tables.append({
+        "key": "extra",
+        "title": "Дополнительные поля паспорта",
+        "owner": "passport",
+        "model": PassportExtraField,
+        "related_name": "extra_fields",
+        "template_fk": "passport",
+        "order_by": ("id",),
+        "require_keys": ("name",),
+        "ui": {"emptyText": "Отсутствуют", "allowAddDelete": False},
+        "columns": [
+            {"key": "order", "title": "№", "width": f"{w[0]}%", "type": "order"},
+            col_from_field(PassportExtraField, "name",  f"{w[1]}%",        "readonly"),
+            col_from_field(PassportExtraField, "value", f"{w[2] + w[3]}%", "text"),
+        ],
+    })
+
+        # Сопроводительный лист — сразу под паспортом, только у прибора
     if obj_type == "device":
-        # Сопроводительный лист: №, операция и кто выполнил (должность/ФИО/дата).
-        # executor_id — сырый FK: save_tables/replace_rows кладут его
-        # в модель как есть, пустое значение уходит в NULL (default=None).
         tables.append({
             "key": "route_sheet",
             "title": "Сопроводительный лист",
@@ -110,52 +67,68 @@ def production_tables_schema(obj_type: str) -> List[Dict[str, Any]]:
             "template_fk": "device",
             "order_by": ("order", "id"),
             "require_keys": ("operation",),
-            "ui": {
-                "emptyText": "Записей нет. Добавьте первую.",
-            },
+            "ui": {"emptyText": "Записей нет. Добавьте первую."},
             "columns": [
-                {"key": "order", "title": "№", "width": "6%", "type": "order"},
-                col_from_field(RouteSheetRow, "operation", "47%", "textarea"),
-                col_from_field(RouteSheetRow, "responsible_role", "16%", "select",
+                {"key": "order", "title": "№", "width": f"{w[0]}%", "type": "order"},
+                col_from_field(RouteSheetRow, "operation", f"{w[1] + w[2] / 2}%", "textarea"),
+                col_from_field(RouteSheetRow, "responsible_role", f"{w[2] / 2}%", "select",
                                source="RESPONSIBLE_ROLE_CHOICES"),
-                {"key": "executor_id", "title": "ФИО", "width": "16%",
+                {"key": "executor_id", "title": "ФИО", "width": f"{w[3]}%",
                  "type": "select", "source": "employees_all", "default": None,
                  "requireParentKeys": ["responsible_role"],
                  "source_map": "employees_by_role"},
                 col_from_field(RouteSheetRow, "date", "15%", "date", default=None),
             ],
         })
+    
+    tables.append({
+        "key": "attachments",
+        "title": "Конструкторская документация",
+        "owner": "template_passport",
+        "model": PassportAttachment,
+        "related_name": "attachments",
+        "order_by": ("attach_type", "id"),
+        "ui": {
+            "emptyText": "Отсутствует",
+            "mergeByKey": "attach_type",
+            "mergeColumns": ["attach_type"],
+            "sortByChoices": "attach_type",
+            "readonly": True,
+            "fileClickHandler": "openAttachment",
+        },
+        "columns": [
+            {"key": "order", "title": "№", "width": f"{w[0]}%", "type": "order"},
+            col_from_field(PassportAttachment, "attach_type", f"{w[1]}%", "select", source="DOC_TYPE_CHOICES"),
+            col_from_field(PassportAttachment, "url",         f"{w[2]}%", "filedialog"),
+            col_from_field(PassportAttachment, "note",        f"{w[3]}%", "textarea"),
+        ],
+    })
 
-        # Дополнительные документы: акты, программы, служебные записки,
-        # возникающие в процессе жизни прибора. Файл выбирается через
-        # тот же браузер сетевой папки, что и в КД passport_manager.
-        tables.append({
-            "key": "documents",
-            "title": "Дополнительные документы",
-            "owner": "instance",
-            "model": DeviceDocument,
-            "related_name": "documents",
-            "template_fk": "device",
-            "order_by": ("id",),
-            "require_keys": ("url",),
-            "ui": {
-                "emptyText": "Документов нет. Добавьте первый.",
-                "fileClickHandler": "openAttachment",
-                "downloadUrlKey": "download_document",
-                "browseUrlKey": "browse_attachments",
-                # Объединение одинаковых типов и показ по алфавиту
-                # (как КД выше); в режиме правки строки не объединяются
-                "mergeByKey": "attach_type",
-                "mergeColumns": ["attach_type"],
-                "sortByChoices": "attach_type",
-            },
-            "columns": [
-                {"key": "order", "title": "№", "width": f"{w[0]}%", "type": "order"},
-                col_from_field(DeviceDocument, "attach_type", f"{w[1]}%", "select",
-                               source="DOC_TYPE_CHOICES"),
-                col_from_field(DeviceDocument, "url",  f"{w[2]}%", "filedialog"),
-                col_from_field(DeviceDocument, "note", f"{w[3]}%", "textarea"),
-            ],
-        })
+    # Дополнительные документы — у прибора И у компонента
+    tables.append({
+        "key": "documents",
+        "title": "Дополнительные документы",
+        "owner": "instance",
+        "model": DeviceDocument,
+        "related_name": "documents",
+        "template_fk": owner_fk,          # ← device | component
+        "order_by": ("id",),
+        "require_keys": ("url",),
+        "ui": {
+            "emptyText": "Документов нет. Добавьте первый.",
+            "fileClickHandler": "openAttachment",
+            "downloadUrlKey": "download_document",
+            "browseUrlKey": "browse_attachments",
+            "mergeByKey": "attach_type",
+            "mergeColumns": ["attach_type"],
+            "sortByChoices": "attach_type",
+        },
+        "columns": [
+            {"key": "order", "title": "№", "width": f"{w[0]}%", "type": "order"},
+            col_from_field(DeviceDocument, "attach_type", f"{w[1]}%", "select", source="DOC_TYPE_CHOICES"),
+            col_from_field(DeviceDocument, "url",         f"{w[2]}%", "filedialog"),
+            col_from_field(DeviceDocument, "note",        f"{w[3]}%", "textarea"),
+        ],
+    })
 
     return tables

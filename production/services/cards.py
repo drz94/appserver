@@ -8,7 +8,10 @@ from core_editor.exceptions import NotFoundError, ValidationError
 from passport_manager.models import ComponentTemplate, DeviceTemplate
 from production.constants import DEVICE_STATUS_CHOICES
 from production.models import ComponentInstance, DeviceInstance, PassportRow
-from production.services.helpers import natural_sort_key
+from production.services.helpers import (
+    fmt_date_ru, natural_sort_key, order_key,
+    progress_label, progress_ratio, template_name,
+)
 from production.services.ui import panel_title
 
   
@@ -43,7 +46,7 @@ def get_instance_cards(obj_type: str, template_id: int, year: str,
         for row in done_rows:
             inst_id = getattr(row, f"{obj_type}_id")
             completed[inst_id] = completed.get(inst_id, 0) + 1
-            key = natural_sort_key(row.order)
+            key = order_key(row.order)
             if inst_id not in best or key > best[inst_id]:
                 best[inst_id] = key
                 last_op[inst_id] = (f"{row.operation} • {row.content}"
@@ -53,7 +56,7 @@ def get_instance_cards(obj_type: str, template_id: int, year: str,
             t = totals.get(it.id, 0)
             c = completed.get(it.id, 0)
             progress_data[it.id] = {"completed": c, "total": t,
-                                    "ratio": c / t if t > 0 else 0.0}
+                                    "ratio": progress_ratio(c, t)}
 
     if sort_by == "progress":
         items.sort(key=lambda o: progress_data.get(o.id, {}).get("ratio", 0.0), reverse=True)
@@ -81,15 +84,15 @@ def get_instance_cards(obj_type: str, template_id: int, year: str,
             "serial_number": it.serial_number,
             "status": it.status,
             "status_display": it.get_status_display(),
-            "status_changed_at": changed.strftime("%d.%m.%Y") if changed else "",
+            "status_changed_at": fmt_date_ru(changed),
             "executor_name": last_executor.get(it.id, ""),
             "last_operation": last_op.get(it.id, ""),
-            "progress": f"{prog['completed']} / {prog['total']}",
+            "progress": progress_label(prog["completed"], prog["total"]),
             "progress_ratio": prog["ratio"],
             "url": reverse(url_name, args=[it.id]),
         })
     return {
-        "type_title": tpl.short_name or tpl.designation,
+        "type_title": template_name(tpl),
         "year": year or "none",
         "stats": {**stats, "total": len(items)},
         "status_choices": [{"key": c, "label": l} for c, l in DEVICE_STATUS_CHOICES],
@@ -116,10 +119,10 @@ def get_instance_preview(device_id=None, component_id=None) -> Dict[str, Any]:
         "serial_number": obj.serial_number,
         "status": obj.status,
         "status_display": obj.get_status_display(),
-        "status_changed_at": changed.strftime("%d.%m.%Y") if changed else "",
+        "status_changed_at": fmt_date_ru(changed),
         "category_display": tpl.get_category_display(),
         "subcategory_display": tpl.get_subcategory_display(),
         "designation": tpl.designation,
-        "created_at": obj.created_at.strftime("%d.%m.%Y") if obj.created_at else "",
+        "created_at": fmt_date_ru(obj.created_at),
         "production_url": reverse(f"production:open_{obj_type}", args=[obj.id]),
     }

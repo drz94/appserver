@@ -10,6 +10,7 @@ from production.models import (
     PassportExtraField,
     PassportRow,
     RouteSheetRow,
+    DeviceDocument,
 )
 from staff.models import Employee
 
@@ -84,7 +85,17 @@ class PassportExtraFieldInline(admin.TabularInline):
     model = PassportExtraField
     extra = 0
     fields = ("name", "value")
+class DeviceDocumentInline(admin.TabularInline):
+    model = DeviceDocument
+    fk_name = "device"
+    extra = 0
+    fields = ("attach_type", "url", "note")
 
+class ComponentDocumentInline(admin.TabularInline):
+    model = DeviceDocument
+    fk_name = "component"
+    extra = 0
+    fields = ("attach_type", "url", "note")
 
 class RouteSheetRowInline(admin.TabularInline):
     """Путевой листок внутри карточки прибора."""
@@ -122,7 +133,7 @@ class ComponentInstanceAdmin(admin.ModelAdmin):
     def get_inlines(self, request, obj):
         if obj is None:
             return []
-        return [PassportInline, PassportRowInline, ComponentMembershipInline]
+        return [PassportInline, PassportRowInline, ComponentMembershipInline, ComponentDocumentInline]
 
     def passport_progress(self, obj):
         p = obj.passports.first()
@@ -140,7 +151,7 @@ class DeviceInstanceAdmin(admin.ModelAdmin):
         if obj is None:
             return []
         return [PassportInline, RouteSheetRowInline, PassportRowInline,
-                AssemblyHistoryInline, SubdeviceMembershipInline]
+                AssemblyHistoryInline, SubdeviceMembershipInline, DeviceDocumentInline]
 
     def passport_progress(self, obj):
         p = obj.passports.first()

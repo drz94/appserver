@@ -114,8 +114,10 @@ def create_instance(body: Dict[str, Any]) -> Dict[str, Any]:
     if not str(tpl_id).isdigit() or not tpl_cls.objects.filter(id=int(tpl_id)).exists():
         raise ValidationError("Выбран несуществующий шаблон изделия")
 
-    # Зав. № может быть строкой вида "100-200, 253" — создаём все изделия разом
-    serials = expand_serial_numbers(values.get("serial_number"))
+    parsed = expand_serial_numbers(values.get("serial_number"))
+    if not parsed.ok:
+        raise ValidationError(MSG.serial_error(parsed.error))
+    serials = parsed.serials
 
     try:
         with transaction.atomic():

@@ -1,6 +1,6 @@
 """Чтение таблиц шаблона паспорта + естественный порядок строк."""
 from core_editor.tables import extract_tables
-from passport_manager.services.helpers import order_key
+from core_editor.utils import order_key
 
 
 def extract_template_tables(tpl, tables_spec):

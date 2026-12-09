@@ -1,4 +1,8 @@
-"""Бизнес-логика создания, сохранения и удаления паспортов (шаблонов изделий)."""
+"""Бизнес-логика создания, сохранения и удаления шаблонов изделий.
+
+Тонкий оркестратор: поля — fields, связи — relations, паспорт и нумерация —
+passport_creator, тексты ошибок — errors_messages, чистые утилиты — core_editor.utils.
+"""
 from typing import Any, Dict, List
 
 from django.db import IntegrityError, transaction
@@ -6,21 +10,20 @@ from django.db import IntegrityError, transaction
 from core_editor.exceptions import ConflictError, NotFoundError, ValidationError
 from core_editor.schema import apply_fields, assert_no_future_dates, validate_required
 from core_editor.tables import save_tables
-from passport_manager.models import ComponentTemplate, DeviceTemplate, PassportTemplate
+from core_editor.utils import as_int, order_key
+from passport_manager.models import ComponentTemplate, DeviceTemplate
 from passport_manager.services import errors_messages as MSG
+from passport_manager.services.fields import SCHEMA_BUILDERS, enrich_fields
 from passport_manager.services.passport_creator import (
     clone_passport_data,
     fill_passport_orders,
     get_or_create_passport,
-    natural_order_key,
 )
-from passport_manager.services.fields import (
+from passport_manager.services.relations import (
     parse_relation_rows,
     save_component_membership,
     save_device_composition,
 )
-from passport_manager.services.fields import SCHEMA_BUILDERS, enrich_fields
-from passport_manager.services.selectors import SCHEMA_BUILDERS, enrich_fields
 from passport_manager.services.sources import get_sources, invalidate_sources_cache
 from passport_manager.services.tree import get_trees_data
 from passport_manager.table_schema import passport_tables_schema
@@ -58,18 +61,16 @@ def create_object(body: Dict[str, Any]) -> Dict[str, Any]:
     fields = enrich_fields(SCHEMA_BUILDERS[obj_type](), get_sources())
     split = _split_fields_by_target(fields)
     validate_required(split["main"], values)
-    copy_from_id = values.get("copy_from_id")
+    copy_from_id = as_int(values.get("copy_from_id"))
 
     try:
         with transaction.atomic():
             obj = model_cls()
             apply_fields(obj, values, split["main"])
             obj.save()
-            tpl = PassportTemplate.objects.create(version=1)
-            obj.passport_template = tpl
-            obj.save(update_fields=["passport_template"])
-            if copy_from_id and str(copy_from_id).isdigit():
-                source_obj = model_cls.objects.filter(id=int(copy_from_id)).first()
+            tpl = get_or_create_passport(obj)
+            if copy_from_id:
+                source_obj = model_cls.objects.filter(id=copy_from_id).first()
                 if source_obj:
                     clone_passport_data(source_obj, obj, tpl)
         invalidate_sources_cache()
@@ -96,11 +97,12 @@ def save_template(body: Dict[str, Any]) -> Dict[str, Any]:
     if not isinstance(tables_payload, dict):
         tables_payload = {}
 
-    # Дубли (kind, id) отклоняются сразу при разборе
+    # Дубли (kind, id) отклоняются сразу при разборе — до транзакции
     relation_rows = parse_relation_rows(body.get("relations"))
 
     model_cls = _get_model(obj_type)
     raw_fields = enrich_fields(SCHEMA_BUILDERS[obj_type](), get_sources())
+    # Каскады (category → subcategory) применяются после родителей
     ordered_fields = sorted(raw_fields, key=lambda f: bool(f.get("depends_on")))
     split = _split_fields_by_target(ordered_fields)
     validate_required(ordered_fields, values)
@@ -127,7 +129,7 @@ def save_template(body: Dict[str, Any]) -> Dict[str, Any]:
             )
             if isinstance(updated_tables.get("passport"), list):
                 updated_tables["passport"].sort(
-                    key=lambda r: (natural_order_key(r.get("order")), r.get("id") or 0)
+                    key=lambda r: (order_key(r.get("order")), r.get("id") or 0)
                 )
 
             if obj_type == "device":
@@ -139,7 +141,7 @@ def save_template(body: Dict[str, Any]) -> Dict[str, Any]:
 
     return {
         "template_id": tpl.id,
-        "panel_title": obj.short_name or obj.designation,
+        "panel_title": obj.display_name,
         "trees":       get_trees_data(),
         "tables":      updated_tables,
     }

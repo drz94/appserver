@@ -6,6 +6,7 @@ from django.http import FileResponse, JsonResponse
 from passport_manager.services import attachments, passport_service, tree
 from passport_manager.services.fields import get_schema_for_type
 from passport_manager.services.template_card import get_template_details
+from core_editor.http import handle_errors, json_body
 
 def passport_manager_home(request, template_id=None, obj_type=None):
     """Главная страница редактора паспортов.
@@ -29,7 +30,7 @@ def passport_manager_home(request, template_id=None, obj_type=None):
 def get_template_rows_api(request):
     device_id = request.GET.get("device_template_id")
     component_id = request.GET.get("component_template_id")
-    result = selectors.get_template_details(device_id=device_id, component_id=component_id)
+    result = get_template_details(device_id=device_id, component_id=component_id)
     response_data = {"success": True}
     response_data.update(result)
     return JsonResponse(response_data)

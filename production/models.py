@@ -54,7 +54,7 @@ class ComponentInstance(models.Model):
         super().save(*args, **kwargs)
 
     def __str__(self):
-        name = self.template.short_name or self.template.designation
+        name = self.template.display_name
         return f"{name} зав. №{self.serial_number}"
 
 
@@ -101,7 +101,7 @@ class DeviceInstance(models.Model):
         super().save(*args, **kwargs)
 
     def __str__(self):
-        name = self.template.short_name or self.template.designation
+        name = self.template.display_name
         return f"{name} зав. №{self.serial_number} [{self.get_status_display()}]"
 
 

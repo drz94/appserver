@@ -14,11 +14,12 @@ from passport_manager.services.passport_creator import (
     get_or_create_passport,
     natural_order_key,
 )
-from passport_manager.services.relations import (
+from passport_manager.services.fields import (
     parse_relation_rows,
     save_component_membership,
     save_device_composition,
 )
+from passport_manager.services.fields import SCHEMA_BUILDERS, enrich_fields
 from passport_manager.services.selectors import SCHEMA_BUILDERS, enrich_fields
 from passport_manager.services.sources import get_sources, invalidate_sources_cache
 from passport_manager.services.tree import get_trees_data

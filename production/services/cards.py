@@ -8,9 +8,9 @@ from core_editor.exceptions import NotFoundError, ValidationError
 from passport_manager.models import ComponentTemplate, DeviceTemplate
 from production.constants import DEVICE_STATUS_CHOICES
 from production.models import ComponentInstance, DeviceInstance, PassportRow
-from production.services.helpers import (
+from core_editor.utils import (
     fmt_date_ru, natural_sort_key, order_key,
-    progress_label, progress_ratio, template_name,
+    progress_label, progress_ratio,
 )
 from production.services.ui import panel_title
 
@@ -92,7 +92,7 @@ def get_instance_cards(obj_type: str, template_id: int, year: str,
             "url": reverse(url_name, args=[it.id]),
         })
     return {
-        "type_title": template_name(tpl),
+        "type_title": tpl.display_name,
         "year": year or "none",
         "stats": {**stats, "total": len(items)},
         "status_choices": [{"key": c, "label": l} for c, l in DEVICE_STATUS_CHOICES],

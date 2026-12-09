@@ -81,7 +81,16 @@
         }
         return spanMap;
     }
-
+    document.addEventListener('click', (e) => {
+        const input = e.target.closest('.data-table input[type="date"]');
+        if (!input || input.disabled || input.readOnly) return;
+        if (typeof input.showPicker !== 'function') return; // старый браузер — ввод с клавиатуры
+        try {
+            input.showPicker();
+        } catch (err) {
+            /* пикер уже открыт или вызов вне жеста — молча игнорируем */
+        }
+    });
     // ---------- Глобальный слушатель Ctrl+Z для возврата удалённых строк ----------
     let activeUndoContext = null;
 

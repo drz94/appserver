@@ -3,9 +3,9 @@
 from django.shortcuts import render
 from django.views.decorators.http import require_POST
 from django.http import FileResponse, JsonResponse
-from core_editor.http import handle_errors, json_body
-from passport_manager.services import passport_service, selectors, tree, attachments
-
+from passport_manager.services import attachments, passport_service, tree
+from passport_manager.services.fields import get_schema_for_type
+from passport_manager.services.template_card import get_template_details
 
 def passport_manager_home(request, template_id=None, obj_type=None):
     """Главная страница редактора паспортов.

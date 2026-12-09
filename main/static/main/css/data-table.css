@@ -114,14 +114,6 @@
     padding-left: 8px;
 }
 
-/* Включённый select — ВСЕГДА сплошной светлый фон: нативный выпадающий
-   список наследует фон селекта в момент открытия. Если фон прозрачный
-   или попадает под hover-подкраску строки (color-disabled-row-bg),
-   попап открывается сине-серым (в модалке он светлый — там у селекта
-   сплошной input-active). Поэтому селект не подкрашиваем даже на hover:
-   строка темнеет, селект остаётся светлым, попап стабильно белый.
-   Второй селектор с :hover нужен, чтобы победить hover-правило ниже
-   по специфичности. */
 .data-table td select:not(:disabled),
 .data-table--edit tbody tr:hover td select:not(:disabled) {
     background-color: var(--input-active);
@@ -186,15 +178,7 @@
 
 .row-actions-btn--add { background: var(--color-btn-save); }
 .row-actions-btn--del { background: var(--color-btn-delete); }
-/* --- Таблицы с отметками о выполнении (ui.completion) ---
-   Строки кликабельны целиком. Disabled-контролы в ячейках не генерируют
-   события мыши и глотают клики — пропускаем их сквозь себя до строки.
-   Скоуп только на completable-таблицы: в таблице КД клик по disabled-полю
-   открывает вложение, там pointer-events трогать нельзя. */
-/* Кликабельные строки отметок: disabled-контролы не генерируют события
-   мыши и глотают клики — пропускаем их сквозь себя до строки.
-   Скоуп только на completable-таблицы: в таблице КД клик по
-   disabled-полю открывает вложение, там pointer-events трогать нельзя. */
+
 .data-table--completable tbody tr.row-clickable {
     cursor: pointer;
 }
@@ -202,10 +186,7 @@
     pointer-events: none;
 }
 
-/* --- Подсветка строки: жирные внутренние полосы слева/справа ---
-   Наведение (hover) — белые, фокус в строке (клик/Tab в поле) — тёмные.
-   Псевдоэлементы с z-index: 9 рисуются поверх select и объединённых ячеек,
-   а --row-h и --row-left корректируют высоту и отступ при rowSpan. */
+
 .data-table tbody tr:hover {
     --row-edge-color: #ffffff;
 }
@@ -361,4 +342,13 @@
 .data-table textarea,
 .data-table select {
     transition: none;
+}
+
+.data-table input[type="date"]::-webkit-calendar-picker-indicator {
+    display: none;
+    -webkit-appearance: none;
+}
+
+.data-table input[type="date"] {
+    cursor: pointer;
 }

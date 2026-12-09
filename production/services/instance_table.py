@@ -3,7 +3,7 @@ from typing import Any, Dict, List
 
 from core_editor.tables import extract_tables
 from production.services.completion import attach_completion
-from production.services.helpers import order_key
+from core_editor.utils import order_key
 
 
 def extract_instance_tables(obj, passport, tables_spec) -> Dict[str, List[Dict[str, Any]]]:

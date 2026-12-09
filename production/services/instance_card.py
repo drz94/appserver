@@ -64,9 +64,7 @@ def get_instance_details(device_id: Any = None, component_id: Any = None) -> Dic
         "tables": extract_instance_tables(obj, passport, tables_spec),
         "table_schemas": table_schemas,
         "relations": rel["relations"],
-        "parent_relations": rel["parent_relations"],
         "available_relations": rel["available_relations"],
-        "available_parent_relations": rel["available_parent_relations"],
         "relations_schema_key": relations_key,
         "sources": sources,
     }

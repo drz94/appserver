@@ -496,21 +496,17 @@ document.addEventListener('DOMContentLoaded', function () {
         const schemaKey = payload.relations_schema_key;
         const schema    = payload.table_schemas[schemaKey] || {};
         const ui        = schema.ui || {};
-
+        if (nodes.relationsTitle) {
+         nodes.relationsTitle.textContent = schema.title || UI_STRINGS.relationsTitleFallback;
+        }
         if (!actionsCtrl.isEditMode) {
             payload.relations = (payload.relations || []).filter(r => r && r.id);
-            // По алфавиту: категория → подкатегория → наименование.
-            // Дублирует сортировку на бэке — нужна, чтобы порядок
-            // не «прыгал» после сохранения без перезагрузки страницы.
             payload.relations.sort((a, b) =>
                 String(a.category_display || '').localeCompare(String(b.category_display || ''), 'ru')
                 || String(a.subcategory_display || '').localeCompare(String(b.subcategory_display || ''), 'ru')
                 || String(a.label || '').localeCompare(String(b.label || ''), 'ru')
             );
         }
-
-        // Пустая таблица связей: «входимость» (readonly) не показываем вовсе,
-        // редактируемый состав сворачиваем при открытии.
         const section  = nodes.relationsWrap.closest('details');
         const hasItems = (payload.relations || []).length > 0;
         if (section) {

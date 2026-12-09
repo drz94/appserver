@@ -1,40 +1,35 @@
 """Бизнес-логика создания, сохранения и удаления экземпляров в производстве."""
-from typing import Any, Dict, List
-from production.services.fields import SCHEMA_BUILDERS, enrich_fields
-from production.services.instance_table import extract_instance_tables
-from production.services.relations import save_device_composition, save_component_membership
-from production.services.completion import serialize_completion
+from typing import Any, Dict
+
+from django.db import IntegrityError, transaction
+
+from core_editor.exceptions import ConflictError, NotFoundError, ValidationError
+from core_editor.schema import apply_fields, assert_no_future_dates, validate_required
+from core_editor.tables import save_tables
+
+from passport_manager.models import ComponentTemplate, DeviceTemplate
+from production.models import (
+    ComponentInstance,
+    DeviceInstance,
+    Passport,
+    PassportExtraField,
+    PassportRow,
+)
 from production.services import errors_messages as MSG
-from production.models import Passport
+from production.services.fields import SCHEMA_BUILDERS, enrich_fields
 from production.services.helpers import expand_serial_numbers
+from production.services.instance_table import extract_instance_tables
+from production.services.relations import (
+    save_device_composition,
+    save_component_membership,
+)
+from production.services.sources import get_sources, invalidate_sources_cache
+from production.services.tree import get_trees_data
 from production.services.ui import panel_title, passport_title
+from production.table_schema import production_tables_schema
 # ---------------------------------------------------------------------------
 # Формирование заголовков
 # ---------------------------------------------------------------------------
-
-def _passport_title(obj: Any, obj_type: str) -> str:
-    """Заголовок паспорта (Passport.title) — без слов 'Прибор'/'Компонент'.
-
-    - Прибор:     "Паспорт {denotation} {short_name} №{serial}"
-    - Компонент:  "Паспорт {short_name} [{designation}] №{serial}"
-    """
-    tpl = obj.template
-    short = tpl.short_name or tpl.designation
-
-    if obj_type == "device":
-        parts = ["Паспорт"]
-        if tpl.denotation:
-            parts.append(tpl.denotation)
-        parts.append(short)
-        parts.append(f"№{obj.serial_number}")
-        return " ".join(parts)
-
-    # component
-    if tpl.short_name and tpl.designation:
-        return f"Паспорт {tpl.short_name} [{tpl.designation}] №{obj.serial_number}"
-    return f"Паспорт {short} №{obj.serial_number}"
-
-
 
 def _get_models(obj_type: str):
     if obj_type == "device":
@@ -53,7 +48,7 @@ def _init_passport_from_template(obj: Any, obj_type: str) -> Passport:
         component=obj if obj_type == "component" else None,
         template=tpl,
         template_version=tpl.version if tpl else 0,
-        title=_passport_title(obj, obj_type),
+        title=passport_title(obj, obj_type),
         serial_main=obj.serial_number,
     )
 
@@ -127,7 +122,6 @@ def create_instance(body: Dict[str, Any]) -> Dict[str, Any]:
                 .values_list("serial_number", flat=True)
             )
             if existing:
-                # Клиент предложит создать остальные и повторит запрос без них
                 raise ConflictError(
                     "Изделия с такими заводскими номерами уже существуют: "
                     + ", ".join(existing),
@@ -161,11 +155,7 @@ def create_instance(body: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def save_instance(body: Dict[str, Any]) -> Dict[str, Any]:
-    """Сохранение карточки экземпляра: поля, таблицы и связи.
 
-    Связи (состав прибора / входимость компонента) целиком проверяются
-    и перезаписываются в relations.py; тексты ошибок — в errors_messages.
-    """
     obj_type = body.get("object_type")
     obj_id   = body.get("object_id")
     values   = body.get("values") or {}
@@ -208,7 +198,7 @@ def save_instance(body: Dict[str, Any]) -> Dict[str, Any]:
             )
 
             # Синхронизируем заголовок и заводской номер с текущим объектом
-            new_title = _passport_title(obj, obj_type)
+            new_title = passport_title(obj, obj_type)
             update_fields = []
             if passport.serial_main != obj.serial_number:
                 passport.serial_main = obj.serial_number
@@ -251,56 +241,10 @@ def save_instance(body: Dict[str, Any]) -> Dict[str, Any]:
         raise ConflictError(MSG.INTEGRITY_CONFLICT) from exc
 
     return {
-        "panel_title": _panel_title(obj, obj_type),
+        "panel_title": panel_title(obj, obj_type),
         "trees":       get_trees_data(),
         "tables":      updated_tables,
     }
-
-
-def save_completion(body: Dict[str, Any]) -> Dict[str, Any]:
-    """Отметка о выполнении операции рабочего паспорта (исполнитель + БТК)."""
-    row_id = body.get("row_id")
-    data   = body.get("completion") or {}
-    if not str(row_id).isdigit():
-        raise ValidationError("Некорректные параметры запроса")
-    try:
-        row = PassportRow.objects.get(id=int(row_id))
-    except PassportRow.DoesNotExist:
-        raise NotFoundError("Строка операции не найдена")
-
-    def _emp_or_none(raw: Any, label: str):
-        raw = str(raw or "").strip()
-        if not raw:
-            return None
-        if not raw.isdigit() or not Employee.objects.filter(id=int(raw)).exists():
-            raise ValidationError(f"Выбран несуществующий сотрудник ({label})")
-        return int(raw)
-
-    def _date_or_none(raw: Any, label: str):
-        raw = str(raw or "").strip()
-        if not raw:
-            return None
-        try:
-            parsed = date.fromisoformat(raw)
-        except ValueError:
-            raise ValidationError(f"Некорректная дата ({label})")
-        if parsed > date.today():
-            raise ValidationError(f"Дата ({label}) не может быть в будущем")
-        return parsed
-
-    row.responsible_role = str(data.get("responsible_role") or "").strip()[:20]
-    row.executor_id      = _emp_or_none(data.get("executor_id"), "Исполнитель")
-    row.executor_date    = _date_or_none(data.get("executor_date"), "Исполнитель")
-    row.actual           = str(data.get("actual") or "").strip()
-    # Галочка не живёт без ФИО — тихая серверная страховка (без алертов)
-    row.is_ok            = bool(data.get("is_ok")) and bool(row.executor_id)
-    row.btk_id           = _emp_or_none(data.get("btk_id"), "БТК")
-    row.btk_date         = _date_or_none(data.get("btk_date"), "БТК")
-    row.btk_actual       = str(data.get("btk_actual") or "").strip()
-    row.btk_is_ok        = bool(data.get("btk_is_ok")) and bool(row.btk_id)
-    row.save()
-
-    return {"completion": serialize_completion(row)}
 
 
 def delete_instance(body: Dict[str, Any]) -> Dict[str, Any]:

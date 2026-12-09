@@ -15,6 +15,14 @@ from django.apps import apps
 from django.core.exceptions import ValidationError
 from django.db import models
 
+class TemplateNaming(models.Model):
+    """Общее имя шаблона: короткое имя, иначе децимальный номер."""
+    class Meta:
+        abstract = True
+
+    @property
+    def display_name(self) -> str:
+        return self.short_name or self.designation
 
 class ModelChoiceCharField(models.CharField):
     """CharField, который берёт choices из атрибута другой модели.
@@ -105,9 +113,9 @@ class PassportTemplate(models.Model):
     def __str__(self):
         owner = "—"
         if hasattr(self, 'device_template'):
-            owner = self.device_template.short_name or self.device_template.designation
+            owner = self.device_template.display_name
         elif hasattr(self, 'component_template'):
-            owner = self.component_template.short_name or self.component_template.designation
+            owner = self.component_template.display_name
         return f"Паспорт: {owner} (v{self.version})"
 
 
@@ -174,7 +182,7 @@ class PassportTemplateExtraField(models.Model):
     def __str__(self):
         return self.name
 
-class DeviceTemplate(models.Model):
+class DeviceTemplate(TemplateNaming):
     """
     Спавочник из каких компонетов состоит прибор.
     Связи: OneToOne -> PassportTemplate (что делать при сборке).
@@ -226,10 +234,10 @@ class DeviceTemplate(models.Model):
     def __str__(self):
         name = self.short_name or self.designation
         extra = self.denotation or 'Новый'
-        return f"{name} ({extra})"
+        return f"{self.display_name} ({extra})"
 
 
-class ComponentTemplate(models.Model):
+class ComponentTemplate(TemplateNaming):
     """
     Справочник типов компонентов, чтобы потом можно было их выбирать при создании
     Связи: OneToOne -> PassportTemplate.
@@ -261,7 +269,7 @@ class ComponentTemplate(models.Model):
         unique_together = [("category", "subcategory", "short_name")]
 
     def __str__(self):
-        return self.short_name or self.designation
+        return self.display_name
 
 class DeviceTemplateComponent(models.Model):
     """Связь «прибор — компонент» на уровне шаблонов, с количеством.

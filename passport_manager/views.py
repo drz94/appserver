@@ -3,7 +3,7 @@
 from django.shortcuts import render
 from django.views.decorators.http import require_POST
 from django.http import FileResponse, JsonResponse
-from passport_manager.services import attachments, service, tree
+from passport_manager.services import attachments, crud, tree
 from passport_manager.services.fields import get_schema_for_type
 from passport_manager.services.card import get_template_details
 from core_editor.http import handle_errors, json_body
@@ -40,7 +40,7 @@ def get_template_rows_api(request):
 @require_POST
 def save_template_api(request):
     body = json_body(request)
-    result = service.save_template(body)
+    result = crud.save_template(body)
     response_data = {"success": True}
     response_data.update(result)
     return JsonResponse(response_data)
@@ -50,7 +50,7 @@ def save_template_api(request):
 @require_POST
 def delete_template_api(request):
     body = json_body(request)
-    result = service.delete_template(body)
+    result = crud.delete_template(body)
     response_data = {"success": True}
     response_data.update(result)
     return JsonResponse(response_data)
@@ -60,7 +60,7 @@ def delete_template_api(request):
 @require_POST
 def create_object_api(request):
     body = json_body(request)
-    result = service.create_object(body)
+    result = crud.create_object(body)
     response_data = {"success": True}
     response_data.update(result)
     return JsonResponse(response_data)
@@ -69,7 +69,7 @@ def create_object_api(request):
 @handle_errors
 def get_schema_api(request):
     obj_type = request.GET.get("type")
-    result = selectors.get_schema_for_type(obj_type)
+    result = get_schema_for_type(obj_type)
     response_data = {"success": True}
     response_data.update(result)
     return JsonResponse(response_data)

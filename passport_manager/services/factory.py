@@ -1,8 +1,9 @@
 """Шаблон паспорта: создание, клонирование, естественная нумерация строк."""
 import re
 from typing import Any, Dict
-
+from core_editor.utils import order_key
 from core_editor.tables import extract_tables, save_tables
+
 from passport_manager.models import (
     ComponentTemplate,
     DeviceTemplate,
@@ -41,15 +42,6 @@ def clone_passport_data(source_obj: Any, target_obj: Any, target_tpl: PassportTe
             DeviceTemplateComponent(device_id=l.device_id, component=target_obj, qty=l.qty)
             for l in source_obj.template_device_links.all()
         ])
-
-
-def natural_order_key(order_val: Any):
-    """'1', '2', '10', '010', '10а' — в естественном числовом порядке."""
-    s = str(order_val or "").strip()
-    m = re.match(r"^(\d+)(.*)$", s)
-    if m:
-        return (0, int(m.group(1)), m.group(2).lower())
-    return (1, 0, s.lower())
 
 
 def fill_passport_orders(tables_payload: Dict[str, Any]) -> None:

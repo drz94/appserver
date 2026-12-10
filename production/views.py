@@ -3,7 +3,7 @@ from django.shortcuts import render
 from django.views.decorators.http import require_GET, require_POST
 
 from core_editor.http import handle_errors, json_body
-from production.services import attachments, completion, service
+from production.services import attachments, completion, crud
 from production.services.fields import get_schema_for_type
 from production.services.card import get_instance_details
 from production.services.tree import (
@@ -46,14 +46,14 @@ def get_schema_api(request):
 @handle_errors
 @require_POST
 def create_instance_api(request):
-    result = service.create_instance(json_body(request))
+    result = crud.create_instance(json_body(request))
     return JsonResponse({"success": True, **result})
 
 
 @handle_errors
 @require_POST
 def save_instance_api(request):
-    result = service.save_instance(json_body(request))
+    result = crud.save_instance(json_body(request))
     return JsonResponse({"success": True, **result})
 
 
@@ -67,7 +67,7 @@ def complete_operation_api(request):
 @handle_errors
 @require_POST
 def delete_instance_api(request):
-    result = service.delete_instance(json_body(request))
+    result = crud.delete_instance(json_body(request))
     return JsonResponse({"success": True, **result})
 
 

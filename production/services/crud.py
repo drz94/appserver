@@ -10,7 +10,7 @@ from core_editor.utils import as_int
 from passport_manager.models import ComponentTemplate, DeviceTemplate
 from production.models import ComponentInstance, DeviceInstance
 from production.services import errors_messages as MSG
-from production.services.creator import get_or_create_passport, sync_passport_header
+from production.services.factory import get_or_create_passport, sync_passport_header
 from production.services.fields import SCHEMA_BUILDERS, enrich_fields
 from production.services.helpers import expand_serial_numbers
 from production.services.tables import extract_instance_tables

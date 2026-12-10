@@ -2,7 +2,7 @@
 
 DEVICE_STATUS_CHOICES = [
     ("stored", "Сдан"),
-    ("completed", "На предъявлениb"),
+    ("completed", "На предъявлении"),
     ("testing", "На регулировке"),
     ("broken", "Неисправность"),
     ("in_progress", "Добавлен"),

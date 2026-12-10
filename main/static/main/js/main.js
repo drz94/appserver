@@ -25,9 +25,7 @@ document.addEventListener("DOMContentLoaded", function () {
                  + `</span>`;
         },
     };
-
-    const STORAGE_KEY = "main.open";
-
+    const STORAGE_KEY = "main.return_open";
     const panelTitle = new PanelTitleManager(
         "main-panel-dynamic",
         "device-config-form-title"
@@ -209,12 +207,20 @@ document.addEventListener("DOMContentLoaded", function () {
             { type, id: rawId, sort: sortBy }, "",
             `?open=${type}:${tplId}:${data.year}&sort=${sortBy}`
         );
-        try {
-            sessionStorage.setItem(STORAGE_KEY, `${type}:${tplId}:${data.year}:${sortBy}`);
-        } catch (e) { /* ignore */ }
+
 
         return true;
     }
+    nodes.cardsWrap.addEventListener("click", (e) => {
+        const card = e.target.closest(".instance-card");
+        if (!card) return;
+        const openParam = new URLSearchParams(window.location.search).get("open");
+        if (openParam) {
+            try {
+                sessionStorage.setItem(STORAGE_KEY, `${openParam}:${currentSort}`);
+            } catch (err) { }
+        }
+    });
 
     function renderCards(data) {
         const esc = window.createTree.escapeHtml;
@@ -232,27 +238,42 @@ document.addEventListener("DOMContentLoaded", function () {
                 <div class="card-center"></div>
                 <div class="card-right">
                     <div class="card-status">${esc(c.status_display)}</div>
-                    <div class="card-date">${c.executor_name ? `${esc(c.executor_name)} • ` : ''}${esc(c.status_changed_at)}</div>
                     ${c.last_operation ? `<div class="card-ops" title="${esc(c.last_operation)}">${esc(c.last_operation)}</div>` : ""}
+                    <div class="card-date">${c.executor_name ? `${esc(c.executor_name)} • ` : ''}${esc(c.status_changed_at)}</div>
                 </div>
             </a>`).join("") + `</div>`;
     }
 
     // =======================================================================
-    // 4. Восстановление состояния
+    // 4. Восстановление состояния (только из URL)
     // =======================================================================
-    let open = new URLSearchParams(window.location.search).get("open");
+    const urlParams = new URLSearchParams(window.location.search);
+    let open = urlParams.get("open");
+    let sort = urlParams.get("sort") || "serial";
+
     if (!open) {
         try {
-            open = sessionStorage.getItem(STORAGE_KEY);
+            const saved = sessionStorage.getItem(STORAGE_KEY);
+            sessionStorage.removeItem(STORAGE_KEY); // одноразовое восстановление
+
+            // Восстанавливаем только если пришли со внутренней страницы (например, из production)
+            const cameFromInternal = document.referrer
+                && new URL(document.referrer).origin === window.location.origin
+                && new URL(document.referrer).pathname !== window.location.pathname;
+
+            if (saved && cameFromInternal) {
+                const parts = saved.split(":");
+                open = parts.slice(0, 3).join(":");
+                sort = parts[3] || "serial";
+            }
         } catch (e) { /* ignore */ }
     }
+
     if (open) {
         const parts = open.split(":");
         const type = parts[0];
         const tplId = parts[1];
         const year = parts[2];
-        const sort = parts[3] || "serial";
         if (type && tplId) {
             (async () => {
                 currentSort = sort;
@@ -263,7 +284,6 @@ document.addEventListener("DOMContentLoaded", function () {
                 } else {
                     nodes.welcome.style.display = "";
                     history.replaceState(null, "", window.location.pathname);
-                    try { sessionStorage.removeItem(STORAGE_KEY); } catch (e) { /* ignore */ }
                 }
             })();
         }

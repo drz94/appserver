@@ -8,7 +8,7 @@
 
 from django.db.models.signals import post_save
 from django.dispatch import receiver
-from production.services.creator import init_passport_from_template
+
 from production.models import ComponentInstance, DeviceInstance, PassportRow
 
 
@@ -16,16 +16,16 @@ from production.models import ComponentInstance, DeviceInstance, PassportRow
 def create_passport_for_component(sender, instance, created, **kwargs):
     if not created:
         return
-    from production.services.service import _init_passport_from_template
-    _init_passport_from_template(instance, "component")
+    from production.services.factory import init_passport_from_template
+    init_passport_from_template(instance, "component")
 
 
 @receiver(post_save, sender=DeviceInstance)
 def create_passport_for_device(sender, instance, created, **kwargs):
     if not created:
         return
-    from production.services.service import _init_passport_from_template
-    _init_passport_from_template(instance, "device")
+    from production.services.factory import init_passport_from_template
+    init_passport_from_template(instance, "device")
 
 
 @receiver(post_save, sender=PassportRow)

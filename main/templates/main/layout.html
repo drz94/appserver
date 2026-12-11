@@ -24,6 +24,7 @@
         <div class="container">
             <header class="header">
                 <h1 class="page-title">{% block page_header %}{{ header|default:title }}{% endblock %}</h1>
+                {% include "main/title_buttons_block.html" %}
                 <div class="btn-group">
                     <div class="btn header-search">
                         <img src="{% static 'main/img/search.svg' %}" class="header-search-icon" alt="">
@@ -34,6 +35,7 @@
                                autocomplete="off">
                         <button type="button" id="treeSearchClear" class="header-search-clear" title="Очистить" hidden>×</button>
                     </div>
+                    
                     {% block header_buttons %}{% endblock %}
                         {% if request.path != '/' %} <!--если не главная, добавляем кнопку "домой"-->
                         <a id="homeBtn" href="{% url 'main:home' %}" class="btn">На главную</a>

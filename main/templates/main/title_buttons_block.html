@@ -1,0 +1,17 @@
+{% load static %}
+<div class="title-buttons">
+    <a class="action-btn" title="Настройки" id="settings-btn" href="{% url 'main:settings' %}">
+        <img src="{% static 'main/img/settings.svg' %}" alt="">
+    </a>
+    <a class="action-btn" title="Справка" id="info-btn" href="{% url 'main:help' %}">
+        <img src="{% static 'main/img/info.svg' %}" alt="">
+    </a>
+</div>
+<script>
+    document.addEventListener("keydown", function (e) {
+        if (e.key === "F1") {
+            e.preventDefault();
+            window.location.href = "{% url 'main:help' %}";
+        }
+    });
+</script>

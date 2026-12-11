@@ -1,6 +1,6 @@
 from django.shortcuts import render
 from django.http import JsonResponse
-
+from django.conf import settings as django_settings
 from django.views.decorators.http import require_GET
 from core_editor.exceptions import NotFoundError, ValidationError
 from production.services.tree import (
@@ -22,7 +22,27 @@ def index(request):
     }
     return render(request, "main/index.html", data)
 
+def settings_view(request):
+    roots = [
+        {"name": os.path.basename(os.path.normpath(r)) or r, "path": os.path.normpath(r)}
+        for r in getattr(django_settings, "EDITOR_ALLOWED_ROOTS", ())
+    ]
+    return render(request, "main/settings.html", {
+        "title": "Настройки",
+        "header": "Настройки",
+        "version": "2.0",
+        "network_roots": roots,
+    })
 
+
+def help_view(request):
+    return render(request, "main/help.html", {
+        "title": "Справка",
+        "header": "Справка",
+        "version": "2.0",
+    })
+    
+    
 @require_GET
 def production_tree_api(request):
     """Дерево главной страницы (Категория → Подкатегория → Год → Изделие)."""

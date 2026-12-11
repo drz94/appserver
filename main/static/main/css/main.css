@@ -37,17 +37,29 @@ body {
    2. ШАПКА И КНОПКИ
    ========================================================================== */
 .header {
+    position: relative; 
     display: flex;
     flex-direction: column;
     align-items: center;
     margin-bottom: 20px;
     padding: 25px 15px;
     background-color: var(--secondary-lighter-color);
-    border-radius: 12px;
+    border-radius: var(--btn-radius);
     box-shadow: var(--panel-shadow);
     border: var(--common-border);
     text-shadow: 0 10px 10px rgba(0, 0, 0, 0.5);
 }
+
+
+.title-buttons {
+    position: absolute;
+    top: 15px;
+    right: 15px;      
+    display: flex;
+    align-items: center;
+    gap: 6px;         
+}
+
 
 .btn-group {
     display: flex;
@@ -86,13 +98,16 @@ body {
     width: 22px;
     height: 22px;
     display: block;
-    transition: transform 0.2s;
-    filter: invert(1);
+    filter: brightness(0) invert(1);
 }
 
-.action-btn[title="Редактировать"]:hover:not(:disabled) { background-color: var(--color-btn-edit); }
 .action-btn[title="Сохранить"]:hover:not(:disabled)    { background-color: var(--color-btn-save); }
 .action-btn[title="Удалить"]:hover:not(:disabled)      { background-color: var(--color-btn-delete); }
+.action-btn[title="Редактировать"]:hover:not(:disabled),
+.action-btn[title="Настройки"]:hover:not(:disabled),
+.action-btn[title="Справка"]:hover:not(:disabled) {
+    background-color: var(--color-btn-edit);
+}
 
 .action-btn:disabled {
     cursor: not-allowed;
@@ -335,4 +350,39 @@ body {
     color: var(--accent-color);
     font-size: 14px;
     opacity: 0.7;
+}
+/* ==========================================================================
+   9. СТРАНИЦЫ НАСТРОЕК И СПРАВКИ
+   ========================================================================== */
+a.action-btn {
+    text-decoration: none;
+}
+.info-section {
+    display: none;
+}
+.info-section.active {
+    display: block;
+}
+.info-title {
+    color: #fff;
+    font-size: var(--font-size-common);
+    font-weight: bold;
+    letter-spacing: 0.5px;
+    margin-bottom: 15px;
+}
+.info-text {
+    color: #fff;
+    font-size: var(--font-size-common);
+    line-height: 1.6;
+    margin-bottom: 15px;
+    opacity: 0.85;
+}
+.field-value {
+    flex: 1;
+    min-width: 0;
+    color: #fff;
+    font-size: var(--font-size-common);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }

@@ -14,7 +14,6 @@
 {% csrf_token %}
 
 <div class="panels">
-    <!-- Левая панель -->
     <div class="panel sidebar-panel">
         {% with tabs_html='<div class="tree-tabs"><button type="button" class="tree-tab active" data-tab="devices">Приборы</button><button type="button" class="tree-tab" data-tab="components">Компоненты</button></div>' %}
             {% include 'main/panel_header.html' with title="Изделия" title_id="sidebar-title" dynamic_id="sidebar-dynamic" extra_content=tabs_html %}
@@ -24,7 +23,6 @@
         <div id="tab-components" class="tree-panel"></div>
     </div>
 
-    <!-- Правая панель -->
     <div class="panel main-panel">
     {% with header_title="Начало работы" %}
         {% include 'main/panel_header.html' with title=header_title title_id="device-config-form-title" dynamic_id="main-panel-dynamic" show_actions=True %}

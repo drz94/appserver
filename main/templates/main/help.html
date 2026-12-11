@@ -6,64 +6,17 @@
 {% block body %}
 <div class="panels">
     <div class="panel sidebar-panel">
-        <div class="list-item active" data-section="start">
-            <span class="list-item-title">Начало работы</span>
-        </div>
-        <div class="list-item" data-section="passports">
-            <span class="list-item-title">Редактор паспортов</span>
-        </div>
-        <div class="list-item" data-section="production">
-            <span class="list-item-title">Журнал приборов</span>
-        </div>
-        <div class="list-item" data-section="hotkeys">
-            <span class="list-item-title">Горячие клавиши</span>
-        </div>
+        {% include 'main/panel_header.html' with title="Содержание" title_id="sidebar-title" dynamic_id="sidebar-dynamic" %}
     </div>
 
     <div class="panel main-panel">
         <div class="main-panel-content">
-            <section class="info-section active" data-section="start">
-                <h2 class="info-title">Начало работы</h2>
-                <p class="info-text">
-                    Слева находится дерево объектов, справа — карточка выбранного элемента.
-                    Клик по элементу дерева открывает его карточку в правой панели.
-                    Кнопки в шапке страницы управляют текущим объектом,
-                    кнопки «Настройки» и «Справка» в правом углу шапки доступны на любой странице.
-                </p>
-                <p class="info-text">
-                    Прямые ссылки вида /passports/device/12/ открывают нужный объект сразу после загрузки страницы.
-                </p>
-            </section>
-
-            <section class="info-section" data-section="passports">
-                <h2 class="info-title">Редактор паспортов</h2>
-                <p class="info-text">
-                    Шаблоны паспортов приборов и компонентов: создание, редактирование и удаление
-                    кнопками в шапке карточки. Вложения подключаются через проводник сетевых папок —
-                    путь проверяется на существование и на вхождение в разрешённые корни.
-                </p>
-            </section>
-
-            <section class="info-section" data-section="production">
-                <h2 class="info-title">Журнал приборов</h2>
-                <p class="info-text">
-                    Экземпляры приборов по годам: создание, сохранение, удаление и отметки о выполнении операций.
-                    Дополнительные документы прибора отдаются с сетевых папок так же, как вложения паспортов.
-                </p>
-            </section>
-
-            <section class="info-section" data-section="hotkeys">
-                <h2 class="info-title">Горячие клавиши</h2>
-                <div class="field-group">
-                    <label>F1</label>
-                    <span class="field-value">Открыть справку с любой страницы</span>
-                </div>
-            </section>
-        </div>
+            {% with header_title="Начало работы" %}
+                {% include 'main/panel_header.html' with title=header_title title_id="device-config-form-title" dynamic_id="main-panel-dynamic" %}
+            {% endwith %}
     </div>
 </div>
 {% endblock %}
 
 {% block extra_js %}
-<script src="{% static 'main/js/info_pages.js' %}"></script>
 {% endblock %}

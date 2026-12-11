@@ -6,53 +6,17 @@
 {% block body %}
 <div class="panels">
     <div class="panel sidebar-panel">
-        <div class="list-item active" data-section="network">
-            <span class="list-item-title">Сетевые папки</span>
-        </div>
-        <div class="list-item" data-section="about">
-            <span class="list-item-title">О программе</span>
-        </div>
+        {% include 'main/panel_header.html' with title="Настройки" title_id="sidebar-title" dynamic_id="sidebar-dynamic" %}
     </div>
 
     <div class="panel main-panel">
         <div class="main-panel-content">
-            <section class="info-section active" data-section="network">
-                <h2 class="info-title">Разрешённые сетевые папки</h2>
-                <p class="info-text">
-                    Проводник вложений и проверка путей работают только внутри этих корней.
-                    Список общий для всех приложений и задаётся в settings.py
-                    (EDITOR_ALLOWED_ROOTS).
-                </p>
-                {% for root in network_roots %}
-                <div class="field-group">
-                    <label>{{ root.name }}</label>
-                    <span class="field-value" title="{{ root.path }}">{{ root.path }}</span>
-                </div>
-                {% empty %}
-                <p class="info-text">Список корней пуст — проверьте EDITOR_ALLOWED_ROOTS в settings.py.</p>
-                {% endfor %}
-            </section>
-
-            <section class="info-section" data-section="about">
-                <h2 class="info-title">О программе</h2>
-                <div class="field-group">
-                    <label>Версия</label>
-                    <span class="field-value">{{ version }}</span>
-                </div>
-                <div class="field-group">
-                    <label>Приложения</label>
-                    <span class="field-value">Паспорта, Производство</span>
-                </div>
-                <div class="field-group">
-                    <label>Справка</label>
-                    <span class="field-value">F1 или кнопка «Справка» в шапке</span>
-                </div>
-            </section>
-        </div>
+            {% with header_title="Начало работы" %}
+                {% include 'main/panel_header.html' with title=header_title title_id="device-config-form-title" dynamic_id="main-panel-dynamic" %}
+            {% endwith %}
     </div>
 </div>
 {% endblock %}
 
 {% block extra_js %}
-<script src="{% static 'main/js/info_pages.js' %}"></script>
 {% endblock %}

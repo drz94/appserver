@@ -42,7 +42,6 @@ def help_view(request):
         "version": "2.0",
     })
     
-    
 @require_GET
 def production_tree_api(request):
     """Дерево главной страницы (Категория → Подкатегория → Год → Изделие)."""

@@ -2,11 +2,20 @@
 
 from django.shortcuts import render
 from django.views.decorators.http import require_POST
-from django.http import FileResponse, JsonResponse
-from passport_manager.services import attachments, crud, tree
+from django.http import FileResponse, JsonResponse, Http404
+from passport_manager.services import crud, tree
 from passport_manager.services.fields import get_schema_for_type
 from passport_manager.services.card import get_template_details
+from passport_manager.models import PassportAttachment
 from core_editor.http import handle_errors, json_body
+from core_editor import network 
+
+def download_attachment_view(request, attachment_id: int):
+    try:
+        attachment = PassportAttachment.objects.get(id=attachment_id)
+    except PassportAttachment.DoesNotExist:
+        raise Http404("Вложение не найдено в базе данных")
+    return network.serve_network_file(attachment.url)
 
 def passport_manager_home(request, template_id=None, obj_type=None):
     """Главная страница редактора паспортов.
@@ -77,24 +86,11 @@ def get_schema_api(request):
 @handle_errors
 @require_POST
 def check_attachment_url_api(request):
-    body = json_body(request)
-    result = attachments.check_attachment_path(body.get("url"))
-    response_data = {"success": True}
-    response_data.update(result)
-    return JsonResponse(response_data)
+    result = network.check_attachment_path(json_body(request).get("url"))
+    return JsonResponse({"success": True, **result})
 
-
-def download_attachment_view(request, attachment_id: int):
-    file_stream, content_type, disposition = attachments.get_attachment_stream(attachment_id)
-    response = FileResponse(file_stream, content_type=content_type)
-    response["Content-Disposition"] = disposition
-    return response
-    
 @handle_errors
 @require_POST
 def browse_attachments_api(request):
-    body = json_body(request)
-    result = attachments.browse_network_dir(body.get("path"))
-    response_data = {"success": True}
-    response_data.update(result)
-    return JsonResponse(response_data)
+    result = network.browse_network_dir(json_body(request).get("path"))
+    return JsonResponse({"success": True, **result})

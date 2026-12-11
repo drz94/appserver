@@ -16,7 +16,7 @@ def index(request):
     data = {
         "title": "Главная",
         "header": "Главная",
-        "version": "30.0",
+        "version": "0.0",
         "operation_names": OPERATION_NAMES_FOR_PASSPORT,
         **get_dashboard_trees_data(),
     }

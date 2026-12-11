@@ -27,6 +27,14 @@ DEBUG = True
 
 ALLOWED_HOSTS = ['192.168.0.38', 'localhost']
 
+ALLOWED_NETWORK_ROOTS = [
+    r"\\192.168.0.2\technology programs",
+    r"\\192.168.0.2\pribor",
+    r"\\192.168.0.2\programm_work",
+    r"\\192.168.0.6\Common\Reshenie",
+    r"\\192.168.0.5\Base",
+    r"\\192.168.0.5\DevRepo",
+]
 
 # Application definition
 

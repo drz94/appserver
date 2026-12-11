@@ -11,9 +11,9 @@
     align-items: center;
     gap: 16px;
     padding: 10px 14px;
-    border: 2px solid var(--accent-color);
-    border-left: 6px solid var(--accent-color);
-    border-radius: var(--btn-radius);
+    border: 2px solid #fff;
+    border-left: 6px solid #ffff;
+     border-radius: var(--btn-radius);
     color: var(--primary-color);
     text-decoration: none;
 }
@@ -77,17 +77,15 @@
 
 .instance-card .card-date,
 .instance-card .card-ops {
-    color: var(--secondary-lighter-color);
 }
 
 .instance-card .card-progress {
-    color: var(--secondary-lighter-color);
     margin-top: 4px;
 }
 
 /* Цвет карточки по статусу (production/constants.py DEVICE_STATUS_CHOICES) */
 .instance-card.status-in_progress { background: var(--input-disabled); }
-.instance-card.status-completed   { background: var(--input-active); }
+.instance-card.status-completed   { background: var(--pale-pale-green); }
 .instance-card.status-testing     { background: var(--pale-yellow); }
 .instance-card.status-stored      { background: var(--pale-green); }
 .instance-card.status-broken      { background: var(--pale-red); }

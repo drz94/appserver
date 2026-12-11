@@ -1,9 +1,11 @@
-from django.http import FileResponse, JsonResponse
+from django.http import FileResponse, JsonResponse,Http404
 from django.shortcuts import render
 from django.views.decorators.http import require_GET, require_POST
 
 from core_editor.http import handle_errors, json_body
-from production.services import attachments, completion, crud
+from core_editor import network
+from production.models import DeviceDocument
+from production.services import completion, crud
 from production.services.fields import get_schema_for_type
 from production.services.card import get_instance_details
 from production.services.tree import (
@@ -90,7 +92,8 @@ def tree_search_api(request):
 
 
 def download_document_view(request, document_id: int):
-    file_stream, content_type, disposition = attachments.get_document_stream(document_id)
-    response = FileResponse(file_stream, content_type=content_type)
-    response["Content-Disposition"] = disposition
-    return response
+    try:
+        document = DeviceDocument.objects.get(id=document_id)
+    except DeviceDocument.DoesNotExist:
+        raise Http404("Документ не найден в базе данных")
+    return network.serve_network_file(document.url)

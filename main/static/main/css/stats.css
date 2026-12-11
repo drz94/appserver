@@ -65,7 +65,7 @@
 
 .stat-badge.stat-total       { background: var(--input-active); }
 .stat-badge.stat-in_progress { background: var(--input-disabled); }
-.stat-badge.stat-completed   { background: var(--input-active); }
+.stat-badge.stat-completed   { background: var(--pale-pale-green); }
 .stat-badge.stat-testing     { background: var(--pale-yellow); }
 .stat-badge.stat-stored      { background: var(--pale-green); }
 .stat-badge.stat-broken      { background: var(--pale-red); }

@@ -92,11 +92,12 @@ body {
     justify-content: center;
     border-radius: 4px;
     padding: 4px;
+    flex-shrink: 0;
 }
 
 .action-btn img {
-    width: 22px;
-    height: 22px;
+    width: 25px;
+    height: 25px;
     display: block;
     filter: brightness(0) invert(1);
 }

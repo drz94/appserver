@@ -46,6 +46,7 @@ INSTALLED_APPS = [
     'production',
     'passport_manager',
     'staff',
+    'guidebook',
 
     'django.contrib.admin',
     'django.contrib.auth',

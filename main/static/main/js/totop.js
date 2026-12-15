@@ -27,9 +27,9 @@
         clone.type = 'button';
         clone.className = 'to-top-btn';
 
-        const srcImg = sourceBtn?.querySelector('img');
-        if (srcImg) {
-            clone.appendChild(srcImg.cloneNode(true));
+        const srcIcon = sourceBtn?.querySelector('svg, img');
+        if (srcIcon) {
+            clone.appendChild(srcIcon.cloneNode(true));
         } else {
             clone.innerHTML = `<img src="${fallbackSrc}" alt="${fallbackAlt}">`;
         }
@@ -70,9 +70,10 @@
                 const showEdit = isScrolledDown && isBtnActive(mainEdit);
                 flEdit.classList.toggle('is-visible', showEdit);
                 flEdit.title = mainEdit.title || mainEdit.textContent.trim() || 'Редактировать';
-                const img = mainEdit.querySelector('img');
-                if (img && flEdit.firstElementChild) {
-                    flEdit.firstElementChild.src = img.src;
+                const srcIcon = mainEdit.querySelector('svg, img');
+                if (srcIcon) {
+                    flEdit.innerHTML = '';
+                    flEdit.appendChild(srcIcon.cloneNode(true));
                 }
             }
 

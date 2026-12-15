@@ -1,0 +1,33 @@
+{% extends "main/layout.html" %}
+{% load static %}
+
+{% block page_header %}{{title}}{% endblock %}
+{% block extra_css %}
+    <link rel="stylesheet" href="{% static 'guidebook/css/guidebook.css' %}?v=2">
+{% endblock %}
+{% block body %}
+<div class="panels">
+    <div class="panel sidebar-panel">
+        {% include 'main/panel_header.html' with title="Содержание" title_id="sidebar-title" dynamic_id="sidebar-dynamic" %}
+    </div>
+
+    <div class="panel main-panel">
+        <div class="main-panel-content">
+            {% with header_title="Начало работы" %}
+                {% include 'main/panel_header.html' with title=header_title title_id="device-config-form-title" dynamic_id="main-panel-dynamic" %}
+            {% endwith %}
+            <div id="welcomeMessage" class="welcome-message" {% if initial %}style="display: none;"{% endif %}>
+                Выберите раздел в меню слева.
+            </div>
+            <div id="guidebook-article" class="guidebook-article" style="display: none;"></div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+    {{ guidebook_tree|json_script:"guidebook-tree" }}
+    {{ guidebook_articles|json_script:"guidebook-articles" }}
+    {{ guidebook_urls|json_script:"guidebook-urls" }}
+    {{ initial|json_script:"gb-initial" }}
+    <script src="{% static 'guidebook/js/guidebook.js' %}"></script>
+{% endblock %}

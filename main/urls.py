@@ -11,5 +11,4 @@ urlpatterns = [
     path("production/cards/",         views.production_cards_api,         name="production_cards"),
     path("production/preview/",       views.production_preview_api,       name="production_preview"),
     path("settings/",                 views.settings_view,                name="settings"),
-    path("help/",                     views.help_view,                    name="help"),
 ]

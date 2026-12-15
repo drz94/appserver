@@ -1,0 +1,66 @@
+<p>
+    Проект собран из нескольких Django-приложений. Каждое отвечает за свою предметную
+    область, а общие механики (дерево, HTTP-хелперы, исключения) вынесены в ядро
+    <code>core_editor</code>.
+</p>
+
+<h2>Карта приложений</h2>
+<table class="gb-table">
+    <thead><tr><th>Приложение</th><th>Назначение</th><th>Ключевые модули</th></tr></thead>
+    <tbody>
+        <tr><td><code>main</code></td><td>Главная страница: дерево изделий и карточки экземпляров</td><td><code>views.py</code>, <code>main.js</code></td></tr>
+        <tr><td><code>production</code></td><td>Производство: деревья, карточки, предпросмотр</td><td><code>services/tree.py</code>, <code>services/cards.py</code></td></tr>
+        <tr><td><code>passport_manager</code></td><td>Шаблоны и паспорта приборов/компонентов</td><td><code>models.py</code>, <code>constants.py</code></td></tr>
+        <tr><td><code>core_editor</code></td><td>Общее ядро: сборка деревьев, исключения, фронтенд-хелперы</td><td><code>tree.py</code>, <code>createTree</code>, <code>apiHelper</code></td></tr>
+        <tr><td><code>guidebook</code></td><td>Справка: оглавление и HTML-статьи</td><td><code>services/tree.py</code>, <code>services/articles.py</code></td></tr>
+    </tbody>
+</table>
+
+<h2>Дерево каталогов</h2>
+<pre class="file-tree"><code>project/
+├── manage.py
+├── config/                  # settings.py, корневой urls.py
+├── core_editor/             # общее ядро
+│   ├── tree.py              # build_tree
+│   └── exceptions.py        # NotFoundError, ValidationError
+├── passport_manager/        # шаблоны и паспорта
+├── production/              # производство
+│   ├── models.py            # DeviceInstance, ComponentInstance
+│   └── services/            # tree.py, cards.py
+├── main/                    # главная страница
+│   ├── templates/main/      # layout.html, panel_header.html
+│   └── static/main/js/main.js
+└── guidebook/               # справка
+    ├── services/
+    │   ├── tree.py          # реестр GUIDEBOOK_SECTIONS + оглавление
+    │   └── articles.py      # рендер статей
+    ├── templates/guidebook/
+    │   ├── index.html
+    │   └── articles/
+    │       ├── apps/
+    │       └── for_developers/
+    └── static/guidebook/</code></pre>
+
+<h2>Как движутся данные</h2>
+<ol>
+    <li><strong>views</strong> принимают запрос и валидируют параметры (<code>require_GET</code>, <code>request.GET</code>).</li>
+    <li><strong>services</strong> собирают структуры: деревья, карточки, статьи.</li>
+    <li><strong>models</strong> описывают данные: шаблоны (<code>passport_manager</code>) и экземпляры (<code>production</code>).</li>
+    <li>Ответ — <code>JsonResponse({"success": True, …})</code>; ошибки — 400/404 с полем <code>error</code>.</li>
+    <li>На фронте данные пробрасываются через <code>json_script</code>, дерево рисует <code>createTree</code>, запросы делает <code>apiHelper</code>.</li>
+</ol>
+
+<div class="gb-note">
+    <strong>Правило слоёв.</strong> Views не обращаются к ORM напрямую — только через
+    <code>services</code>. Поэтому одна логика переиспользуется между страницей и JSON-API.
+</div>
+
+<h2>Соглашения</h2>
+<ul>
+    <li>У каждого приложения свой <code>app_name</code> и неймспейсы шаблонов/статики.</li>
+    <li>Узлы дерева: <code>branch</code>, <code>leaf</code>, <code>lazy_branch</code> (ленивая подгрузка).</li>
+    <li>Доменные ошибки: <code>NotFoundError</code> → 404, <code>ValidationError</code> → 400.</li>
+    <li>Заголовок правой панели обновляется через элемент <code>title_id</code> из <code>panel_header.html</code>.</li>
+</ul>
+
+<p>Дальше: <button type="button" class="gb-inline-link" data-article="for_developers/creating_an_app">Добавление нового приложения →</button></p>

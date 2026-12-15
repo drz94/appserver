@@ -3,7 +3,7 @@
     <a class="action-btn" title="Настройки" id="settings-btn" href="{% url 'main:settings' %}">
         <img src="{% static 'main/img/settings.svg' %}" alt="">
     </a>
-    <a class="action-btn" title="Справка" id="info-btn" href="{% url 'main:help' %}">
+    <a class="action-btn" title="Справка" id="info-btn" href="{% url 'guidebook:index' %}">
         <img src="{% static 'main/img/info.svg' %}" alt="">
     </a>
 </div>
@@ -11,7 +11,7 @@
     document.addEventListener("keydown", function (e) {
         if (e.key === "F1") {
             e.preventDefault();
-            window.location.href = "{% url 'main:help' %}";
+            window.location.href = "{% url 'guidebook:index' %}";
         }
     });
 </script>

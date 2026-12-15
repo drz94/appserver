@@ -34,14 +34,7 @@ def settings_view(request):
         "network_roots": roots,
     })
 
-
-def help_view(request):
-    return render(request, "main/help.html", {
-        "title": "Справка",
-        "header": "Справка",
-        "version": "2.0",
-    })
-    
+   
 @require_GET
 def production_tree_api(request):
     """Дерево главной страницы (Категория → Подкатегория → Год → Изделие)."""

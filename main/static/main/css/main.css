@@ -30,6 +30,7 @@ body {
     color: var(--text-color);
     text-align: center;
     font-size: var(--font-size-title-main);
+    line-height: 1.2;
     margin-bottom: 20px;
 }
 
@@ -48,17 +49,11 @@ body {
     box-shadow: var(--panel-shadow);
     border: var(--common-border);
     text-shadow: 0 10px 10px rgba(0, 0, 0, 0.5);
+    height: 170px;
 }
 
 
-.title-buttons {
-    position: absolute;
-    top: 15px;
-    right: 15px;      
-    display: flex;
-    align-items: center;
-    gap: 6px;         
-}
+
 
 
 .btn-group {
@@ -82,24 +77,34 @@ body {
     box-shadow: 0 5px 15px var(--accent-color);
 }
 
-/* Кнопки-иконки */
 .action-btn {
     background: transparent;
     border: none;
+    color: #fff;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     border-radius: 4px;
     padding: 4px;
+    width: 33px;
+    height: 33px;
     flex-shrink: 0;
 }
 
-.action-btn img {
+.action-btn svg {
     width: 25px;
     height: 25px;
     display: block;
-    filter: brightness(0) invert(1);
+}
+
+.title-buttons {
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
 }
 
 .action-btn[title="Сохранить"]:hover:not(:disabled)    { background-color: var(--color-btn-save); }
@@ -151,7 +156,6 @@ body {
     display: flex;
     flex-direction: column;
     min-height: 0;
-    scrollbar-gutter: stable;
 }
 
 .welcome-message {
@@ -279,16 +283,10 @@ body {
     margin-right: 8px;
     opacity: 0.7;
     pointer-events: none;
+    flex-shrink: 0;
 }
 .btn.header-search:focus-within {
     box-shadow: 0 5px 15px var(--accent-color);
-}
-
-.header-search-icon {
-    flex-shrink: 0;
-    margin-right: 8px;
-    opacity: 0.7;
-    pointer-events: none;
 }
 
 .header-search-input {
@@ -351,39 +349,4 @@ body {
     color: var(--accent-color);
     font-size: 14px;
     opacity: 0.7;
-}
-/* ==========================================================================
-   9. СТРАНИЦЫ НАСТРОЕК И СПРАВКИ
-   ========================================================================== */
-a.action-btn {
-    text-decoration: none;
-}
-.info-section {
-    display: none;
-}
-.info-section.active {
-    display: block;
-}
-.info-title {
-    color: #fff;
-    font-size: var(--font-size-common);
-    font-weight: bold;
-    letter-spacing: 0.5px;
-    margin-bottom: 15px;
-}
-.info-text {
-    color: #fff;
-    font-size: var(--font-size-common);
-    line-height: 1.6;
-    margin-bottom: 15px;
-    opacity: 0.85;
-}
-.field-value {
-    flex: 1;
-    min-width: 0;
-    color: #fff;
-    font-size: var(--font-size-common);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
 }

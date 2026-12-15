@@ -1,10 +1,6 @@
 """Единый реестр разделов справки + оглавление для createTree.js.
 
-Чтобы добавить статью:
-  1. допишите запись в GUIDEBOOK_SECTIONS (id, title, template);
-  2. создайте HTML-файл по пути из template.
-Больше нигде регистрировать ничего не нужно — дерево, API и prev/next
-собираются отсюда автоматически.
+Новая статья = одна запись в GUIDEBOOK_SECTIONS + один HTML-файл по пути template.
 """
 from typing import Any, Dict, List
 
@@ -55,7 +51,6 @@ GUIDEBOOK_SECTIONS: List[Dict[str, Any]] = [
     },
 ]
 
-# Плоский список в порядке отображения — для prev/next и индексации.
 ARTICLES_FLAT: List[Dict[str, Any]] = [
     {**item, "section": section["title"]}
     for section in GUIDEBOOK_SECTIONS

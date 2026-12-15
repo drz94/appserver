@@ -11,7 +11,6 @@ def get_article(article_id: Optional[str]) -> Optional[Dict[str, Any]]:
 
 
 def get_articles_index() -> List[Dict[str, Any]]:
-    """Лёгкий список для селектора быстрого перехода в шапке панели."""
     return [
         {
             "id": a["id"],

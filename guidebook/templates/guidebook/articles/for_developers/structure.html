@@ -4,63 +4,33 @@
     <code>core_editor</code>.
 </p>
 
-<h2>Карта приложений</h2>
+<h2>Приложения, видимые пользователю</h2>
 <table class="gb-table">
-    <thead><tr><th>Приложение</th><th>Назначение</th><th>Ключевые модули</th></tr></thead>
+    <thead><tr><th>Приложение</th><th>Назначение</th></tr></thead>
     <tbody>
-        <tr><td><code>main</code></td><td>Главная страница: дерево изделий и карточки экземпляров</td><td><code>views.py</code>, <code>main.js</code></td></tr>
-        <tr><td><code>production</code></td><td>Производство: деревья, карточки, предпросмотр</td><td><code>services/tree.py</code>, <code>services/cards.py</code></td></tr>
-        <tr><td><code>passport_manager</code></td><td>Шаблоны и паспорта приборов/компонентов</td><td><code>models.py</code>, <code>constants.py</code></td></tr>
-        <tr><td><code>core_editor</code></td><td>Общее ядро: сборка деревьев, исключения, фронтенд-хелперы</td><td><code>tree.py</code>, <code>createTree</code>, <code>apiHelper</code></td></tr>
-        <tr><td><code>guidebook</code></td><td>Справка: оглавление и HTML-статьи</td><td><code>services/tree.py</code>, <code>services/articles.py</code></td></tr>
+        <tr><td><code>main</code></td><td>Главная страница: проброс приложения production для наглядного представления о статусе изготовленных приборов </td></tr>
+        <tr><td><code>production</code></td><td>Производство: Управление изготовленными изделиями: назначение связей, подшивка документов, заполнение паспорта</td></tr>
+        <tr><td><code>passport_manager</code></td><td>Шаблоны и паспорта приборов/компонентов</td></tr>
+        <tr><td><code>staff</code></td><td>Список сотрудников (редактирование через admin)</td></tr>
+        <tr><td><code>guidebook</code></td><td>Справочная информация по работе с проектом в виде HTML-страниц</td></tr>
     </tbody>
 </table>
 
-<h2>Дерево каталогов</h2>
-<pre class="file-tree"><code>project/
-├── manage.py
-├── config/                  # settings.py, корневой urls.py
-├── core_editor/             # общее ядро
-│   ├── tree.py              # build_tree
-│   └── exceptions.py        # NotFoundError, ValidationError
-├── passport_manager/        # шаблоны и паспорта
-├── production/              # производство
-│   ├── models.py            # DeviceInstance, ComponentInstance
-│   └── services/            # tree.py, cards.py
-├── main/                    # главная страница
-│   ├── templates/main/      # layout.html, panel_header.html
-│   └── static/main/js/main.js
-└── guidebook/               # справка
-    ├── services/
-    │   ├── tree.py          # реестр GUIDEBOOK_SECTIONS + оглавление
-    │   └── articles.py      # рендер статей
-    ├── templates/guidebook/
-    │   ├── index.html
-    │   └── articles/
-    │       ├── apps/
-    │       └── for_developers/
-    └── static/guidebook/</code></pre>
+<h2>Внутренние приложения</h2>
+<table class="gb-table">
+    <thead><tr><th>Приложение</th><th>Назначение</th></tr></thead>
+    <tbody>
+        <tr><td><code>core_editor</code></td><td>Библитека функций для остальных приложений</td></tr>
+        <tr><td><code>main</code></td><td>Также в main содержатся общие стили css и скрипты</td></tr>
+        <tr><td><code>appserver</code></td><td>Главные настройки Django. Здесь правим settings.py и корневой маршрутизатор urls.py.</td></tr>
+    </tbody>
+</table>
 
-<h2>Как движутся данные</h2>
-<ol>
-    <li><strong>views</strong> принимают запрос и валидируют параметры (<code>require_GET</code>, <code>request.GET</code>).</li>
-    <li><strong>services</strong> собирают структуры: деревья, карточки, статьи.</li>
-    <li><strong>models</strong> описывают данные: шаблоны (<code>passport_manager</code>) и экземпляры (<code>production</code>).</li>
-    <li>Ответ — <code>JsonResponse({"success": True, …})</code>; ошибки — 400/404 с полем <code>error</code>.</li>
-    <li>На фронте данные пробрасываются через <code>json_script</code>, дерево рисует <code>createTree</code>, запросы делает <code>apiHelper</code>.</li>
-</ol>
 
-<div class="gb-note">
-    <strong>Правило слоёв.</strong> Views не обращаются к ORM напрямую — только через
-    <code>services</code>. Поэтому одна логика переиспользуется между страницей и JSON-API.
-</div>
-
-<h2>Соглашения</h2>
+<h3>Что именно лежит внутри <code>core_editor</code></h3>
 <ul>
-    <li>У каждого приложения свой <code>app_name</code> и неймспейсы шаблонов/статики.</li>
-    <li>Узлы дерева: <code>branch</code>, <code>leaf</code>, <code>lazy_branch</code> (ленивая подгрузка).</li>
-    <li>Доменные ошибки: <code>NotFoundError</code> → 404, <code>ValidationError</code> → 400.</li>
-    <li>Заголовок правой панели обновляется через элемент <code>title_id</code> из <code>panel_header.html</code>.</li>
+    <li><strong>Работа с запросами и ошибками (<code>http.py</code>, <code>exceptions.py</code>).</strong> Единый декоратор <code>@handle_errors</code>, который перехватывает ошибки (<code>ValidationError</code>, <code>NotFoundError</code>) и показывает их в виде диалогового окна.</li>
+    <li><strong>Формы и таблицы (<code>schema.py</code>, <code>tables.py</code>, <code>rows.py</code>).</strong> Инструменты для работы с таблицами в приложениях - загрузка из базы данных, сохранение.</li>
+    <li><strong>Деревья (<code>tree.py</code>. Сборка дерева для панели слева. </li>
+    <li><strong>Работа с сетевыми папками (<code>attachments.py</code>. </li>
 </ul>
-
-<p>Дальше: <button type="button" class="gb-inline-link" data-article="for_developers/creating_an_app">Добавление нового приложения →</button></p>

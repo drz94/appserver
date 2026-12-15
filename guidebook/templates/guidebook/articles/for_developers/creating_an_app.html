@@ -1,7 +1,3 @@
-<p>
-    Чек-лист подключения нового приложения к проекту — от <code>startapp</code> до пункта
-    в навигации. Пример показывает приложение <code>my_app</code>.
-</p>
 
 <h2>Шаги</h2>
 <ol class="gb-steps">
@@ -10,9 +6,8 @@
         <pre><code>python manage.py startapp my_app</code></pre>
     </li>
     <li>
-        <h3>Зарегистрируйте в settings</h3>
-        <pre><code># config/settings.py
-INSTALLED_APPS = [
+        <h3>Добавьте в appserver/settings.py</h3>
+        <pre><code>INSTALLED_APPS = [
     # …
     "core_editor",
     "passport_manager",
@@ -21,9 +16,19 @@ INSTALLED_APPS = [
     "guidebook",
     "my_app",
 ]</code></pre>
+    <li>
+        <h3>Добавьте в appserver/urls.py</h3>
+        <pre><code>from django.urls import include, path
+
+urlpatterns = [
+    # …
+    path("my-app/", include("my_app.urls")),
+]</code></pre>
+    </li>
+
     </li>
     <li>
-        <h3>Заведите urls.py приложения</h3>
+        <h3>Измените my_app/urls.py</h3>
         <pre><code># my_app/urls.py
 from django.urls import path
 from . import views
@@ -35,23 +40,15 @@ urlpatterns = [
     path("tree/", views.tree_api, name="tree"),
 ]</code></pre>
     </li>
-    <li>
-        <h3>Подключите в корневой urls.py</h3>
-        <pre><code># config/urls.py
-from django.urls import include, path
 
-urlpatterns = [
-    # …
-    path("my-app/", include("my_app.urls")),
-]</code></pre>
-    </li>
     <li>
         <h3>Views + services</h3>
-        <p>Логика — в <code>my_app/services/</code>, views только валидируют и отвечают JSON:</p>
+        <p>Логика - в <code>my_app/services/</code>, views только проверки и ответа в виде JSON:</p>
         <pre><code># my_app/views.py
 from django.http import JsonResponse
 from django.shortcuts import render
 from django.views.decorators.http import require_GET
+from core_editor.http import handle_errors, json_body
 from .services.tree import get_my_tree
 
 @require_GET
@@ -61,33 +58,54 @@ def index(request):
         "my_tree": get_my_tree(),
     })
 
+@handle_errors
 @require_GET
 def tree_api(request):
     return JsonResponse({"success": True, "tree": get_my_tree()})</code></pre>
     </li>
     <li>
-        <h3>Шаблоны и статика — в неймспейсе приложения</h3>
+        <h3>В корень приложения добавьте папки <code>templates</code>, <code>static/js</code>, <code>static/css</code>, <code>static/img</code> </h3>
         <pre><code>my_app/
 ├── templates/my_app/
 │   └── index.html
 └── static/my_app/
     ├── css/my_app.css
     └── js/my_app.js</code></pre>
-        {% verbatim %}
+        {% verbatim %}</li>
+        <li> Создайте файл templates/my_app.html
         <pre><code>{% extends "main/layout.html" %}
 {% load static %}
 
+{% block extra_css %}
+    &lt;link rel="stylesheet" href="{% static 'my_app/css/my_app.css' %}"&gt;
+{% endblock %}
+
 {% block body %}
-    {% include 'main/panel_header.html' with title="Содержание" title_id="sidebar-title" dynamic_id="sidebar-dynamic" %}
-    {% include 'main/panel_header.html' with title="Начало работы" title_id="my-panel-title" dynamic_id="my-panel-dynamic" %}
+&lt;div class="panels"&gt;
+    &lt;div class="panel sidebar-panel"&gt;
+        {% include 'main/panel_header.html' with title="Содержание" title_id="sidebar-title" dynamic_id="sidebar-dynamic" %}
+        &lt;div id="tab-devices" class="tree-panel active"&gt;&lt;/div&gt;
+    &lt;/div&gt;
+
+    &lt;div class="panel main-panel"&gt;
+        {% include 'main/panel_header.html' with title="Начало работы" title_id="device-config-form-title" dynamic_id="main-panel-dynamic" %}
+        &lt;div class="main-panel-content"&gt;
+            &lt;div id="welcomeMessage" class="welcome-message"&gt;Выберите элемент слева.&lt;/div&gt;
+        &lt;/div&gt;
+    &lt;/div&gt;
+&lt;/div&gt;
 {% endblock %}
 
 {% block extra_js %}
+    &lt;script id="my-urls" type="application/json"&gt;
+    {
+        "tree": "{% url 'my_app:tree' %}"
+    }
+    &lt;/script&gt;
     {{ my_tree|json_script:"my-tree-data" }}
-    &lt;script src="{% static 'my_app/js/my_app.js' %}" defer&gt;&lt;/script&gt;
-{% endblock %}</code></pre>
-        {% endverbatim %}
-    </li>
+    &lt;script src="{% static 'my_app/js/my_app.js' %}"&gt;&lt;/script&gt;
+{% endblock %}{% endverbatim %}</code></pre>
+      </li>
     <li>
         <h3>Миграции и навигация</h3>
         <pre><code>python manage.py makemigrations my_app
@@ -99,19 +117,8 @@ python manage.py migrate</code></pre>
 </ol>
 
 <div class="gb-warn">
-    <strong>Не импортируйте модели во views напрямую.</strong> Конвенция проекта — доступ к
-    данным только через слой <code>services</code>, ошибки домена — через
+    <strong>Не импортируйте модели во views напрямую.</strong> Доступ к
+    данным только через слой <code>services</code>, ошибки домена - через
     <code>NotFoundError</code> / <code>ValidationError</code>.
 </div>
 
-<h2>Чек-лист перед коммитом</h2>
-<ul>
-    <li>Приложение в <code>INSTALLED_APPS</code>, есть <code>app_name</code>.</li>
-    <li>Шаблоны и статика лежат в неймспейсе <code>my_app/</code>.</li>
-    <li>API отвечают <code>{"success": …}</code>, ошибки — 400/404 с <code>error</code>.</li>
-    <li>Дерево совместимо с <code>createTree</code> (branch/leaf/lazy_branch).</li>
-    <li>Заголовок панели обновляется при выборе листа.</li>
-    <li>Добавлена статья: запись в <code>guidebook/services/tree.py</code> + HTML в <code>articles/</code>.</li>
-</ul>
-
-<p>Смежная статья: <button type="button" class="gb-inline-link" data-article="for_developers/structure">Структура проекта →</button></p>

@@ -37,5 +37,4 @@ def article_api(request):
 
 @require_GET
 def tree_api(request):
-    """Оглавление справки."""
     return JsonResponse({"success": True, "tree": get_guidebook_tree()})

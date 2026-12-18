@@ -27,9 +27,17 @@
                 Здесь будет отображаться форма для редактирования конфигурации выбранного прибора.
                 Выберите прибор из списка слева для начала работы.
             </div>
-             <div class="device-config-form" id="deviceForm" style="display: none;">
+            <div class="device-config-form" id="deviceForm" style="display: none;">
                 <form>
-                    <div id="cm-form-fields"></div>
+                    <details open class="form-section">
+                        <summary class="form-section-header">
+                            <span>Общие</span>
+                        </summary>
+                        <div class="form-section-body">
+                            <div id="cm-form-fields"></div>
+                        </div>
+                    </details>
+                    <div id="cm-tables-container"></div>
                 </form>
             </div>
         </div>
@@ -39,16 +47,17 @@
 
 {% block extra_js %}
     {{ tree_root|json_script:"tree-root" }}
-    {{ form_fields|json_script:"form-fields" }}
-    {{ configs_data|json_script:"configs-data" }}
-    {{ available_devices|json_script:"available-devices" }}
-    
-<script id="cm-urls" type="application/json">
-{
-    "create_config": "{% url 'configuration_manager:create_config' %}",
-    "edit_config":   "{% url 'configuration_manager:edit_config' %}",
-    "delete_config": "{% url 'configuration_manager:delete_config' %}"
-}
-</script>
-    <script src="{% static 'configuration_manager/js/configuration_manager.js' %}"></script>
+    {{ initial|json_script:"cm-initial" }}
+
+    <script id="cm-urls" type="application/json">
+    {
+        "get_config":    "{% url 'configuration_manager:get_config' %}",
+        "get_schema":    "{% url 'configuration_manager:get_schema' %}",
+        "create_config": "{% url 'configuration_manager:create_config' %}",
+        "save_config":   "{% url 'configuration_manager:save_config' %}",
+        "delete_config": "{% url 'configuration_manager:delete_config' %}",
+        "open_config":   "{% url 'configuration_manager:open_config' config_id=0 %}"
+    }
+    </script>
+    <script src="{% static 'configuration_manager/js/configuration_manager.js' %}?v=4"></script>
 {% endblock %}

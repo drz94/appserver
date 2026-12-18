@@ -26,3 +26,24 @@ class DeviceCalculationConfig(models.Model):
 
     def __str__(self):
         return f"{self.device_template.designation} - {self.name}"
+        
+class DeviceSspConfig(models.Model):
+    """Общий формат пакета технологического режима (SSP) для типа прибора."""
+    device_template = models.OneToOneField(
+        'passport_manager.DeviceTemplate',
+        on_delete=models.CASCADE,
+        related_name='ssp_config',
+        verbose_name="Тип прибора",
+    )
+    packet = models.JSONField(
+        "Адреса SSP",
+        default=list,
+        blank=True,
+    )
+
+    class Meta:
+        verbose_name = "Конфигурация SSP прибора"
+        verbose_name_plural = "Конфигурации SSP приборов"
+
+    def __str__(self):
+        return f"SSP: {self.device_template.designation}"

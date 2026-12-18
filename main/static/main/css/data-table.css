@@ -7,13 +7,18 @@
     margin-bottom: 16px;
 }
 
-/* --- Каркас таблицы --- */
+/* --- Каркас ---
+   overflow: hidden вместе с border-radius: фоны ячеек, select'ов и
+   hover-оверлеев обрезаются по скруглению, угол не становится квадратным.
+   Собственная тень таблицы при этом не обрезается. */
 .data-table {
+    --table-corner: calc(var(--item-radius) - 1px);
     width: 100%;
     border-collapse: separate;
     border-spacing: 0;
     background-color: transparent;
     border-radius: var(--item-radius);
+    overflow: hidden;
     box-shadow: var(--common-shadow);
     font-size: var(--font-size-common);
     position: relative;
@@ -34,17 +39,17 @@
 }
 
 .data-table thead th:first-child {
-    border-top-left-radius: calc(var(--item-radius) - 1px);
+    border-top-left-radius: var(--table-corner);
     text-align: center;
     padding: 10px 4px;
 }
 
 .data-table thead th:last-child {
-    border-top-right-radius: calc(var(--item-radius) - 1px);
+    border-top-right-radius: var(--table-corner);
     border-right: none;
 }
 
-/* --- Ячейки (по умолчанию всё выравнивается по левому краю) --- */
+/* --- Ячейки --- */
 .data-table tbody td {
     background-color: var(--input-active);
     color: var(--primary-color);
@@ -63,23 +68,23 @@
     border-right: none;
 }
 
-/* Скругления нижних углов таблицы */
+/* Нижние углы: радиус на самой ячейке — его наследуют и содержимое,
+   и hover-оверлей (border-radius: inherit ниже). */
 .data-table tbody tr:last-child td {
     border-bottom: none;
 }
+
 .data-table tbody tr:last-child td:first-child {
-    border-bottom-left-radius: calc(var(--item-radius) - 1px);
+    border-bottom-left-radius: var(--table-corner);
 }
+
 .data-table tbody tr:last-child td:last-child {
-    border-bottom-right-radius: calc(var(--item-radius) - 1px);
+    border-bottom-right-radius: var(--table-corner);
 }
-.data-table tbody tr:last-child td:last-child,
-.data-table tbody tr:last-child td:last-child > select,
-.data-table tbody tr:last-child td:last-child > input,
-.data-table tbody tr:last-child td:last-child > textarea {
-    border-bottom-right-radius: calc(var(--item-radius) - 1px);
-}
-/* --- Единый стиль для ВСЕХ элементов внутри ячеек (текст, инпуты, селекты, ссылки) --- */
+
+/* --- Единый стиль содержимого ячеек ---
+   border-radius: inherit — дети угловых ячеек автоматически получают
+   её скругление, отдельные правила для select/input/textarea не нужны. */
 .data-table td > span:not(.int-stepper),
 .data-table td input:not(.int-stepper__value),
 .data-table td select,
@@ -90,7 +95,7 @@
     padding: 9px 12px;
     margin: 0;
     border: none;
-    border-radius: 0;
+    border-radius: inherit;
     background: transparent;
     color: var(--primary-color);
     font-family: inherit;
@@ -102,7 +107,6 @@
     align-items: center;
 }
 
-/* Textarea оставляем блочным для корректного авторасширения по высоте */
 .data-table td textarea {
     display: block;
     resize: none;
@@ -119,7 +123,6 @@
     background-color: var(--input-active);
 }
 
-/* Ссылки перехода к связанным объектам */
 .data-table td a.table-item-link {
     text-decoration: underline;
     text-decoration-color: var(--primary-color);
@@ -131,7 +134,6 @@
     color: #fff;
 }
 
-/* Убираем рамки при фокусе */
 .data-table td input:focus,
 .data-table td select:focus,
 .data-table td textarea:focus {
@@ -140,7 +142,7 @@
     background: transparent;
 }
 
-/* --- Центрирование только первого столбца и его содержимого --- */
+/* --- Центрирование первого столбца --- */
 .data-table td.col-first {
     text-align: center;
 }
@@ -159,11 +161,47 @@
     height: 40px;
 }
 
+/* ==========================================================================
+   ПОДСВЕТКА ГРАНЕЙ СТРОКИ (hover / focus-within)
 
+   Один ::after на ячейку; какие грани рисовать — решают три переменные.
+   Нулевые inset-тени невидимы, поэтому середина строки ничего не рисует.
+   border-radius: inherit повторяет скругление угловой ячейки.
+   ========================================================================== */
+
+.data-table tbody tr:hover        { --row-edge-color: #ffffff; }
+.data-table tbody tr:focus-within { --row-edge-color: var(--primary-color); }
+
+.data-table tbody tr:hover td:first-child,
+.data-table tbody tr:focus-within td:first-child { --edge-l: 4px; }
+
+.data-table tbody tr:hover td:last-child,
+.data-table tbody tr:focus-within td:last-child { --edge-r: 4px; }
+
+.data-table tbody tr:last-child:hover td,
+.data-table tbody tr:last-child:focus-within td { --edge-b: 4px; }
+
+.data-table tbody tr:hover td::after,
+.data-table tbody tr:focus-within td::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    z-index: 9;
+    box-shadow:
+        inset var(--edge-l, 0px) 0 0 var(--row-edge-color),
+        inset calc(0px - var(--edge-r, 0px)) 0 0 var(--row-edge-color),
+        inset 0 calc(0px - var(--edge-b, 0px)) 0 var(--row-edge-color);
+}
+
+/* ==========================================================================
+   КНОПКИ ДЕЙСТВИЙ И СТАТУС СТРОКИ
+   ========================================================================== */
 
 .row-actions-btn {
-    width: 18px;
-    height: 18px;
+    width: 15px;
+    height: 15px;
     font-size: 14px;
     padding: 0;
     line-height: 1;
@@ -182,81 +220,17 @@
 .data-table--completable tbody tr.row-clickable {
     cursor: pointer;
 }
+
 .data-table--completable td :disabled {
     pointer-events: none;
 }
 
-
-.data-table tbody tr:hover {
-    --row-edge-color: #ffffff;
-}
-
-.data-table tbody tr:focus-within {
-    --row-edge-color: var(--primary-color);
-}
-
-/* Левый край (растягивается до края таблицы через --row-left при rowSpan) */
-.data-table tbody tr:hover td:first-child::before,
-.data-table tbody tr:focus-within td:first-child::before {
-    content: "";
-    position: absolute;
-    top: 0;
-    left: var(--row-left, 0px);
-    right: 0;
-    height: var(--row-h, 100%);
-    box-shadow: inset 4px 0 0 var(--row-edge-color);
-    pointer-events: none;
-    z-index: 9;
-}
-
-/* Правый край */
-.data-table tbody tr:hover td:last-child::after,
-.data-table tbody tr:focus-within td:last-child::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    box-shadow: inset -4px 0 0 var(--row-edge-color);
-    pointer-events: none;
-    z-index: 9;
-}
-
-/* Последняя строка: нижняя полоса для средних ячеек */
-.data-table tbody tr:last-child:hover td:not(:first-child):not(:last-child)::after,
-.data-table tbody tr:last-child:focus-within td:not(:first-child):not(:last-child)::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    box-shadow: inset 0 -4px 0 var(--row-edge-color);
-    pointer-events: none;
-    z-index: 9;
-}
-
-/* Последняя строка: нижний левый угол (включая область под объединённой колонкой) */
-.data-table tbody tr:last-child:hover td:first-child::before,
-.data-table tbody tr:last-child:focus-within td:first-child::before {
-    border-bottom-left-radius: calc(var(--item-radius) - 1px);
-    box-shadow:
-        inset 4px 0 0 var(--row-edge-color),
-        inset 0 -4px 0 var(--row-edge-color);
-}
-
-/* Последняя строка: нижний правый угол */
-.data-table tbody tr:last-child:hover td:last-child::after,
-.data-table tbody tr:last-child:focus-within td:last-child::after {
-    border-bottom-right-radius: calc(var(--item-radius) - 1px);
-    box-shadow:
-        inset -4px 0 0 var(--row-edge-color),
-        inset 0 -4px 0 var(--row-edge-color);
-}
-
-/* --- Единый контейнер правого нижнего угла строки ---
-   Кнопки действий, иконки состояния — что угодно.
-   Без модификатора — виден всегда; --hover — только при наведении на строку;
-   --hidden — скрыт (JS переключает классом). */
+/* Контейнер правого нижнего угла строки:
+   без модификатора — виден всегда; --hover — при наведении; --hidden — скрыт. */
 .table-row-right {
     position: absolute;
-    right: 3px;
-    bottom: 3px;
+    right: 5px;
+    bottom: 5px;
     display: flex;
     flex-direction: column;
     gap: 2px;
@@ -277,10 +251,7 @@
     display: none;
 }
 
-/* Иконка состояния выполнения (tick-one / tick-double).
-   SVG вставляется инлайн из файла (create-table.js, loadStatusIcon);
-   штрих в файле — currentColor, поэтому цвет задаём через color:
-   всегда accent темы, независимо от цветов внутри SVG */
+/* Иконка состояния (tick-one / tick-double), штрих — currentColor */
 .row-status-icon {
     width: 30px;
     height: 30px;
@@ -294,13 +265,11 @@
     display: block;
 }
 
-/* Подсказка «поставь меня»: двойная галочка на неотмеченной строке,
-   видна только при наведении (контейнер table-row-right--hover) */
 .row-status-icon--hint {
     color: #ffffff;
 }
 
-/* --- Заблокированные ячейки (режим просмотра и readonly-колонки) --- */
+/* --- Заблокированные ячейки --- */
 .data-table tbody td.cell-disabled {
     background-color: var(--input-disabled);
     color: var(--color-disabled-row-text);
@@ -315,7 +284,6 @@
     cursor: default;
 }
 
-/* Ссылки внутри заблокированных ячеек (вложения и переходы) остаются кликабельными */
 .data-table td.cell-disabled a.table-item-link {
     cursor: pointer;
 }
@@ -334,7 +302,7 @@
     font-size: var(--font-size-common);
 }
 
-/* --- Полное отключение анимаций внутри таблиц --- */
+/* --- Отключение анимаций и календарная кнопка --- */
 .data-table,
 .data-table tr,
 .data-table td,

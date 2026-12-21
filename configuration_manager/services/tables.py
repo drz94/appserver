@@ -4,15 +4,17 @@
   * standard_packet — внутри cfg.settings (уникален для конфигурации);
   * ssp_packet      — DeviceSspConfig.packet (общий для всех конфигураций прибора).
 core_editor.tables рассчитан на related-модели, поэтому здесь своя
-нормализация: дефолты, required, целые с min/max, проверка select-опций,
-простановка id и отбрасывание пустых строк.
+нормализация: дефолты, required, целые и числа с min/max, проверка
+select-опций, простановка id и отбрасывание пустых строк.
 
-Целочисленность задаётся колонкой valueType="integer" (виджет — text)
-или устаревшим type="int"; оба варианта дают int в JSON.
+Типы колонок: valueType="integer" | valueType="number" (виджет — text),
+либо устаревший type="int". Числа хранятся строкой в нормализованном виде
+('1E-4' остаётся '1E-4', '1,5' → '1.5').
 """
 from typing import Any, Dict, List
 
 from core_editor.exceptions import ValidationError
+from core_editor.utils import as_number_str
 
 from configuration_manager.models import DeviceSspConfig
 from configuration_manager.services import errors_messages as MSG
@@ -108,6 +110,10 @@ def _is_integer(col: Dict[str, Any]) -> bool:
     return col.get("type") == "int" or col.get("valueType") == "integer"
 
 
+def _is_number(col: Dict[str, Any]) -> bool:
+    return col.get("type") == "number" or col.get("valueType") == "number"
+
+
 def _to_int(value: Any, table: str, column: str, row_no: int) -> Any:
     if value is None or value == "":
         return None
@@ -138,6 +144,14 @@ def _clean_cell(col: Dict[str, Any], value: Any,
                 value = max(value, col["min"])
             if "max" in col:
                 value = min(value, col["max"])
+    elif _is_number(col):
+        if value is not None and value != "":
+            norm = as_number_str(value)
+            if norm is None:
+                raise ValidationError(MSG.bad_number(table, label, row_no))
+            value = norm
+        else:
+            value = ""
     elif col.get("type") == "select":
         if value is not None and value not in _option_keys(col):
             raise ValidationError(MSG.bad_option(table, label, row_no, value))

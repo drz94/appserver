@@ -20,16 +20,24 @@ def name_exists(name):
 
 
 def required_cell(table, column, row):
-    return f"{table}: строка {row}  заполните {column}"
+    return f"{table}: строка {row} — заполните {column}"
 
 
 def bad_int(table, column, row):
-    return f"{table}: строка {row} {column} должно быть целым числом"
+    return f"{table}: строка {row} — {column} должно быть целым числом"
+
+
+def bad_number(table, column, row):
+    return f"{table}: строка {row} — {column} должно быть числом (например, 1E-4)"
+
+
+def bad_number_item(title, index, value):
+    return f"{title}, элемент {index}: {value} не является числом (например, 1E-4)"
 
 
 def bad_option(table, column, row, value):
-    return f"{table}: строка {row}  недопустимое значение {value} в {column}"
+    return f"{table}: строка {row} — недопустимое значение {value} в {column}"
 
 
 def bad_option_value(title, value):
-    return f"{title}: недопустимое значение {value}"
+    return f"«{title}»: недопустимое значение {value}"

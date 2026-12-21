@@ -7,8 +7,8 @@ core extract_tables/save_tables здесь не применяются: стро
 (cfg.settings и DeviceSspConfig.packet), а не в related-моделях.
 
 Числовые колонки: type="text" (редактируемый инпут с placeholder) +
-valueType="integer" — приведение к int, min/max и required делает сервер.
-width обязателен: таблица рендерится с table-layout: fixed.
+valueType="integer" | valueType="number" — приведение, min/max и required
+делает сервер. width обязателен: таблица рендерится с table-layout: fixed.
 """
 from configuration_manager.constants import (
     CHANNEL_OPTIONS,
@@ -45,7 +45,8 @@ def configuration_tables_schema() -> list:
                 },
                 {
                     "key": "scale_factor", "title": "Масштабный коэфф.", "width": "20%",
-                    "type": "text", "placeholder": "1.0",
+                    "type": "text", "valueType": "number",
+                    "placeholder": "1.0",
                 },
             ],
         },
@@ -78,13 +79,3 @@ def configuration_tables_schema() -> list:
     ]
 
 
-def get_configuration_table_schemas() -> dict:
-    """Совместимость со старыми потребителями: словарь схем по ключу таблицы."""
-    return {
-        spec["key"]: {
-            "title": spec["title"],
-            "columns": spec["columns"],
-            "ui": spec.get("ui", {}),
-        }
-        for spec in configuration_tables_schema()
-    }

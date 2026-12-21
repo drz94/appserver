@@ -9,6 +9,7 @@ core_editor.schema.apply_fields здесь свой apply_settings: он при�
 from typing import Any, Dict, List
 
 from core_editor.exceptions import ValidationError
+from core_editor.utils import as_number_str, clean_str
 
 from configuration_manager.form_schema import config_meta_fields
 from configuration_manager.models import DeviceCalculationConfig
@@ -87,6 +88,23 @@ def default_for(field: Dict[str, Any]) -> Any:
     return ""
 
 
+def _clean_array_items(field: Dict[str, Any], items: List[Any]) -> List[str]:
+    """Элементы dynamic_array → строки; valueType=number проверяет и
+    нормализует каждое непустое значение (пустое остаётся «»)."""
+    is_num = field.get("valueType") == "number"
+    title = field.get("title", field["key"])
+    out: List[str] = []
+    for idx, raw in enumerate(items, 1):
+        s = clean_str(raw)
+        if is_num and s:
+            norm = as_number_str(s)
+            if norm is None:
+                raise ValidationError(MSG.bad_number_item(title, idx, s))
+            s = norm
+        out.append(s)
+    return out
+
+
 def _fit_arrays(settings: Dict[str, Any],
                 fields: List[Dict[str, Any]]) -> Dict[str, Any]:
     """Длина массивов МК строго равна числу осей (controlled_by)."""
@@ -154,7 +172,7 @@ def apply_settings(cfg: Any, values: Dict[str, Any]) -> Dict[str, Any]:
         if ftype == "radio":
             value = _coerce_radio(field, value)
         elif ftype == "dynamic_array":
-            value = value if isinstance(value, list) else []
+            value = _clean_array_items(field, value if isinstance(value, list) else [])
         else:
             value = default_for(field) if value is None else str(value)
         result[key] = value

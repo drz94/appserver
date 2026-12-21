@@ -1,5 +1,8 @@
-
 import re
+
+# Число с необязательной экспонентой: 1E-4, -2,5, .5, +3.
+# Запятая заменяется на точку до проверки. inf/nan/подчёркивания не проходят.
+_NUMBER_RE = re.compile(r"^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$")
 
 
 def clean_str(value) -> str:
@@ -13,10 +16,33 @@ def as_int(value, default=None):
         return default
 
 
+def as_number(value, default=None):
+    """'1E-4', '1,5', '.5' → float. Мусор, inf/nan → default."""
+    s = clean_str(value).replace(",", ".")
+    if not _NUMBER_RE.match(s):
+        return default
+    try:
+        return float(s)
+    except ValueError:
+        return default
+
+
+def is_number(value) -> bool:
+    """Проверка «строка является числом» без исключений."""
+    return as_number(value) is not None
+
+
+def as_number_str(value, default=None):
+    """Нормализованная строка числа для хранения: запятая → точка,
+    экспонента сохраняется ('1E-4' остаётся '1E-4'). Мусор → default."""
+    s = clean_str(value).replace(",", ".")
+    return s if _NUMBER_RE.match(s) else default
+
+
 def natural_sort_key(s):
     """'1','2','10','010' — список для сортировки строк/номеров."""
     return [int(t) if t.isdigit() else t.lower()
-            for t in re.split(r'([0-9]+)', clean_str(s))]
+            for t in re.split(r'(\d+)', clean_str(s))]
 
 
 def order_key(value):

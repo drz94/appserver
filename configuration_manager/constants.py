@@ -25,6 +25,7 @@ DATA_TYPES = [(key, label) for key, label in DATA_TYPES.items()]
 # Названия выходов
 # ============================================================
 OUTPUT_TYPES = {
+    "header":  "Заголовок",
     "rate":    "Угловая скорость",
     "angle":   "Угол",
     "temp":    "Температура",

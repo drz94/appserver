@@ -165,6 +165,10 @@ def save_instance(body: Dict[str, Any]) -> Dict[str, Any]:
         "panel_title": panel_title(obj, obj_type),
         "trees":       get_trees_data(),
         "tables":      updated_tables,
+        "values": {
+            "status_changed_at": obj.status_changed_at.strftime("%Y-%m-%d") if obj.status_changed_at else None,
+            "updated_at":        obj.updated_at.strftime("%Y-%m-%d") if obj.updated_at else None,
+        },
     }
 
 def delete_instance(body: Dict[str, Any]) -> Dict[str, Any]:

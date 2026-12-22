@@ -14,8 +14,6 @@
     border: var(--common-border);
     border-radius: var(--btn-radius, 8px);
     background: var(--input-disabled);
-    color: var(--primary-color); /* Sets stroke="currentColor" for inline SVGs */
-
     display: none;
     align-items: center;
     justify-content: center;
@@ -35,7 +33,6 @@
 
 .to-top-btn:hover {
     border-color: var(--accent-color);
-    background: #fff;
     box-shadow: 0 5px 15px var(--accent-color);
 }
 

@@ -208,6 +208,11 @@ document.addEventListener("DOMContentLoaded", function () {
             `?open=${type}:${tplId}:${data.year}&sort=${sortBy}`
         );
 
+        // Запоминаем состояние для возврата с любой внутренней страницы
+        // (Журнал приборов, редакторы, настройки), а не только после клика по карточке
+        try {
+            sessionStorage.setItem(STORAGE_KEY, `${type}:${tplId}:${data.year}:${sortBy}`);
+        } catch (err) { /* приватный режим / переполнение — не критично */ }
 
         return true;
     }

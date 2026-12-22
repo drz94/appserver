@@ -18,33 +18,34 @@ from configuration_manager.constants import (
 
 
 def configuration_tables_schema() -> list:
+    w = [20, 10, 10, 20, 40]
     return [
         {
             "key": "ssp_packet",
             "title": "Технологический режим (SSP)",
             "ui": {
-                "emptyText": "Введите первый адрес",
+                "emptyText": "Добавить адрес",
             },
             "columns": [
                 {
-                    "key": "output_type", "title": "Название", "width": "26%",
+                    "key": "ssp_name", "title": "Название", "width": f"{w[0]}%",
                     "type": "select", "options": OUTPUT_TYPE_OPTIONS, "required": True,
                 },
                 {
-                    "key": "channel", "title": "Канал", "width": "14%",
+                    "key": "ssp_channel", "title": "Канал", "width": f"{w[1]}%",
                     "type": "select", "options": CHANNEL_OPTIONS, "default": "none",
                 },
                 {
-                    "key": "address", "title": "Адрес", "width": "14%",
+                    "key": "ssp_address", "title": "Адрес", "width": f"{w[2]}%",
                     "type": "text", "valueType": "integer", "inputmode": "numeric",
                     "placeholder": "1", "required": True,
                 },
                 {
-                    "key": "data_type", "title": "Тип данных", "width": "26%",
+                    "key": "ssp_data_type", "title": "Тип данных", "width": f"{w[3]}%",
                     "type": "select", "options": DATA_TYPE_OPTIONS, "default": "int",
                 },
                 {
-                    "key": "scale_factor", "title": "Масштабный коэфф.", "width": "20%",
+                    "key": "ssp_scale_factor", "title": "Масштабный коэфф.", "width": f"{w[4]}%",
                     "type": "text", "valueType": "number",
                     "placeholder": "1.0",
                 },
@@ -54,25 +55,29 @@ def configuration_tables_schema() -> list:
             "key": "standard_packet",
             "title": "Штатный режим",
             "ui": {
-                "emptyText": "Введите название выхода",
+                "emptyText": "Добавить",
             },
             "columns": [
                 {
-                    "key": "output_type", "title": "Название", "width": "30%",
+                    "key": "packet_name", "title": "Название", "width": f"{w[0]}%",
                     "type": "select", "options": OUTPUT_TYPE_OPTIONS, "required": True,
                 },
                 {
-                    "key": "channel", "title": "Канал", "width": "18%",
+                    "key": "packet_channel", "title": "Канал", "width": f"{w[1]}%",
                     "type": "select", "options": CHANNEL_OPTIONS, "default": "none",
                 },
                 {
-                    "key": "data_type", "title": "Тип данных", "width": "30%",
+                    "key": "packet_data_type", "title": "Тип данных", "width": f"{w[2]}%",
                     "type": "select", "options": DATA_TYPE_OPTIONS, "default": "int",
                 },
                 {
-                    "key": "significant_bits", "title": "Значимых бит", "width": "22%",
+                    "key": "packet_significant_bits", "title": "Значимых бит", "width": f"{w[3]}%",
                     "type": "text", "valueType": "integer", "inputmode": "numeric",
                     "placeholder": "32", "min": 1, "max": 64, "default": 32,
+                },
+                {
+                    "key": "packet_default", "title": "Значение", "width": f"{w[4]}%",
+                    "type": "text", "default": "",
                 },
             ],
         },

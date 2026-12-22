@@ -47,6 +47,16 @@ GUIDEBOOK_SECTIONS: List[Dict[str, Any]] = [
                 "title": "Добавление нового приложения",
                 "template": "guidebook/articles/for_developers/creating_an_app.html",
             },
+            {
+                "id": "for_developers/structure_app",
+                "title": "Структура приложения",
+                "template": "guidebook/articles/for_developers/structure_app.html",
+            },
+            {
+                "id": "for_developers/add_table_on_panel",
+                "title": "Добавить таблицу в приложение",
+                "template": "guidebook/articles/for_developers/add_table_on_panel.html",
+            },
         ],
     },
 ]

@@ -13,6 +13,7 @@ from production.services.relations import (
 from production.services.sources import get_sources
 from production.table_schema import production_tables_schema
 from production.services.ui import panel_title
+from django.db.models import Max
 
 def get_instance_details(device_id: Any = None, component_id: Any = None) -> Dict[str, Any]:
     if device_id:
@@ -41,6 +42,12 @@ def get_instance_details(device_id: Any = None, component_id: Any = None) -> Dic
     ])
     values = extract_values(fields, obj, related_obj=tpl, related_target="template")
     values["template_id"] = obj.template_id   # нужно клиенту для revealInTree
+    values["last_operation_date"] = None
+    if passport:
+        agg = passport.rows.aggregate(exec_max=Max("executor_date"), btk_max=Max("btk_date"))
+        dates = [d for d in (agg["exec_max"], agg["btk_max"]) if d]
+        if dates:
+            values["last_operation_date"] = max(dates).isoformat()
 
     tables_spec = production_tables_schema(obj_type)
     table_schemas = {

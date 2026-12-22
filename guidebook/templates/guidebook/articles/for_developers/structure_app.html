@@ -1,0 +1,95 @@
+<article class="gb-article" id="passport-manager-structure">
+  <div class="gb-article-body">
+
+    <h2>Содержимое</h2>
+    <div class="gb-note">
+      <strong>Примечание:</strong> Символом "*" отмечены создаваемые пользователем  файлы
+    </div>
+<pre><code>my_app/
+├── migrations/                  # история правок БД
+├── services/                    # *логика для разделения views от models
+│   ├── attachments.py           # работа с сетевыми папками
+│   ├── card.py                  # *сборка карточки элемента одним JSON для js
+│   ├── crud.py                  # create / save / delete элемента БД при нажатии кнопки
+│   ├── errors_messages.py       # тексты ошибок
+│   ├── factory.py               # создание/клонирование элементов models
+│   ├── fields.py                # заполнение элементов страницы
+│   ├── relations.py             # для приложений, в которых нужно описать отношения между элементами БД
+│   ├── sources.py               # справочники для выпадающих списков
+│   ├── tables.py                # чтение таблиц страницы и работа со строками
+│   ├── tree.py                  # деревья-списки для панели слева
+│   └── ui.py                    # формирование текста в ui элементах
+├── static/my_app/               # css/js/img - весь фронтенд
+├── templates/my_app/            # my_app_home.html - главная страница приложения
+├── admin.py                     # для работы с БД в /admin/
+├── apps.py                      # AppConfig; ready() если нужны сигналы
+├── constants.py                 # *словари констант
+├── form_schema.py               # *формирование полей на странице
+├── models.py                    # модели для БД
+├── signals.py                   # *сигналы для /admin/
+├── table_schema.py              # *формирование таблиц на странице
+├── tests.py                     #
+├── urls.py                      # *маршруты, app_name='my_app'
+└── views.py                     # тонкий HTTP-слой</code></pre>
+
+    <h2>Что делать если нужно</h2>
+
+<table class="gb-table">
+    <thead>
+        <tr>
+            <th>Задача</th>
+            <th>Что править</th>
+        </tr>
+    </thead>
+    <tbody>
+        <tr>
+            <td>Поменять подпись поля</td>
+            <td><code>models.py</code> → <code>verbose_name</code> (не схему!)</td>
+        </tr>
+        <tr>
+            <td>Добавить пункт в список</td>
+            <td><code>constants.py</code> (+ <code>sources.py</code>, если справочник из БД)</td>
+        </tr>
+        <tr>
+            <td>Новое поле во вкладке "Общие"</td>
+            <td><code>form_schema.py</code> + модель</td>
+        </tr>
+        <tr>
+            <td>Добавить новую колонку в таблице</td>
+            <td><code>table_schema.py</code> + модель</td>
+        </tr>
+        <tr>
+            <td>Изменить поведение при сохранении</td>
+            <td><code>services/crud.py</code></td>
+        </tr>
+        <tr>
+            <td>Изменить работу с элементами models при сохранении</td>
+            <td><code>services/factory.py</code> </td>
+        </tr>
+        <tr>
+            <td>Изменить текст ошибки</td>
+            <td><code>services/errors_messages.py</code></td>
+        </tr>
+        <tr>
+            <td>Изменить заголовок панели</td>
+            <td><code>services/ui.py</code></td>
+        </tr>
+        <tr>
+            <td>Добавить сетевую папку</td>
+            <td><code>appserver/settings.py</code> - <code>ALLOWED_ROOTS</code></td>
+        </tr>
+        <tr>
+            <td>Добавить новый URL</td>
+            <td><code>urls.py</code> + <code>views.py</code></td>
+        </tr>
+        <tr>
+            <td>Добавить новую таблицу</td>
+            <td><code>table_schema.py</code> -> <code>services/tables.py</code> -> <code>static/.../js</code></td>
+        </tr>
+    </tbody>
+</table>
+
+    <div class="form-divider"></div>
+
+  </div>
+</article>

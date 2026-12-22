@@ -9,7 +9,7 @@ document.addEventListener("DOMContentLoaded", function () {
         nextLabel:    "Следующая",
         loadingText:  "Загрузка…",
         errorTitle:   "Не удалось загрузить статью",
-        errorText:    "Проверьте, что маршрут guidebook:article подключён.",
+        errorText:    "",
         retryLabel:   "Повторить",
     };
 

@@ -14,13 +14,13 @@ document.addEventListener('DOMContentLoaded', function () {
         statusInstalled:        'Установлен',
         duplicateTitle:         'Проверьте таблицу связей',
         duplicateMessage: (label, statusLabel) =>
-            `Дублирование «${label}» со статусом «${statusLabel}»`,
+            `Дублирование ${label} со статусом ${statusLabel}`,
         alertSaved:             'Сохранено успешно!',
         alertSavedTitle:        'Готово',
         deleteTitle:            'Удаление изделия',
         deleteBtn:              'Удалить',
         cancelBtn:              'Отмена',
-        deleteMessage: (title) => `Удалить «${title}»? Это действие нельзя отменить.`,
+        deleteMessage: (title) => `Удалить ${title}? Это действие нельзя отменить.`,
         fileNotFoundTitle:      'Файл не найден',
         createTitleDevice:      'Новый прибор',
         createTitleComponent:   'Новый компонент',
@@ -29,9 +29,9 @@ document.addEventListener('DOMContentLoaded', function () {
         completionBtn:          'Подтвердить',
         rowHint:                'Нажмите, чтобы отметить выполнение',
         tickOneTitle:           'Выполнено: Исполнитель',
-        tickDoubleTitle:        'Выполнено: Исполнитель и БТК',
+        tickDoubleTitle:        'Выполнено: Исп. и БТК',
         progressText: (execDone, btkDone, total) =>
-            `Исполнитель: ${execDone}/${total} · БТК: ${btkDone}/${total}`,
+            `Исп.: ${execDone}/${total} · БТК: ${btkDone}/${total}`,
     };
 
     // =======================================================================
@@ -321,7 +321,7 @@ document.addEventListener('DOMContentLoaded', function () {
         );
 
         if (result.tables) payload.tables = result.tables;
-
+        if (result.values) Object.assign(payload.values, result.values);
         baseTitle = result.panel_title || baseTitle;
 
         bucket(currentType)[currentId] = {
@@ -388,7 +388,6 @@ document.addEventListener('DOMContentLoaded', function () {
             values:       payload.values,
             sources:      payload.sources,
             isEditMode:   actionsCtrl.isEditMode,
-            pairedFields: { created_at: 'updated_at' },
         });
     }
 
@@ -471,10 +470,20 @@ document.addEventListener('DOMContentLoaded', function () {
 
         row.completion = result.completion;
 
-        // Локальный кеш тоже обновляем — при возврате к изделию отметки на месте
-        const cached = bucket(currentType)[currentId];
-        if (cached) cached.tables = cloneTables(payload.tables);
+        // Пересчитываем «Дата последней операции» локально, без запроса к серверу
+        const dates = (payload.tables.passport || [])
+            .flatMap(r => [r.completion?.executor_date, r.completion?.btk_date])
+            .filter(Boolean);
+        payload.values.last_operation_date = dates.length ? dates.sort().at(-1) : null;
 
+        // Локальный кеш тоже обновляем — при возврате к изделию отметки и дата на месте
+        const cached = bucket(currentType)[currentId];
+        if (cached) {
+            cached.tables = cloneTables(payload.tables);
+            cached.values = { ...payload.values };
+        }
+
+        renderMetaFields();
         // Перерисовываем таблицы: обновятся и угловые отметки, и счётчик
         renderDynamicTables();
     }

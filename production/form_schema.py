@@ -38,8 +38,11 @@ def device_instance_fields() -> List[Dict[str, Any]]:
         {"key": "serial_number", "title": "Зав. №", "type": "text", "target": "self", "required": True,
          "placeholder": "26001-26020, 260030"},
         {"key": "status", "title": "Статус", "type": "enum", "target": "self", "source": "DEVICE_STATUS_CHOICES"},
-        {"key": "created_at", "title": "Дата создания", "type": "date", "target": "self"},
-        {"key": "updated_at", "title": "Последнее изменение", "type": "date", "target": "self", "readonly": True},
+        {"key": "created_at", "title": "Прибор создан", "type": "date", "target": "self", "readonly": True},
+        {"key": "status_changed_at", "title": "Статус изменён", "type": "date", "target": "self",
+         "readonly": True},
+        {"key": "last_operation_date", "title": "Дата последней операции", "type": "date", "target": None,
+         "readonly": True},
     ]
 
 
@@ -78,6 +81,9 @@ def component_instance_fields() -> List[Dict[str, Any]]:
         {"key": "serial_number", "title": "Зав. №", "type": "text", "target": "self", "required": True,
          "placeholder": "26001-26020, 260030"},
         {"key": "status", "title": "Статус", "type": "enum", "target": "self", "source": "DEVICE_STATUS_CHOICES"},
-        {"key": "created_at", "title": "Дата создания", "type": "date", "target": "self"},
-        {"key": "updated_at", "title": "Последнее изменение", "type": "date", "target": "self", "readonly": True},
+        {"key": "created_at", "title": "Компонент создан", "type": "date", "target": "self", "readonly": True},
+        {"key": "status_changed_at", "title": "Статус изменён", "type": "date", "target": "self",
+         "readonly": True},
+        {"key": "last_operation_date", "title": "Дата последней операции", "type": "date", "target": None,
+         "readonly": True},
     ]

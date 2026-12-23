@@ -126,9 +126,10 @@ class PassportInline(admin.StackedInline):
 
 @admin.register(ComponentInstance)
 class ComponentInstanceAdmin(admin.ModelAdmin):
-    list_display = ("template", "serial_number", "status", "passport_progress", "created_at")
+    list_display = ("template", "serial_number", "status", "passport_progress")
     list_filter = ("status", "template__category")
     search_fields = ("serial_number", "template__short_name", "template__designation")
+
 
     def get_inlines(self, request, obj):
         if obj is None:
@@ -143,7 +144,7 @@ class ComponentInstanceAdmin(admin.ModelAdmin):
 
 @admin.register(DeviceInstance)
 class DeviceInstanceAdmin(admin.ModelAdmin):
-    list_display = ("template", "serial_number", "status", "passport_progress", "created_at")
+    list_display = ("template", "serial_number", "status", "passport_progress")
     list_filter = ("status", "template__category")
     search_fields = ("serial_number", "template__short_name", "template__designation")
 

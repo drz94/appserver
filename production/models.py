@@ -24,7 +24,6 @@ def _track_status_change(obj):
 
 
 class ComponentInstance(models.Model):
-    """Реальная составная часть прибора."""
 
     template = models.ForeignKey(
         "passport_manager.ComponentTemplate",
@@ -38,8 +37,8 @@ class ComponentInstance(models.Model):
         choices=DEVICE_STATUS_CHOICES,
         default="in_progress",
     )
-    created_at = models.DateTimeField("Дата начала сборки", auto_now_add=True)
-    updated_at = models.DateTimeField("Дата последнего изменения", auto_now=True)
+    created_at = models.DateTimeField("Дата начала сборки", default=timezone.now)
+    updated_at = models.DateTimeField("Дата последнего изменения", default=timezone.now)
     status_changed_at = models.DateTimeField(
         "Дата изменения статуса", null=True, blank=True
     )
@@ -59,7 +58,6 @@ class ComponentInstance(models.Model):
 
 
 class DeviceInstance(models.Model):
-    """Реальный прибор, состоящий из компонентов."""
 
     template = models.ForeignKey(
         "passport_manager.DeviceTemplate",
@@ -68,13 +66,16 @@ class DeviceInstance(models.Model):
     )
     serial_number = models.CharField("Заводской номер", max_length=50)
     status = models.CharField(
-        "Текущий статус прибора",
+        "Статус прибора",
         max_length=20,
         choices=DEVICE_STATUS_CHOICES,
         default="in_progress",
     )
-    created_at = models.DateTimeField("Дата начала сборки", auto_now_add=True)
-    updated_at = models.DateTimeField("Дата последнего изменения", auto_now=True)
+    created_at = models.DateTimeField("Дата начала сборки", default=timezone.now)
+    updated_at = models.DateTimeField("Дата последнего изменения", default=timezone.now)
+    status_changed_at = models.DateTimeField(
+        "Дата изменения статуса", null=True, blank=True
+    )
     components = models.ManyToManyField(
         ComponentInstance,
         through="AssemblyHistory",
@@ -87,9 +88,7 @@ class DeviceInstance(models.Model):
         default=dict,
         blank=True,
     )
-    status_changed_at = models.DateTimeField(
-        "Дата изменения статуса", null=True, blank=True
-    )
+
 
     class Meta:
         verbose_name = "Производство: Прибор"
@@ -140,7 +139,7 @@ class Passport(models.Model):
 
     class Meta:
         verbose_name = "Паспорт"
-        verbose_name_plural = "Паспорта"
+        verbose_name_plural = "Паспорт"
 
     def __str__(self):
         return f"Паспорт для {self.owner}"
@@ -159,7 +158,6 @@ class Passport(models.Model):
 
 
 class PassportRow(models.Model):
-    """Рабочая строка паспорта с отметками исполнителя и БТК."""
 
     passport = models.ForeignKey(
         Passport,

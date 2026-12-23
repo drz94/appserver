@@ -3,12 +3,23 @@ document.addEventListener("DOMContentLoaded", function () {
     // 0. Все видимые строки — здесь.
     // =======================================================================
     const UI_STRINGS = {
-        initialTitle:    "Начало работы",
-        alertErrorTitle: "Ошибка",
-        emptyCards:      "Экземпляров нет",
-        yearUnknown:     "Год не указан",
-        allStatuses:     "Все",
-        totalTitle:      'Всего',
+        initialTitle:      "Начало работы",
+        alertErrorTitle:   "Ошибка",
+        emptyCards:        "Приборы не созданы",
+        yearUnknown:       "Год не указан",
+        allStatuses:       "Все",
+        totalTitle:        'Всего',
+        cardProgress:      (p) => `<b>Выполнено операций:</b> ${p}`,
+        cardLastOp:        (op) => `<b>Последняя операция:</b> ${op}`,
+        cardExecutor:      (name) => `<b>Исполнитель:</b> ${name}`,
+        cardNextOp:        (op) => `<b>Следующая операция:</b> ${op}`,
+        cardCreated:       (date, days) => `<b>Создан:</b> ${date} · ${days} д.`,
+        cardDaysOp:        (days) => `<b>C последней операции:</b> ${days} д.`,
+        cardDaysStatus:    (days) => `<b>C изменения статуса:</b> ${days} д.`,
+        statusChangedAt:   (date) => `<b>Статус изменён:</b> ${date}`,
+        cardNoOps:         'Ни одной выполненной операции',
+        cardDaysProdTitle:       (days) => `Дней на производстве: ${days}`,
+        cardDaysProdStoredTitle: (days) => `Дней на производстве (до «Сдан»): ${days}`,
         panelTitle: (typeTitle, year, s, choices) => {
             const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({
                 '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -16,15 +27,16 @@ document.addEventListener("DOMContentLoaded", function () {
             const badges = (choices || []).map(({ key, label }) => {
                 const n = s[key] || 0;
                 return `<span class="stat-badge stat-${key}${n ? '' : ' is-zero'}"`
-                     + ` title="${esc(label)}">${n}</span>`;
+                    + ` title="${esc(label)}">${n}</span>`;
             }).join('');
             return `${esc(typeTitle)} <span class="stats-badges">`
-                 + `<span class="stat-badge stat-total" title="${UI_STRINGS.totalTitle}">${s.total || 0}</span>`
-                 + `<span class="stats-divider"></span>`
-                 + badges
-                 + `</span>`;
+                + `<span class="stat-badge stat-total" title="${UI_STRINGS.totalTitle}">${s.total || 0}</span>`
+                + `<span class="stats-divider"></span>`
+                + badges
+                + `</span>`;
         },
     };
+
     const STORAGE_KEY = "main.return_open";
     const panelTitle = new PanelTitleManager(
         "main-panel-dynamic",
@@ -52,9 +64,10 @@ document.addEventListener("DOMContentLoaded", function () {
         hidden: true,
         items: [
             { value: "serial", label: "По зав.№" },
-            { value: "date", label: "По дате изменения" },
+            { value: "date", label: "По дате изменения статуса" },
             { value: "progress", label: "По количеству выполненных шагов" },
-            { value: "operation", label: "По последней операции" },
+            { value: "days_production", label: "По дням на производстве" },
+            { value: "days_operation", label: "По дням с последней операции" },
         ],
         onChange: (value) => {
             currentSort = value;
@@ -178,7 +191,6 @@ document.addEventListener("DOMContentLoaded", function () {
         if (!data) return false;
 
         const yearLabel = data.year === "none" ? UI_STRINGS.yearUnknown : data.year;
-
         const titleEl = document.getElementById("device-config-form-title");
         if (titleEl) {
             titleEl.innerHTML = UI_STRINGS.panelTitle(
@@ -194,28 +206,30 @@ document.addEventListener("DOMContentLoaded", function () {
         fillStatusFilter(data);
         const statusFilterEl = document.getElementById("statusFilter");
         if (statusFilterEl) statusFilterEl.hidden = false;
-
         const sortEl = document.getElementById("cardSort");
         if (sortEl) {
             sortEl.hidden = false;
             sortEl.value = currentSort;
+            // старый ?sort=operation больше не существует — откатываемся
+            if (sortEl.value !== currentSort) {
+                currentSort = "serial";
+                sortEl.value = "serial";
+            }
         }
-
         applyCardFilters();
 
         history.replaceState(
             { type, id: rawId, sort: sortBy }, "",
             `?open=${type}:${tplId}:${data.year}&sort=${sortBy}`
         );
-
         // Запоминаем состояние для возврата с любой внутренней страницы
         // (Журнал приборов, редакторы, настройки), а не только после клика по карточке
         try {
             sessionStorage.setItem(STORAGE_KEY, `${type}:${tplId}:${data.year}:${sortBy}`);
         } catch (err) { /* приватный режим / переполнение — не критично */ }
-
         return true;
     }
+
     nodes.cardsWrap.addEventListener("click", (e) => {
         const card = e.target.closest(".instance-card");
         if (!card) return;
@@ -232,21 +246,35 @@ document.addEventListener("DOMContentLoaded", function () {
         if (!data.cards.length) {
             return `<div class="welcome-message">${esc(UI_STRINGS.emptyCards)}</div>`;
         }
-        return `<div class="instance-cards">` + data.cards.map((c) => `
+        return `<div class="instance-cards">` + data.cards.map((c) => {
+            // Сданный прибор: простой и последняя операция неактуальны —
+            // скрываем cardDaysOp, cardDaysStatus и cardLastOp
+            const isStored = c.status === 'stored';
+            const daysProdTitle = isStored
+                ? UI_STRINGS.cardDaysProdStoredTitle(c.days_in_production)
+                : UI_STRINGS.cardDaysProdTitle(c.days_in_production);
+            return `
             <a class="instance-card status-${esc(c.status)}" href="${esc(c.url)}"
                data-status="${esc(c.status)}" data-progress="${c.progress_ratio || 0}">
                 <div class="card-left">
                     <div class="card-type" title="${esc(data.type_title)}">${esc(data.type_title)}</div>
                     <div class="card-serial" title="${esc(c.serial_number)}">${esc(c.serial_number)}</div>
-                    ${c.progress ? `<div class="card-progress">Выполнено: ${esc(c.progress)}</div>` : ""}
+                    ${c.progress ? `<div class="card-progress">${UI_STRINGS.cardProgress(esc(c.progress))}</div>` : ""}
+                    ${c.next_operation ? `<div class="card-next" title="${esc(c.next_operation)}">${UI_STRINGS.cardNextOp(esc(c.next_operation))}</div>` : ""}
                 </div>
-                <div class="card-center"></div>
+                <div class="card-center">
+                    <div class="card-days" title="${esc(daysProdTitle)}">${UI_STRINGS.cardCreated(esc(c.created_at), c.days_in_production)}</div>
+                    ${!isStored ? `<div class="card-days">${c.days_since_operation != null ? UI_STRINGS.cardDaysOp(c.days_since_operation) : esc(UI_STRINGS.cardNoOps)}</div>` : ""}
+                    ${!isStored ? `<div class="card-days">${UI_STRINGS.cardDaysStatus(c.days_since_status)}</div>` : ""}
+                    ${c.status_changed_at ? `<div class="card-days" title="${esc(c.status_changed_at)}">${UI_STRINGS.statusChangedAt(esc(c.status_changed_at))}</div>` : ""}
+                </div>
                 <div class="card-right">
                     <div class="card-status">${esc(c.status_display)}</div>
-                    ${c.last_operation ? `<div class="card-ops" title="${esc(c.last_operation)}">${esc(c.last_operation)}</div>` : ""}
-                    <div class="card-date">${c.executor_name ? `${esc(c.executor_name)} • ` : ''}${esc(c.status_changed_at)}</div>
+                    ${!isStored && c.last_operation ? `<div class="card-ops" title="${esc(c.last_operation)}">${UI_STRINGS.cardLastOp(esc(c.last_operation))}</div>` : ""}
+                    ${c.executor_name ? `<div class="card-executor" title="${esc(c.executor_name)}">${UI_STRINGS.cardExecutor(esc(c.executor_name))}</div>` : ""}
                 </div>
-            </a>`).join("") + `</div>`;
+            </a>`;
+        }).join("") + `</div>`;
     }
 
     // =======================================================================
@@ -255,17 +283,14 @@ document.addEventListener("DOMContentLoaded", function () {
     const urlParams = new URLSearchParams(window.location.search);
     let open = urlParams.get("open");
     let sort = urlParams.get("sort") || "serial";
-
     if (!open) {
         try {
             const saved = sessionStorage.getItem(STORAGE_KEY);
             sessionStorage.removeItem(STORAGE_KEY); // одноразовое восстановление
-
             // Восстанавливаем только если пришли со внутренней страницы (например, из production)
             const cameFromInternal = document.referrer
                 && new URL(document.referrer).origin === window.location.origin
                 && new URL(document.referrer).pathname !== window.location.pathname;
-
             if (saved && cameFromInternal) {
                 const parts = saved.split(":");
                 open = parts.slice(0, 3).join(":");
@@ -273,7 +298,6 @@ document.addEventListener("DOMContentLoaded", function () {
             }
         } catch (e) { /* ignore */ }
     }
-
     if (open) {
         const parts = open.split(":");
         const type = parts[0];

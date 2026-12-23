@@ -1,28 +1,29 @@
 .instance-cards {
     display: flex;
     flex-direction: column;
-
     gap: 10px;
-
 }
+
 .instance-card {
     display: grid;
-    grid-template-columns: minmax(140px, 1fr) minmax(0, 1fr) minmax(200px, 1.5fr);
+    /* Три равные колонки; minmax(0,1fr) — чтобы длинный текст обрезался,
+       а не распирал сетку */
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     align-items: center;
     gap: 16px;
     padding: 10px 14px;
     border: 2px solid #fff;
     border-left: 6px solid #ffff;
-     border-radius: var(--btn-radius);
+    border-radius: var(--btn-radius);
     color: var(--primary-color);
     text-decoration: none;
 }
-
 .instance-card:hover {
     box-shadow: 0 5px 10px var(--accent-color);
 }
 
-/* Все три колонки обязаны иметь min-width: 0, иначе Grid не обрежет длинный текст */
+/* Все три колонки: одинаковая ширина, содержимое по левому краю.
+   min-width: 0 обязателен — иначе Grid не обрежет длинный текст. */
 .instance-card .card-left,
 .instance-card .card-center,
 .instance-card .card-right {
@@ -30,21 +31,8 @@
     flex-direction: column;
     gap: 2px;
     min-width: 0;
-}
-
-.instance-card .card-left {
     align-items: flex-start;
     text-align: left;
-}
-
-.instance-card .card-center {
-    align-items: center;
-    text-align: center;
-}
-
-.instance-card .card-right {
-    align-items: flex-end;
-    text-align: right;
 }
 
 /* Единое правило обрезки многоточием для любой строки внутри карточки */
@@ -53,7 +41,10 @@
 .instance-card .card-progress,
 .instance-card .card-status,
 .instance-card .card-date,
-.instance-card .card-ops {
+.instance-card .card-ops,
+.instance-card .card-executor,
+.instance-card .card-next,
+.instance-card .card-days {
     max-width: 100%;
     white-space: nowrap;
     overflow: hidden;
@@ -63,22 +54,15 @@
 .instance-card .card-type {
     font-size: var(--font-size-common);
 }
-
 .instance-card .card-serial {
     font-size: 18px;
     font-weight: bold;
 }
-
 .instance-card .card-status {
     font-size: 18px;
     font-weight: bold;
     margin-bottom: 4px;
 }
-
-.instance-card .card-date,
-.instance-card .card-ops {
-}
-
 .instance-card .card-progress {
     margin-top: 4px;
 }

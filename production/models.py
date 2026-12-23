@@ -212,7 +212,7 @@ class PassportRow(models.Model):
         verbose_name="Исполнитель",
     )
     executor_date = models.DateField("Дата (исполнитель)", null=True, blank=True)
-
+    btk_required = models.BooleanField("БТК", default=False)
     btk = models.ForeignKey(
         "staff.Employee",
         null=True,

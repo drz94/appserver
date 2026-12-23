@@ -154,7 +154,9 @@ class PassportTemplateRow(models.Model):
             ]
         },
     )
-    
+    btk_required = models.BooleanField(
+        "БТК", default=False
+    )
     class Meta:
         verbose_name = "Строку паспорта"
         verbose_name_plural = "Строки паспорта"

@@ -86,7 +86,7 @@
    border-radius: inherit — дети угловых ячеек автоматически получают
    её скругление, отдельные правила для select/input/textarea не нужны. */
 .data-table td > span:not(.int-stepper),
-.data-table td input:not(.int-stepper__value),
+.data-table td input:not(.int-stepper__value):not([type="checkbox"]),
 .data-table td select,
 .data-table td textarea,
 .data-table td a.table-item-link {
@@ -106,7 +106,10 @@
     display: flex;
     align-items: center;
 }
-
+.data-table td:has(input[type="checkbox"]),
+.data-table td:has(.tick-control) {
+    text-align: center;
+}
 .data-table td textarea {
     display: block;
     resize: none;

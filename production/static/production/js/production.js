@@ -30,8 +30,10 @@ document.addEventListener('DOMContentLoaded', function () {
         rowHint:                'Нажмите, чтобы отметить выполнение',
         tickOneTitle:           'Выполнено: Исполнитель',
         tickDoubleTitle:        'Выполнено: Исп. и БТК',
-        progressText: (execDone, btkDone, total) =>
-            `Исп.: ${execDone}/${total} · БТК: ${btkDone}/${total}`,
+        progressText: (execDone, btkDone, total, btkTotal) =>
+            btkTotal > 0
+                ? `Исп.: ${execDone}/${total} · БТК: ${btkDone}/${btkTotal}`
+                : `Исп.: ${execDone}/${total}`,
         passportOutdated:       'Версия паспорта не совпадает с актуальной, обновить?',
         passportUpdateTitle:    'Обновление паспорта',
         passportUpdateConfirm:  'Паспорт будет пересобран по актуальной версии шаблона. '
@@ -434,7 +436,6 @@ document.addEventListener('DOMContentLoaded', function () {
     function updatePassportNote(key, sectionEl) {
         if (!sectionEl || !payload) return;
 
-        // Порядок создания слотов фиксирует порядок на экране: версия | счётчик
         const versionSlot  = window.createFoldableSection.noteSlot(sectionEl, 'version');
         const progressSlot = window.createFoldableSection.noteSlot(sectionEl, 'progress');
         if (!versionSlot || !progressSlot) return;
@@ -442,26 +443,27 @@ document.addEventListener('DOMContentLoaded', function () {
         const items    = payload.tables[key] || [];
         const total    = items.length;
         const execDone = items.filter(r => r.completion && r.completion.is_ok).length;
-        const btkDone  = items.filter(r => r.completion && r.completion.btk_is_ok).length;
-        progressSlot.textContent = UI_STRINGS.progressText(execDone, btkDone, total);
+        // БТК считаем только по строкам, где он требуется
+        const btkRows  = items.filter(r => r.btk_required !== false);
+        const btkTotal = btkRows.length;
+        const btkDone  = btkRows.filter(r => r.completion && r.completion.btk_is_ok).length;
+        progressSlot.textContent = UI_STRINGS.progressText(execDone, btkDone, total, btkTotal);
 
         versionSlot.replaceChildren();
-        // В режиме правки кнопка скрыта: обновление не должно перетирать
-        // несохранённые значения доп. полей паспорта
         if (key !== 'passport' || !payload.values.passport_outdated || actionsCtrl.isEditMode) return;
 
         const text = document.createElement('span');
         text.textContent = UI_STRINGS.passportOutdated;
 
         const btn = document.createElement('button');
-        btn.type = 'button';   // deviceForm — <form>: без type кнопка станет submit
+        btn.type = 'button';
         btn.setAttribute('aria-label', UI_STRINGS.passportUpdateBtn);
         const img = document.createElement('img');
         img.src = '/static/main/img/update.svg';
         img.alt = '';
         btn.appendChild(img);
         btn.addEventListener('click', (e) => {
-            e.preventDefault();   // не даём summary свернуть/развернуть секцию
+            e.preventDefault();
             e.stopPropagation();
             handleUpdatePassport();
         });
@@ -526,11 +528,17 @@ document.addEventListener('DOMContentLoaded', function () {
         for (const [k, v] of Object.entries(src)) {
             if (k.startsWith('role_')) employeesByRole[k.slice(5)] = v;
         }
+
+        // БТК требуется не для каждой операции. !== false — страховка:
+        // если бэк ещё не отдаёт поле (undefined), поведение старое — БТК обязателен
+        const btkRequired = row.btk_required !== false;
+
         const values = await window.createModal.completion({
             title:              UI_STRINGS.completionTitle,
             operationLabel:     `${row.order || ''} — ${row.operation || ''}`,
             norm:               row.norm || '',
             values:             { ...(row.completion || {}) },
+            btkRequired:        btkRequired,
             roleOptions:        src.RESPONSIBLE_ROLE_CHOICES || [],
             employeeOptions:    src.employees_all || [],
             btkEmployeeOptions: src.btk_employees || [],
@@ -548,7 +556,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
         row.completion = result.completion;
 
-        // Пересчитываем «Дата последней операции» локально, без запроса к серверу
+        // Пересчитываем «Дата последней операции» локально, без запроса к серверу.
+        // У строк без БТК btk_date просто null — flatMap/filter это переживает.
         const dates = (payload.tables.passport || [])
             .flatMap(r => [r.completion?.executor_date, r.completion?.btk_date])
             .filter(Boolean);

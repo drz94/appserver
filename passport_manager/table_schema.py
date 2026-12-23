@@ -15,7 +15,7 @@ def _role_options():
 
 
 def passport_tables_schema():
-    w = [6, 15, 49, 15, 15]
+    w = [6, 15, 44, 15, 15, 5]
     return [
         {
             "key": "passport",
@@ -35,6 +35,7 @@ def passport_tables_schema():
                 col_from_field(PassportTemplateRow, "content", f"{w[2]}%", "textarea"),
                 col_from_field(PassportTemplateRow, "norm", f"{w[3]}%", "text"),
                 col_from_field(PassportTemplateRow, "responsible_role", f"{w[4]}%", "select", options=_role_options()),
+                col_from_field(PassportTemplateRow, "btk_required", f"{w[5]}%", "checkbox"),
             ],
         },
         {
@@ -50,7 +51,7 @@ def passport_tables_schema():
             "columns": [
                 {"key": "order", "title": "№", "width": f"{w[0]}%", "type": "order"},
                 col_from_field(PassportTemplateExtraField, "name", f"{w[1]}%", "textarea"),
-                col_from_field(PassportTemplateExtraField, "default_value", f"{w[2]+w[3]+w[4]}%", "textarea"),
+                col_from_field(PassportTemplateExtraField, "default_value", f"{w[2]+w[3]+w[4]+w[5]}%", "textarea"),
             ],
         },
         {
@@ -72,7 +73,7 @@ def passport_tables_schema():
                 {"key": "order", "title": "№", "width": f"{w[0]}%", "type": "order"},
                 col_from_field(PassportAttachment, "attach_type", f"{w[1]}%", "select", source="DOC_TYPE_CHOICES"),
                 col_from_field(PassportAttachment, "url", f"{w[2]}%", "filedialog"),
-                col_from_field(PassportAttachment, "note", f"{w[3]+w[4]}%", "textarea"),
+                col_from_field(PassportAttachment, "note", f"{w[3]+w[4]+w[5]}%", "textarea"),
             ],
         },
     ]

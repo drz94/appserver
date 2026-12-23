@@ -259,7 +259,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         // Совместимость со старым editor-common: секции собираем сами.
         Object.entries(payload.table_schemas || {}).forEach(([key, schema]) => {
-            const wrap = window.editorCommon.resolveTableSection(
+            const wrap = window.editorCommon.resolveSection(
                 nodes.form, nodes.tablesContainer, key, schema.title
             );
             if (!wrap) return;

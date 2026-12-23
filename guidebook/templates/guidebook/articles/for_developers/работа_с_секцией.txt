@@ -1,0 +1,17 @@
+window.editorCommon.renderSection({
+    form:      nodes.form,
+    container: nodes.tablesContainer,
+    key:       'mixed-demo',
+    title:     'Смешанная секция',
+    blocks: [
+        { kind: 'form',  fields: [field1], values: payload.values,
+          sources: payload.sources, isEditMode },              // поле1
+        { kind: 'table', columns: schema1.columns,
+          items: payload.tables.t1, isEditMode, ... },          // таблица1
+        { kind: 'form',  fields: [field2], values: payload.values,
+          sources: payload.sources, isEditMode },               // поле2
+        { kind: 'table', columns: schema2.columns,
+          items: payload.tables.t2, isEditMode, ... },          // таблица2
+        { kind: 'custom', render: (el) => { /* что угодно ещё */ } },
+    ],
+});

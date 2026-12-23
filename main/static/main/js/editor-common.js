@@ -3,12 +3,10 @@
 // (production, passport_manager, configuration_manager).
 //
 // Сюда вынесено то, что в приложениях было написано слово в слово одинаково:
-//   1. Локальный кеш редактора          — createEditorStore()
-//   2. Секции таблиц и открытие файлов  — resolveTableSection(), createOpenAttachment()
-//   3. Навигация по прямой ссылке       — initDirectLink()
-//   4. Обвязка дерева                   — highlightTreeNode(), bindTreeSelection()
-//
-// Специфика приложений (загрузка, рендер, сохранение) остаётся в их файлах.
+//   1. Локальный кеш редактора        — createEditorStore()
+//   2. Вложения и таблицы карточки    — createOpenAttachment(), renderDynamicTables()
+//   3. Навигация по прямой ссылке     — initDirectLink()
+//   4. Обвязка дерева                 — highlightTreeNode(), bindTreeSelection()
 // =============================================================================
 window.editorCommon = (function () {
     'use strict';
@@ -79,39 +77,9 @@ window.editorCommon = (function () {
     }
 
     // -----------------------------------------------------------------------
-    // 2. Секции таблиц и открытие вложений.
+    // 2. Открытие вложений и таблицы карточки.
+    //    Сами секции — в create-foldable-section.js.
     // -----------------------------------------------------------------------
-
-    // Находит секцию таблицы в DOM по [data-table-section="key"]
-    // либо создаёт её внутри container. Возвращает обёртку таблицы.
-    // span[data-table-note] есть всегда — его наполняют фичи вроде
-    // счётчика выполнения («Исполнитель: x/y · БТК: x/y»).
-    function resolveTableSection(form, container, key, title) {
-        let section = form.querySelector(`[data-table-section="${key}"]`);
-
-        if (!section && container) {
-            section = document.createElement('details');
-            section.open = true;
-            section.className = 'form-section';
-            section.dataset.tableSection = key;
-            section.innerHTML = `
-                <summary class="form-section-header">
-                    <span data-table-title></span>
-                    <span data-table-note class="table-progress"></span>
-                </summary>
-                <div class="form-section-body">
-                    <div data-table-wrap></div>
-                </div>
-            `;
-            container.appendChild(section);
-        }
-        if (!section) return null;
-
-        const titleEl = section.querySelector('[data-table-title]');
-        const wrapEl  = section.querySelector('[data-table-wrap]');
-        if (titleEl) titleEl.textContent = title;
-        return wrapEl;
-    }
 
     // Открытие вложения: проверка файла на сервере → открытие/скачивание
     // через openFileGuard. Различие приложений — в strings:
@@ -148,6 +116,8 @@ window.editorCommon = (function () {
             await window.openFileGuard.open(downloadUrl, row.url);
         };
     }
+
+    // Справочники для таблиц: + employees_by_role (каскад «Должность → ФИО»).
     function buildTableSources(rawSources) {
         const src = rawSources || {};
         const employeesByRole = {};
@@ -157,6 +127,8 @@ window.editorCommon = (function () {
         return { ...src, employees_by_role: employeesByRole };
     }
 
+    // Таблицы карточки: одна таблица = секция с одним табличным блоком.
+    // Сигнатура прежняя — приложениям менять вызовы не нужно.
     function renderDynamicTables({
         form,
         tablesContainer,
@@ -173,13 +145,8 @@ window.editorCommon = (function () {
 
         for (const [key, schema] of Object.entries(schemas)) {
             if (relationSchemaKeys.has(key)) continue;
+            if (!Array.isArray(payload.tables[key])) payload.tables[key] = [];
 
-            const wrap = resolveTableSection(form, tablesContainer, key, schema.title || key);
-            if (!wrap) continue;
-
-            if (!Array.isArray(payload.tables[key])) {
-                payload.tables[key] = [];
-            }
             const items = payload.tables[key];
             const ui    = schema.ui || {};
 
@@ -188,30 +155,34 @@ window.editorCommon = (function () {
                     String(a[ui.sortBy] || '').localeCompare(String(b[ui.sortBy] || ''))
                 );
             }
-
-
             const extra = typeof extraRenderOptions === 'function'
                 ? (extraRenderOptions(key, ui) || {})
                 : (extraRenderOptions || {});
-            window.createTable.render({
-                ...ui,
-                container:       wrap,
-                columns:         schema.columns || [],
-                items:           items,
-                isEditMode:      isEditMode,
-                sources:         tableSources,
-                browseUrl:       ui.browseUrlKey ? urls[ui.browseUrlKey] : null,
-                onFileLinkClick: ui.fileClickHandler && fileClickHandlers[ui.fileClickHandler]
-                    ? (row) => fileClickHandlers[ui.fileClickHandler](row, ui)
-                    : null,
-                ...extra,
-            });
 
-            const sectionEl = wrap.closest('details');
-            if (sectionEl) sectionEl.open = items.length > 0 || isEditMode;
+            const sectionEl = window.createFoldableSection.render({
+                form,
+                container: tablesContainer,
+                key,
+                title:     schema.title || key,
+                open:      items.length > 0 || isEditMode,
+                blocks: [{
+                    kind:    'table',
+                    ...ui,
+                    columns: schema.columns || [],
+                    items,
+                    isEditMode,
+                    sources: tableSources,
+                    browseUrl: ui.browseUrlKey ? urls[ui.browseUrlKey] : null,
+                    onFileLinkClick: ui.fileClickHandler && fileClickHandlers[ui.fileClickHandler]
+                        ? (row) => fileClickHandlers[ui.fileClickHandler](row, ui)
+                        : null,
+                    ...extra,
+                }],
+            });
             if (afterRenderSection) afterRenderSection(key, ui, sectionEl);
         }
     }
+
     // -----------------------------------------------------------------------
     // 3. Навигация по прямой ссылке.
     //
@@ -277,9 +248,9 @@ window.editorCommon = (function () {
             },
         });
     }
+
     return {
         createEditorStore,
-        resolveTableSection,
         createOpenAttachment,
         buildTableSources,
         renderDynamicTables,

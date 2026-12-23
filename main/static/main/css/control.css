@@ -150,20 +150,18 @@ select.form-control:disabled {
 }
 
 /* ==========================================================================
-   СВОРАЧИВАЕМЫЕ СЕКЦИИ ФОРМЫ (COLLAPSIBLE SECTIONS)
+   СВОРАЧИВАЕМЫЕ СЕКЦИИ (FOLDABLE SECTIONS)
    ========================================================================== */
-.form-section {
+.foldable-section {
     margin-bottom: 20px;
     border-bottom: 2px solid var(--accent-color);
     padding-bottom: 16px;
 }
-
-
-.form-section-header {
+.foldable-section-header {
     list-style: none;
     display: flex;
     align-items: center;
-    justify-content: space-between; /* текст слева, стрелка справа */
+    justify-content: space-between;
     padding: 8px 4px;
     font-size: var(--font-size-header, 1.1rem);
     font-weight: bold;
@@ -172,17 +170,9 @@ select.form-control:disabled {
     cursor: pointer;
     user-select: none;
 }
-
-.form-section-header::-webkit-details-marker {
-    display: none;
-}
-
-.form-section-header:hover {
-    color: var(--accent-color);
-}
-
-/* Стрелка справа */
-.form-section-header::after {
+.foldable-section-header::-webkit-details-marker { display: none; }
+.foldable-section-header:hover { color: var(--accent-color); }
+.foldable-section-header::after {
     content: "";
     width: 7px;
     height: 7px;
@@ -193,49 +183,31 @@ select.form-control:disabled {
     margin-right: 6px;
     opacity: 0.8;
 }
-
-.form-section[open] > .form-section-header::after {
-    transform: rotate(45deg); /* поворачивается вниз, когда секция открыта */
+.foldable-section[open] > .foldable-section-header::after {
+    transform: rotate(45deg);
 }
+.foldable-section-body { padding-top: 12px; }
 
-.form-section-body {
-    padding-top: 12px;
-}
-.form-section-body,
+.foldable-section-body,
 .data-table,
 #pm-tables-container,
 #pr-tables-container { overflow-anchor: none; }
 
-input[type="number"].form-control:disabled::-webkit-inner-spin-button,
-input[type="number"].form-control:disabled::-webkit-outer-spin-button {
-    -webkit-appearance: none;
-    margin: 0;
-}
+/* Блоки внутри секции: вертикальный стек */
+.section-block + .section-block { margin-top: 16px; }
 
-input[type="number"].form-control:disabled {
-    -moz-appearance: textfield;
+/* Приписка в заголовке секции: слоты фич в одну строку */
+.section-title-note {
+    margin-left: auto;
+    margin-right: 12px;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-size: var(--font-size-small);
+    color: var(--accent-color);
 }
-
-select.form-control optgroup {
-    font-weight: bold;
-    font-style: italic;
-}
-
-select.form-control option {
-    font-weight: normal;
-    font-style: normal;
-}
-
-.date-inline {
-    flex: 0 0 240px;
-}
-
-.form-divider {
-    height: 2px;
-    background: var(--accent-color);
-    opacity: 1.0;
-    margin: 18px 0;
-}
+.section-title-note:empty,
+.section-title-note [data-note-slot]:empty { display: none; }
 
 /* ==========================================================================
    КОНТРОЛ «ГАЛОЧКА» (отметки о выполнении) и display-строки
@@ -282,15 +254,6 @@ select.form-control option {
     align-items: center;
     flex: 1 1 auto;
     min-width: 0;
-}
-
-
-/* Счётчик выполнения на сворачиваемом заголовке секции */
-.table-progress {
-    margin-left: auto;
-    margin-right: 12px;
-    font-size: var(--font-size-small);
-    color: var(--accent-color);
 }
 
 /* ==========================================================================

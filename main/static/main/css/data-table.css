@@ -172,14 +172,26 @@
 .data-table tbody tr:hover        { --row-edge-color: #ffffff; }
 .data-table tbody tr:focus-within { --row-edge-color: var(--primary-color); }
 
-.data-table tbody tr:hover td:first-child,
-.data-table tbody tr:focus-within td:first-child { --edge-l: 4px; }
+/* Обычные строки (и нижние части объединённых строк) */
+.data-table tbody tr:not(:has(td[rowspan])):hover td:first-child,
+.data-table tbody tr:not(:has(td[rowspan])):focus-within td:first-child {
+    --edge-l: 4px;
+    --edge-r: 4px;
+}
 
-.data-table tbody tr:hover td:last-child,
-.data-table tbody tr:focus-within td:last-child { --edge-r: 4px; }
+/* Верхняя строка группы, где есть ячейки с rowspan:
+   находим самую первую ячейку БЕЗ rowspan и с помощью ~ сбрасываем все последующие */
+.data-table tbody tr:has(td[rowspan]):hover td:not([rowspan]),
+.data-table tbody tr:has(td[rowspan]):focus-within td:not([rowspan]) {
+    --edge-l: 4px;
+    --edge-r: 4px;
+}
 
-.data-table tbody tr:last-child:hover td,
-.data-table tbody tr:last-child:focus-within td { --edge-b: 4px; }
+.data-table tbody tr:has(td[rowspan]):hover td:not([rowspan]) ~ td,
+.data-table tbody tr:has(td[rowspan]):focus-within td:not([rowspan]) ~ td {
+    --edge-l: 0px;
+    --edge-r: 0px;
+}
 
 .data-table tbody tr:hover td::after,
 .data-table tbody tr:focus-within td::after {

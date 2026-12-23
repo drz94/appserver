@@ -391,40 +391,50 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-  function renderDynamicTables() {
-      window.editorCommon.renderDynamicTables({
-          form:               nodes.form,
-          tablesContainer:    nodes.tablesContainer,
-          payload:            payload,
-          relationSchemaKeys: RELATION_SCHEMA_KEYS,
-          isEditMode:         actionsCtrl.isEditMode,
-          urls:               urls,
-          fileClickHandlers:  fileClickHandlers,
-          // Функция (key, ui): completion ставится ТОЛЬКО таблицам
-          // с ui.completion (рабочий паспорт). В остальных completion = null,
-          // строки не кликабельны и угловых подсказок нет.
-          extraRenderOptions: (key, ui) => ({
-              onSelectChange: (row, idx, tr, changedColKey) => {
-                  // Каскад «Должность → ФИО»
-                  if (changedColKey === 'responsible_role') {
-                      row.executor_id = null;
-                      renderDynamicTables();
-                  }
-              },
-              completion:      ui.completion ? handleCompleteRow : null,
-              completionTitle: UI_STRINGS.rowHint,
-              completionMarks: {
-                  singleIcon:  '/static/main/img/tick-one.svg',
-                  doubleIcon:  '/static/main/img/tick-double.svg',
-                  singleTitle: UI_STRINGS.tickOneTitle,
-                  doubleTitle: UI_STRINGS.tickDoubleTitle,
-              },
-          }),
-          afterRenderSection: (key, ui, sectionEl) => {
-              if (ui.completion && sectionEl) updateCompletionCounter(key, sectionEl);
-          },
-      });
-  }
+    function renderDynamicTables({
+        form, tablesContainer, payload, relationSchemaKeys, isEditMode, urls,
+        fileClickHandlers = {}, extraRenderOptions = {}, afterRenderSection = null,
+    }) {
+        const schemas = payload.table_schemas || {};
+        const tableSources = buildTableSources(payload.sources);
+
+        for (const [key, schema] of Object.entries(schemas)) {
+            if (relationSchemaKeys.has(key)) continue;
+            if (!Array.isArray(payload.tables[key])) payload.tables[key] = [];
+
+            const items = payload.tables[key];
+            const ui    = schema.ui || {};
+
+            if (!isEditMode && ui.sortBy) {
+                items.sort((a, b) =>
+                    String(a[ui.sortBy] || '').localeCompare(String(b[ui.sortBy] || ''))
+                );
+            }
+            const extra = typeof extraRenderOptions === 'function'
+                ? (extraRenderOptions(key, ui) || {})
+                : (extraRenderOptions || {});
+
+            const sectionEl = renderSection({
+                form, container: tablesContainer, key,
+                title: schema.title || key,
+                open:  items.length > 0 || isEditMode,
+                blocks: [{
+                    kind:    'table',
+                    ...ui,
+                    columns: schema.columns || [],
+                    items,
+                    isEditMode,
+                    sources: tableSources,
+                    browseUrl: ui.browseUrlKey ? urls[ui.browseUrlKey] : null,
+                    onFileLinkClick: ui.fileClickHandler && fileClickHandlers[ui.fileClickHandler]
+                        ? (row) => fileClickHandlers[ui.fileClickHandler](row, ui)
+                        : null,
+                    ...extra,
+                }],
+            });
+            if (afterRenderSection) afterRenderSection(key, ui, sectionEl);
+        }
+    }
 
     // Счётчик «Исполнитель: x/y · БТК: x/y» на сворачиваемом заголовке секции
     function updateCompletionCounter(key, sectionEl) {

@@ -1,6 +1,7 @@
 """Заголовки панелей и паспортов, собираемые из объекта (presentation)."""
 from typing import Any
 
+
 def panel_title(obj: Any, obj_type: str) -> str:
     """Заголовок правой панели — по подкатегории (ОИУС / Катушка / ...)."""
     tpl = obj.template

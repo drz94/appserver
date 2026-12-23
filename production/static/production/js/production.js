@@ -32,6 +32,11 @@ document.addEventListener('DOMContentLoaded', function () {
         tickDoubleTitle:        'Выполнено: Исп. и БТК',
         progressText: (execDone, btkDone, total) =>
             `Исп.: ${execDone}/${total} · БТК: ${btkDone}/${total}`,
+        passportOutdated:       'Версия паспорта не совпадает с актуальной, обновить?',
+        passportUpdateTitle:    'Обновление паспорта',
+        passportUpdateConfirm:  'Паспорт будет пересобран по актуальной версии шаблона. '
+                              + 'Отметки о выполнении сохраняются у совпавших операций.',
+        passportUpdateBtn:      'Обновить',
     };
 
     // =======================================================================
@@ -246,8 +251,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
         const relKey    = pageData.relations_schema_key[type]
             || (type === 'device' ? 'device_relations' : 'component_relations');
-        const relSchema = pageData.table_schemas[relKey] || {};
-
 
         payload = {
             table_schemas:        pageData.table_schemas,
@@ -269,7 +272,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
         actionsCtrl.setSelection(true);
         actionsCtrl.setEditMode(!!options.editMode);
-
     }
 
     // =======================================================================
@@ -391,61 +393,127 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    function renderDynamicTables({
-        form, tablesContainer, payload, relationSchemaKeys, isEditMode, urls,
-        fileClickHandlers = {}, extraRenderOptions = {}, afterRenderSection = null,
-    }) {
-        const schemas = payload.table_schemas || {};
-        const tableSources = buildTableSources(payload.sources);
-
-        for (const [key, schema] of Object.entries(schemas)) {
-            if (relationSchemaKeys.has(key)) continue;
-            if (!Array.isArray(payload.tables[key])) payload.tables[key] = [];
-
-            const items = payload.tables[key];
-            const ui    = schema.ui || {};
-
-            if (!isEditMode && ui.sortBy) {
-                items.sort((a, b) =>
-                    String(a[ui.sortBy] || '').localeCompare(String(b[ui.sortBy] || ''))
-                );
-            }
-            const extra = typeof extraRenderOptions === 'function'
-                ? (extraRenderOptions(key, ui) || {})
-                : (extraRenderOptions || {});
-
-            const sectionEl = renderSection({
-                form, container: tablesContainer, key,
-                title: schema.title || key,
-                open:  items.length > 0 || isEditMode,
-                blocks: [{
-                    kind:    'table',
-                    ...ui,
-                    columns: schema.columns || [],
-                    items,
-                    isEditMode,
-                    sources: tableSources,
-                    browseUrl: ui.browseUrlKey ? urls[ui.browseUrlKey] : null,
-                    onFileLinkClick: ui.fileClickHandler && fileClickHandlers[ui.fileClickHandler]
-                        ? (row) => fileClickHandlers[ui.fileClickHandler](row, ui)
-                        : null,
-                    ...extra,
-                }],
-            });
-            if (afterRenderSection) afterRenderSection(key, ui, sectionEl);
-        }
+    function renderDynamicTables() {
+        window.editorCommon.renderDynamicTables({
+            form:               nodes.form,
+            tablesContainer:    nodes.tablesContainer,
+            payload:            payload,
+            relationSchemaKeys: RELATION_SCHEMA_KEYS,
+            isEditMode:         actionsCtrl.isEditMode,
+            urls:               urls,
+            fileClickHandlers:  fileClickHandlers,
+            // Функция (key, ui): completion ставится ТОЛЬКО таблицам
+            // с ui.completion (рабочий паспорт). В остальных completion = null,
+            // строки не кликабельны и угловых подсказок нет.
+            extraRenderOptions: (key, ui) => ({
+                onSelectChange: (row, idx, tr, changedColKey) => {
+                    // Каскад «Должность → ФИО»
+                    if (changedColKey === 'responsible_role') {
+                        row.executor_id = null;
+                        renderDynamicTables();
+                    }
+                },
+                completion:      ui.completion ? handleCompleteRow : null,
+                completionTitle: UI_STRINGS.rowHint,
+                completionMarks: {
+                    singleIcon:  '/static/main/img/tick-one.svg',
+                    doubleIcon:  '/static/main/img/tick-double.svg',
+                    singleTitle: UI_STRINGS.tickOneTitle,
+                    doubleTitle: UI_STRINGS.tickDoubleTitle,
+                },
+            }),
+            afterRenderSection: (key, ui, sectionEl) => {
+                if (ui.completion && sectionEl) updatePassportNote(key, sectionEl);
+            },
+        });
     }
 
-    // Счётчик «Исполнитель: x/y · БТК: x/y» на сворачиваемом заголовке секции
-    function updateCompletionCounter(key, sectionEl) {
+    // Приписка в заголовке секции: слот версии + слот счётчика.
+    // Слот версии стилизуется по [data-note-slot="version"] (production.css) —
+    // классы не навешиваем; пустой слот скрывает общее правило :empty.
+    function updatePassportNote(key, sectionEl) {
+        if (!sectionEl || !payload) return;
+
+        // Порядок создания слотов фиксирует порядок на экране: версия | счётчик
+        const versionSlot  = window.createFoldableSection.noteSlot(sectionEl, 'version');
+        const progressSlot = window.createFoldableSection.noteSlot(sectionEl, 'progress');
+        if (!versionSlot || !progressSlot) return;
+
         const items    = payload.tables[key] || [];
         const total    = items.length;
         const execDone = items.filter(r => r.completion && r.completion.is_ok).length;
         const btkDone  = items.filter(r => r.completion && r.completion.btk_is_ok).length;
+        progressSlot.textContent = UI_STRINGS.progressText(execDone, btkDone, total);
 
-        // Единый title_note: span есть всегда, наполняет его любая фича
-        const noteEl = sectionEl.querySelector('[data-table-note]');
-        if (noteEl) noteEl.textContent = UI_STRINGS.progressText(execDone, btkDone, total);
+        versionSlot.replaceChildren();
+        // В режиме правки кнопка скрыта: обновление не должно перетирать
+        // несохранённые значения доп. полей паспорта
+        if (key !== 'passport' || !payload.values.passport_outdated || actionsCtrl.isEditMode) return;
+
+        const text = document.createElement('span');
+        text.textContent = UI_STRINGS.passportOutdated;
+
+        const btn = document.createElement('button');
+        btn.type = 'button';   // deviceForm — <form>: без type кнопка станет submit
+        btn.setAttribute('aria-label', UI_STRINGS.passportUpdateBtn);
+        const img = document.createElement('img');
+        img.src = '/static/main/img/update.svg';
+        img.alt = '';
+        btn.appendChild(img);
+        btn.addEventListener('click', (e) => {
+            e.preventDefault();   // не даём summary свернуть/развернуть секцию
+            e.stopPropagation();
+            handleUpdatePassport();
+        });
+
+        versionSlot.append(text, btn);
+    }
+    // «Обновить»: пересборка паспорта по актуальной версии шаблона.
+    // Сервер сохраняет отметки у совпавших операций (order + operation).
+    let passportUpdating = false;
+    async function handleUpdatePassport() {
+        if (passportUpdating || !currentId) return;
+
+        const ok = await window.createModal.confirm(
+            UI_STRINGS.passportUpdateConfirm,
+            UI_STRINGS.passportUpdateTitle,
+            UI_STRINGS.passportUpdateBtn,
+            UI_STRINGS.cancelBtn
+        );
+        if (!ok) return;
+
+        passportUpdating = true;
+        try {
+            const result = await window.apiHelper.post(urls.update_passport, {
+                object_type: currentType,
+                object_id:   currentId,
+            });
+            if (!result) return;
+
+            // Берём только паспортные таблицы: несохранённые правки других
+            // таблиц и связей остаются в payload нетронутыми
+            if (result.tables?.passport) payload.tables.passport = result.tables.passport;
+            if (result.tables?.extra)    payload.tables.extra    = result.tables.extra;
+            if (result.values) Object.assign(payload.values, result.values);
+
+            // «Дата последней операции» — локальный пересчёт, как в handleCompleteRow
+            const dates = (payload.tables.passport || [])
+                .flatMap(r => [r.completion?.executor_date, r.completion?.btk_date])
+                .filter(Boolean);
+            payload.values.last_operation_date = dates.length ? dates.sort().at(-1) : null;
+
+            // Локальный кеш — при возврате к изделию всё на месте
+            const cached = bucket(currentType)[currentId];
+            if (cached) {
+                cached.tables = cloneTables(payload.tables);
+                cached.values = { ...payload.values };
+            }
+
+            renderMetaFields();
+            renderDynamicTables();   // флаг сброшен — предупреждение исчезнет само
+        } finally {
+            passportUpdating = false;
+        }
     }
 
     // Плавающая галочка в паспорте → модалка отметки → POST complete-operation
@@ -516,7 +584,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const schema    = payload.table_schemas[schemaKey] || {};
         const ui        = schema.ui || {};
         if (nodes.relationsTitle) {
-         nodes.relationsTitle.textContent = schema.title || UI_STRINGS.relationsTitleFallback;
+            nodes.relationsTitle.textContent = schema.title || UI_STRINGS.relationsTitleFallback;
         }
         if (!actionsCtrl.isEditMode) {
             payload.relations = (payload.relations || []).filter(r => r && r.id);
@@ -550,7 +618,6 @@ document.addEventListener('DOMContentLoaded', function () {
             ),
         });
     }
-
 
     // =======================================================================
     // 7. Создание нового объекта

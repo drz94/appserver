@@ -1,11 +1,11 @@
-from django.http import FileResponse, JsonResponse,Http404
+from django.http import FileResponse, JsonResponse, Http404
 from django.shortcuts import render
 from django.views.decorators.http import require_GET, require_POST
 
 from core_editor.http import handle_errors, json_body
 from core_editor import network
 from production.models import DeviceDocument
-from production.services import completion, crud
+from production.services import completion, crud, passport_sync
 from production.services.fields import get_schema_for_type
 from production.services.card import get_instance_details
 from production.services.tree import (
@@ -63,6 +63,13 @@ def save_instance_api(request):
 @require_POST
 def complete_operation_api(request):
     result = completion.save_completion(json_body(request))
+    return JsonResponse({"success": True, **result})
+
+
+@handle_errors
+@require_POST
+def update_passport_api(request):
+    result = passport_sync.update_passport(json_body(request))
     return JsonResponse({"success": True, **result})
 
 

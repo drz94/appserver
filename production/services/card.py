@@ -15,6 +15,7 @@ from production.table_schema import production_tables_schema
 from production.services.ui import panel_title
 from django.db.models import Max
 
+
 def get_instance_details(device_id: Any = None, component_id: Any = None) -> Dict[str, Any]:
     if device_id:
         obj_type = "device"
@@ -34,7 +35,8 @@ def get_instance_details(device_id: Any = None, component_id: Any = None) -> Dic
         raise ValidationError("Не указан ID изделия")
 
     tpl = obj.template
-    passport = obj.passports.order_by("-id").first()
+    # select_related("template"): passport.template.version ниже не дёрнет БД ещё раз
+    passport = obj.passports.select_related("template").order_by("-id").first()
     sources = get_sources()
     fields = apply_date_limits([
         f for f in enrich_fields(SCHEMA_BUILDERS[obj_type](), sources)
@@ -48,6 +50,14 @@ def get_instance_details(device_id: Any = None, component_id: Any = None) -> Dic
         dates = [d for d in (agg["exec_max"], agg["btk_max"]) if d]
         if dates:
             values["last_operation_date"] = max(dates).isoformat()
+
+    # Флаг устаревшей версии паспорта: снапшот против актуальной версии шаблона.
+    # Именно в values (per-instance), а не в table_schemas.ui: схемы общие
+    # на страницу через pageData — флаг затечёт на соседние карточки.
+    values["passport_outdated"] = bool(
+        passport and passport.template
+        and passport.template_version != passport.template.version
+    )
 
     tables_spec = production_tables_schema(obj_type)
     table_schemas = {

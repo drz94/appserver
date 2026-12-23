@@ -87,5 +87,6 @@
 .instance-card.status-in_progress { background: var(--input-disabled); }
 .instance-card.status-completed   { background: var(--pale-pale-green); }
 .instance-card.status-testing     { background: var(--pale-yellow); }
+.instance-card.status-assembling  { background: var(--pale-pale-yellow); }
 .instance-card.status-stored      { background: var(--pale-green); }
 .instance-card.status-broken      { background: var(--pale-red); }

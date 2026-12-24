@@ -15,7 +15,7 @@ def _role_options():
 
 
 def passport_tables_schema():
-    w = [6, 15, 44, 15, 15, 5]
+    w = [6, 15, 44, 15, 13, 7]
     return [
         {
             "key": "passport",

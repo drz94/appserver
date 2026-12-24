@@ -249,3 +249,13 @@
     white-space: normal;
     display: inline-block;
 }
+/* Модалка отметки о выполнении: сетка строк и место галочки */
+.modal--completion .field-group {
+    display: grid;
+    grid-template-columns: 140px repeat(3, 1fr);
+    gap: 10px;
+    height: auto;
+    min-height: var(--item-height);
+}
+.modal--completion .field-group > * { min-width: 0; }
+.modal--completion .checkbox-control { justify-self: center; }

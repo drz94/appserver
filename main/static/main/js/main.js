@@ -271,7 +271,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 <div class="card-right">
                     <div class="card-status">${esc(c.status_display)}</div>
                     ${!isStored && c.last_operation ? `<div class="card-ops" title="${esc(c.last_operation)}">${UI_STRINGS.cardLastOp(esc(c.last_operation))}</div>` : ""}
-                    ${c.executor_name ? `<div class="card-executor" title="${esc(c.executor_name)}">${UI_STRINGS.cardExecutor(esc(c.executor_name))}</div>` : ""}
+                    ${!isStored && c.executor_name ? `<div class="card-executor" title="${esc(c.executor_name)}">${UI_STRINGS.cardExecutor(esc(c.executor_name))}</div>` : ""}
                 </div>
             </a>`;
         }).join("") + `</div>`;

@@ -1,3 +1,10 @@
+/* ==========================================================================
+   CONTROLS — единственный владелец оформления полей и контролов.
+   База (формы/модалки) + состояния disabled + модификатор --in-table.
+   Таблица (data-table.css) контролы НЕ стилизует.
+   ========================================================================== */
+
+/* --- Базовое поле формы --- */
 .form-control {
     flex: 1;
     min-width: 0;
@@ -10,31 +17,66 @@
     font-size: var(--font-size-common);
     font-family: inherit;
 }
+select.form-control { background-color: var(--input-active); }
+.form-control:focus { outline: none; }
+.form-control:disabled {
+    background-color: var(--input-disabled);
+    color: var(--color-disabled-row-text);
+    opacity: 1;
+    cursor: default;
+}
+input[type="number"].form-control:disabled::-webkit-inner-spin-button,
+input[type="number"].form-control:disabled::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+input[type="number"].form-control:disabled { -moz-appearance: textfield; }
+select.form-control optgroup { font-weight: bold; font-style: italic; }
+select.form-control option { font-weight: normal; font-style: normal; }
+.date-inline { flex: 0 0 240px; }
+.form-divider { height: 2px; background: var(--accent-color); margin: 18px 0; }
 
-select.form-control {
-    background-color: var(--input-active);
+/* --- Стрелка select (форма и таблица) --- */
+select.form-control,
+.data-table select {
+    appearance: none;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    background-image:
+        linear-gradient(45deg,  transparent 50%, var(--primary-color) 50%),
+        linear-gradient(135deg, var(--primary-color) 50%, transparent 50%);
+    background-position: calc(100% - 17px) center, calc(100% - 12px) center;
+    background-size: 5px 5px;
+    background-repeat: no-repeat;
+    padding-right: 32px;
+    cursor: pointer;
+}
+select.form-control:disabled,
+.data-table select:disabled {
+    background-image: none;
+    padding-right: 12px;
 }
 
-/* --- Целочисленный степпер ‹ 99 › (qty в составе, версия паспорта) ---
-   Единый контрол из tableCellControls.intStepper: ручной ввод запрещён,
-   значение меняется только стрелками. В режиме просмотра стрелки
-   «подкрашены в цвет фона» (visibility), ширина ячейки не прыгает. */
-.int-stepper {
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
-}
-
-/* В таблице: группа ‹ 99 › прижата к левому краю ячейки,
-   правый угол остаётся свободным для летающих кнопок строки */
-.data-table .int-stepper {
+/* --- Display-строки (нередактируемые значения) --- */
+.form-control-display {
+    min-height: 36px;
+    padding: 6px 12px;
     display: flex;
-    width: 100%;
-    justify-content: flex-start;
+    align-items: center;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+.form-control-display--field {
+    height: 36px;
+    padding: 0 12px;
+    background: var(--input-active);
+    border: none;
+    border-radius: var(--item-radius);
+    color: var(--primary-color);
 }
 
-/* В форме (Версия и т.п.): та же группа накладывается на длинное
-   белое поле — как обычный form-control */
+/* --- Целочисленный степпер ‹ 99 › --- */
+.int-stepper { display: inline-flex; align-items: center; gap: 2px; }
 .int-stepper--field {
     display: flex;
     align-items: center;
@@ -48,7 +90,6 @@ select.form-control {
     color: var(--primary-color);
     font-size: var(--font-size-common);
 }
-
 .int-stepper__btn {
     width: 16px;
     height: 18px;
@@ -65,17 +106,10 @@ select.form-control {
     align-items: center;
     justify-content: center;
 }
-
-.int-stepper__btn:hover:not(:disabled) {
-    background: var(--input-active);
-}
-
-.int-stepper--field .int-stepper__btn:hover:not(:disabled) {
-    background: #fff;
-}
-
+.int-stepper__btn:hover:not(:disabled) { background: var(--input-active); }
+.int-stepper--field .int-stepper__btn:hover:not(:disabled) { background: #fff; }
 .int-stepper__value {
-    width: 3ch;            /* два символа + небольшой запас */
+    width: 3ch;
     min-width: 2.5ch;
     text-align: center;
     padding: 1px 2px;
@@ -87,208 +121,137 @@ select.form-control {
     font-family: inherit;
     cursor: default;
 }
-
-/* Режим просмотра: стрелки невидимы, рамка и фон убраны — вид как у текста */
-.int-stepper--disabled .int-stepper__btn {
-    visibility: hidden;
-}
-
-.int-stepper--disabled .int-stepper__value {
-    border-color: transparent;
-    background: transparent;
-}
-
-/* Режим просмотра в форме: тот же вид, что у .form-control:disabled —
-   сплошной фон без прозрачности (opacity давал грязный оттенок на тёмном фоне) */
+.int-stepper--disabled .int-stepper__btn { visibility: hidden; }
+.int-stepper--disabled .int-stepper__value { border-color: transparent; background: transparent; }
 .int-stepper--field.int-stepper--disabled {
     background-color: var(--input-disabled);
     color: var(--color-disabled-row-text);
 }
+.int-stepper--field.int-stepper--disabled .int-stepper__value { color: var(--color-disabled-row-text); }
+/* в таблице: группа прижата влево, правый угол свободен под кнопки строки */
+.int-stepper--in-table,
+.data-table .int-stepper { display: flex; width: 100%; justify-content: flex-start; }
 
-.int-stepper--field.int-stepper--disabled .int-stepper__value {
-    color: var(--color-disabled-row-text);
-}
-
-/* Стрелка для всех активных выпадающих списков */
-select.form-control,
-.data-table select {
+/* --- Checkbox  --- */
+.checkbox-control,
+.data-table input[type="checkbox"] {
     appearance: none;
     -webkit-appearance: none;
-    -moz-appearance: none;
-    background-image:
-        linear-gradient(45deg,  transparent 50%, var(--primary-color) 50%),
-        linear-gradient(135deg, var(--primary-color) 50%, transparent 50%);
-    background-position:
-        calc(100% - 17px) center,
-        calc(100% - 12px) center;
-    background-size: 5px 5px, 5px 5px;
-    background-repeat: no-repeat;
-    padding-right: 32px;
-    cursor: pointer;
-}
-
-/* В disabled состоянии убираем стрелку у всех выпадающих списков */
-select.form-control:disabled,
-.data-table select:disabled {
-    background-image: none;
-    padding-right: 12px;
-}
-
-.form-control:disabled {
-    background-color: var(--input-disabled);
-    color: var(--color-disabled-row-text);
-    opacity: 1;
-    cursor: default;
-}
-
-select.form-control:disabled {
-    background-image: none;
-    padding-right: 12px;
-}
-.form-control:focus {
-    outline: none;
-}
-
-/* ==========================================================================
-   СВОРАЧИВАЕМЫЕ СЕКЦИИ (FOLDABLE SECTIONS)
-   ========================================================================== */
-.foldable-section {
-    margin-bottom: 20px;
-    border-bottom: 2px solid var(--accent-color);
-    padding-bottom: 16px;
-}
-.foldable-section-header {
-    list-style: none;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 8px 4px;
-    font-size: var(--font-size-header, 1.1rem);
-    font-weight: bold;
-    font-style: italic;
-    color: var(--text-color);
-    cursor: pointer;
-    user-select: none;
-}
-.foldable-section-header::-webkit-details-marker { display: none; }
-.foldable-section-header:hover { color: var(--accent-color); }
-.foldable-section-header::after {
-    content: "";
-    width: 7px;
-    height: 7px;
-    flex-shrink: 0;
-    border-right: 2px solid currentColor;
-    border-bottom: 2px solid currentColor;
-    transform: rotate(-45deg);
-    margin-right: 6px;
-    opacity: 0.8;
-}
-.foldable-section[open] > .foldable-section-header::after {
-    transform: rotate(45deg);
-}
-.foldable-section-body { padding-top: 12px; }
-
-.foldable-section-body,
-.data-table,
-#pm-tables-container,
-#pr-tables-container { overflow-anchor: none; }
-
-/* Блоки внутри секции: вертикальный стек */
-.section-block + .section-block { margin-top: 16px; }
-
-/* Приписка в заголовке секции: слоты фич в одну строку */
-.section-title-note {
-    margin-left: auto;
-    margin-right: 12px;
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
-    font-size: var(--font-size-small);
-    color: var(--accent-color);
-}
-.section-title-note:empty,
-.section-title-note [data-note-slot]:empty { display: none; }
-
-/* ==========================================================================
-   КОНТРОЛ «ГАЛОЧКА» (отметки о выполнении) и display-строки
-   ========================================================================== */
-.tick-control,
-.data-table input[type="checkbox"] {
     width: 22px;
     height: 22px;
-    flex: 0 0 auto;
+    min-height: 22px;
+    margin: 0;
     padding: 0;
+    flex: 0 0 auto;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    background: var(--input-active);
-    border: var(--common-border);
+    background-color: var(--input-active);
+    border: 1px solid var(--color-table-border);
     border-radius: var(--small-btn-radius, 4px);
+    box-sizing: border-box;
     cursor: pointer;
 }
-
-/* Отметка рисуется двумя повёрнутыми бордерами — без файла иконки */
-.tick-control::after {
+.checkbox-control::after,
+.data-table input[type="checkbox"]::after {
     content: "";
     width: 11px;
     height: 6px;
-    border-left: 2px solid var(--accent-color);
-    border-bottom: 2px solid var(--accent-color);
+    border-left: 2px solid var(--primary-color);
+    border-bottom: 2px solid var(--primary-color);
     transform: rotate(-45deg) translate(1px, -1px);
     opacity: 0;
 }
 
-.tick-control--checked::after {
+.checkbox-control:checked::after,
+.data-table input[type="checkbox"]:checked::after {
     opacity: 1;
 }
 
-.tick-control:disabled {
-    background: var(--input-disabled);
+.checkbox-control:disabled,
+.data-table input[type="checkbox"]:disabled,
+.data-table td.cell-disabled input[type="checkbox"] {
+    background-color: var(--input-disabled);
+    border-color: transparent;
     cursor: default;
+    opacity: 1;
 }
-
-/* Нередактируемое значение в формах (контекст модалок) */
-.form-control-display {
-    min-height: 36px;
-    padding: 6px 12px;
+.data-table input[type="checkbox"],
+.data-table .checkbox-control {
+    display: grid;          /* блочный контейнер → margin:auto центрирует по горизонтали */
+    place-items: center;    /* галочка (::after) по центру самого квадрата */
+    margin: 0 auto;
+}
+/* ==========================================================================
+   --in-table: контрол внутри ячейки.
+   База задаётся ОДИН раз (класс + контекст ячейки); дальше — только
+   состояния и варианты, без пересекающихся переопределений.
+   ========================================================================== */
+.control--in-table,
+.data-table td > span:not(.int-stepper),
+.data-table td > input:not(.int-stepper__value):not([type="checkbox"]),
+.data-table td > select,
+.data-table td > textarea,
+.data-table td > a.table-item-link,
+.data-table td .filedialog-input {
+    width: 100%;
+    min-height: 40px;
+    padding: 9px 12px;
+    margin: 0;
+    border: none;
+    border-radius: inherit;
+    background: transparent;
+    color: var(--primary-color);
+    font-family: inherit;
+    font-size: var(--font-size-common);
+    line-height: 1.4;
+    text-align: left;
+    box-sizing: border-box;
     display: flex;
     align-items: center;
-    flex: 1 1 auto;
-    min-width: 0;
 }
-
-/* ==========================================================================
-   МОДАЛКА ОТМЕТКИ О ВЫПОЛНЕНИИ: все строки — три колонки равной ширины
-   ========================================================================== */
-.modal--completion .field-group {
-    display: grid;
-    grid-template-columns: 140px repeat(3, 1fr);
-    gap: 10px;
-    height: auto;
-    min-height: var(--item-height);
+.data-table td textarea,
+.data-table td .filedialog-input { display: block; resize: none; overflow: hidden; }
+.data-table td select { padding-left: 8px; }
+.data-table td select:not(:disabled) { background-color: var(--input-active); }
+.data-table td a.table-item-link {
+    text-decoration: underline;
+    text-decoration-color: var(--primary-color);
+    text-underline-offset: 4px;
+    cursor: pointer;
 }
-
-.modal--completion .field-group > * {
-    min-width: 0;
+.data-table td a.table-item-link:hover { color: #fff; }
+.data-table td input:focus,
+.data-table td select:focus,
+.data-table td textarea:focus {
+    outline: none;
+    box-shadow: none;
+    background: transparent;
 }
-
-/* Галочка — по центру своей колонки; форма — скруглённый квадрат
-   (как у прочих мелких кнопок, радиус из темы) */
-.modal--completion .tick-control {
-    justify-self: center;
+/* первый столбец — по центру */
+.data-table td.col-first > span,
+.data-table td.col-first > a.table-item-link { justify-content: center; padding: 9px 4px; }
+.data-table td.col-first input,
+.data-table td.col-first textarea,
+.data-table td.col-first select { text-align: center; padding: 9px 4px; height: 40px; }
+/* просмотр: заблокированные ячейки */
+.data-table td.cell-disabled input,
+.data-table td.cell-disabled select,
+.data-table td.cell-disabled textarea,
+.data-table td.cell-disabled .filedialog-input {
+    background-color: transparent;
+    color: var(--color-disabled-row-text);
+    opacity: 1;
+    cursor: default;
 }
-
-/* Нередактируемое поле-плашка в стиле селекта (роль БТК в модалке) */
-.form-control-display--field {
-    height: 36px;
-    padding: 0 12px;
-    background: var(--input-active);
-    border: none;
-    border-radius: var(--item-radius);
-    color: var(--primary-color);
-}
-
-/* Пустая приписка в заголовке секции не занимает место */
-.table-progress:empty {
-    display: none;
-}
+.data-table td.cell-disabled a.table-item-link { cursor: pointer; }
+/* календарь */
+.data-table input[type="date"]::-webkit-calendar-picker-indicator { display: none; -webkit-appearance: none; }
+.data-table input[type="date"] { cursor: pointer; }
+/* без анимаций */
+.form-control,
+.int-stepper,
+.checkbox-control,
+.data-table input,
+.data-table textarea,
+.data-table select { transition: none; }

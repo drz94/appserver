@@ -287,23 +287,19 @@
             return div;
         }
 
-        // Кастомная «галочка»: белое окошко с акцентной рамкой, отметка рисуется CSS
-        if (field.type === 'tick') {
-            const box = document.createElement('button');
-            box.type = 'button';
-            box.className = 'tick-control';
-            box.dataset.fieldKey = field.key;
-            box.disabled = !isEditMode || Boolean(field.readonly);
-            box.setAttribute('aria-pressed', String(Boolean(values[field.key])));
-            box.classList.toggle('tick-control--checked', Boolean(values[field.key]));
-            box.addEventListener('click', () => {
-                if (box.disabled) return;
-                const next = !values[field.key];
-                values[field.key] = next;
-                box.classList.toggle('tick-control--checked', next);
-                box.setAttribute('aria-pressed', String(next));
+        if (field.type === 'tick' || field.type === 'checkbox') {
+            const checkbox = document.createElement('input');
+            checkbox.type = 'checkbox';
+            checkbox.className = 'checkbox-control';
+            checkbox.dataset.fieldKey = field.key;
+            checkbox.disabled = !isEditMode || Boolean(field.readonly);
+            checkbox.checked = Boolean(values[field.key]);
+
+            checkbox.addEventListener('change', () => {
+                values[field.key] = checkbox.checked;
             });
-            return box;
+
+            return checkbox;
         }
 
         // Целочисленное поле — степпер ‹ › без ручного ввода (единый контрол с qty)

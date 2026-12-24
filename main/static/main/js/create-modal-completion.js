@@ -75,8 +75,7 @@
                     // Галочка не живёт без ФИО — снимаем молча, без алертов
                     if (box.disabled && values[box.dataset.fieldKey]) {
                         values[box.dataset.fieldKey] = false;
-                        box.classList.remove('tick-control--checked');
-                        box.setAttribute('aria-pressed', 'false');
+                        box.checked = false;
                     }
                 });
             }

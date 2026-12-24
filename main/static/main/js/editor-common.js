@@ -248,8 +248,187 @@ window.editorCommon = (function () {
             },
         });
     }
+    // -----------------------------------------------------------------------
+    // 5. Базовые строки UI. Страницы расширяют: { ...BASE_UI_STRINGS, ...свои }.
+    // -----------------------------------------------------------------------
+    const BASE_UI_STRINGS = {
+        initialTitle:           'Начало работы',
+        alertErrorTitle:        'Ошибка',
+        alertReadError:         'Ошибка чтения базы данных',
+        warningTitle:           'Внимание',
+        relationsTitleFallback: 'Связи',
+        alertSaved:             'Сохранено успешно!',
+        alertSavedTitle:        'Готово',
+        deleteBtn:              'Удалить',
+        cancelBtn:              'Отмена',
+        fileNotFoundTitle:      'Файл не найден',
+        createBtn:              'Создать',
+    };
 
+    // -----------------------------------------------------------------------
+    // 6. Загрузка карточки: loadSeq + absorbMeta + запись в кеш.
+    //    Различия страниц — url, имя GET-параметра и normalize(data) → values.
+    // -----------------------------------------------------------------------
+    function createLoader({ store, url, paramName, normalize }) {
+        let seq = 0;
+        return async function ensureLoaded(type, id) {
+            if (store.getEntry(type, id) && store.pageData.relations_loaded[type]) return true;
+            const mySeq = ++seq;
+            const data = await window.apiHelper.get(`${url}?${paramName(type)}=${id}`);
+            if (!data || mySeq !== seq) return false;
+            store.absorbMeta(data);
+            store.bucket(type)[id] = {
+                panel_title: data.panel_title,
+                values:      normalize ? normalize(data) : { ...(data.values || {}) },
+                tables:      data.tables    || {},
+                relations:   data.relations || [],
+            };
+            return true;
+        };
+    }
+
+    // -----------------------------------------------------------------------
+    // 7. Выбор карточки: payload, адресная строка, welcome/form, заголовок.
+    //    formatTitle(entry, type) — единственное различие страниц.
+    //    ВАЖНО: onSelected вызывается ДО setEditMode — тот синхронно зовёт
+    //    onEdit → render*, а рендер читает payload из состояния страницы.
+    // -----------------------------------------------------------------------
+    function selectCard({ nodes, actionsCtrl, store, urls, type, id,
+                          formatTitle, editMode, onSelected }) {
+        const entry = store.getEntry(type, id);
+        if (!entry) {
+            window.createModal.alert(BASE_UI_STRINGS.alertReadError, BASE_UI_STRINGS.alertErrorTitle);
+            return false;
+        }
+        const openUrlTpl = type === 'device' ? urls.open_device : urls.open_component;
+        if (openUrlTpl) {
+            history.replaceState({ type, id }, '', openUrlTpl.replace('/0/', `/${id}/`));
+        }
+        const pd = store.pageData;
+        const payload = {
+            table_schemas:        pd.table_schemas,
+            sources:              pd.sources,
+            fields:               pd.schemas[type],
+            relations_schema_key: pd.relations_schema_key[type]
+                || (type === 'device' ? 'device_relations' : 'component_relations'),
+            available_relations:  pd.available_relations[type] || [],
+            panel_title:          entry.panel_title,
+            values:               { ...(entry.values || {}) },
+            tables:               store.cloneTables(entry.tables),
+            relations:            (entry.relations || []).map(r => ({ ...r })),
+        };
+        const title = formatTitle(entry, type);
+        nodes.welcome.style.display        = 'none';
+        nodes.form.style.display           = 'block';
+        nodes.title.firstChild.textContent = title;
+        actionsCtrl.setSelection(true);
+        if (onSelected) onSelected({ type, id, entry, payload, title });
+        actionsCtrl.setEditMode(!!editMode);
+        return true;
+    }
+
+    // Сброс страницы к приветствию. resetUrl — только production ('/production/').
+    function showWelcome({ nodes, actionsCtrl, title, resetUrl }) {
+        nodes.title.firstChild.textContent = title;
+        nodes.form.style.display           = 'none';
+        nodes.welcome.style.display        = 'flex';
+        nodes.treePanel.querySelectorAll('.tree-leaf')
+            .forEach(d => d.classList.remove('active'));
+        actionsCtrl.setSelection(false);
+        if (resetUrl && window.location.pathname !== resetUrl) {
+            history.replaceState(null, '', resetUrl);
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // 8. Секция связей: заголовок, фильтр/сортировка ТОЛЬКО в просмотре
+    //    (в редактировании строки не прыгают под курсором), сворачивание.
+    //    Возвращает подготовленный items — страница пишет его в payload.
+    // -----------------------------------------------------------------------
+    function renderRelations({ wrap, titleEl, schema, items, isEditMode,
+                               availableOptions, defaultNewRow, onItemLinkClick }) {
+        const ui = schema.ui || {};
+        if (titleEl) titleEl.textContent = schema.title || BASE_UI_STRINGS.relationsTitleFallback;
+        if (!isEditMode) {
+            items = (items || []).filter(r => r && r.id);
+            items.sort((a, b) =>
+                String(a.category_display || '').localeCompare(String(b.category_display || ''), 'ru')
+                || String(a.subcategory_display || '').localeCompare(String(b.subcategory_display || ''), 'ru')
+                || String(a.label || '').localeCompare(String(b.label || ''), 'ru'));
+        }
+        const section  = wrap.closest('details');
+        const hasItems = (items || []).length > 0;
+        if (section) {
+            section.style.display = (ui.readonly && !hasItems) ? 'none' : '';
+            section.open = hasItems || isEditMode;
+        }
+        window.createRelationsTable.render({
+            ...ui,
+            container: wrap,
+            columns:   schema.columns || [],
+            items,
+            isEditMode,
+            defaultNewRow,
+            availableOptions,
+            onItemLinkClick,
+        });
+        return items;
+    }
+
+    // Переход по клику на связь. revealNode: revealInTree (production,
+    // ленивое дерево) или highlightTreeNode (паспорта, статическое).
+    function createLinkedItemOpener({ ensureLoaded, revealNode, selectItem, getFallbackType }) {
+        return async function openLinkedItem(row) {
+            const targetType = row.kind || (getFallbackType && getFallbackType());
+            const targetId   = Number(row.id);
+            if (!targetType || !targetId) return;
+            if (!await ensureLoaded(targetType, targetId)) return;
+            await revealNode(targetType, targetId);
+            selectItem(targetType, targetId);
+        };
+    }
+
+    // -----------------------------------------------------------------------
+    // 9. Мелкие общие куски.
+    // -----------------------------------------------------------------------
+
+    // Сохранить позицию скролла window и панели вокруг перерисовки DOM.
+    function keepScroll(panelBody, renderFn) {
+        const winY = window.scrollY;
+        const boxY = panelBody ? panelBody.scrollTop : 0;
+        renderFn();
+        requestAnimationFrame(() => {
+            window.scrollTo(0, winY);
+            if (panelBody) panelBody.scrollTop = boxY;
+        });
+    }
+
+    // После save/delete: списки связей + кеш противоположного типа.
+    function invalidateCaches(store, type) {
+        store.resetRelationsCache();
+        store.pageData[type === 'device' ? 'components' : 'devices'] = {};
+    }
+
+    // Начало openCreateModal: предложить сохранить несохранённые правки.
+    async function guardUnsaved({ actionsCtrl, onSave, currentType, currentId, selectItem }) {
+        if (!actionsCtrl.isEditMode) return true;
+        if (!await window.createModal.confirmUnsaved(onSave)) return false;
+        if (currentId) selectItem(currentType, currentId, { editMode: false });
+        return true;
+    }
+
+    // Раскрыть корневые ветки дерева после первого render.
+    function expandRootBranches(treePanel) {
+        treePanel.querySelectorAll('details').forEach((d) => {
+            if (!d.parentElement.closest('details')) d.open = true;
+        });
+    }
+    const RELATION_SCHEMA_KEYS = new Set(['device_relations', 'component_relations']);
+
+    // ... перед return:
     return {
+        RELATION_SCHEMA_KEYS,
+        BASE_UI_STRINGS,
         createEditorStore,
         createOpenAttachment,
         buildTableSources,
@@ -257,5 +436,14 @@ window.editorCommon = (function () {
         initDirectLink,
         highlightTreeNode,
         bindTreeSelection,
+        createLoader,
+        selectCard,
+        showWelcome,
+        renderRelations,
+        createLinkedItemOpener,
+        keepScroll,
+        invalidateCaches,
+        guardUnsaved,
+        expandRootBranches,
     };
 })();

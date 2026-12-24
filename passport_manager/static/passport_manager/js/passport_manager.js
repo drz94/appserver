@@ -3,29 +3,21 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // =======================================================================
     // 0. Все видимые пользователю строки страницы — править только здесь.
+    //    База (общая с производством) — в editor-common.js.
     // =======================================================================
     const UI_STRINGS = {
-        initialTitle:           'Начало работы',
-        editTitlePrefix:        'Редактирование паспорта: ',
-        alertErrorTitle:        'Ошибка',
-        alertReadError:         'Ошибка чтения базы данных',
-        typeDevice:             'прибора',
+        ...window.editorCommon.BASE_UI_STRINGS,
+        editTitlePrefix:      'Редактирование паспорта: ',
+        typeDevice:           'прибора',
+        typeComponent:        'компонента',
         passportTitle: (typeStr, entityName) => `Паспорт ${typeStr}: ${entityName}`,
-        typeComponent:          'компонента',
-        relationsTitleFallback: 'Связи',
-        alertSaved:             'Сохранено успешно!',
-        alertSavedTitle:        'Готово',
-        deleteTitle:            'Удаление паспорта',
-        deleteBtn:              'Удалить',
-        cancelBtn:              'Отмена',
+        deleteTitle:          'Удаление паспорта',
         deleteMessage: (title) => `Удалить «${title}»? Это действие нельзя отменить.`,
-        saveFirstAttachment:    'Сначала сохраните паспорт, чтобы открыть новое вложение.',
-        warningTitle:           'Внимание',
-        fileNotFoundTitle:      'Файл не найден',
-        copyFromTitle:          'Скопировать из',
-        createTitleDevice:      'Создание прибора',
-        createTitleComponent:   'Создание компонента',
-        createBtn:              'Создать',
+        // У несохранённого паспорта вложение ещё не в базе — не открываем
+        saveFirstAttachment:  'Сначала сохраните паспорт, чтобы открыть новое вложение.',
+        copyFromTitle:        'Скопировать из',
+        createTitleDevice:    'Создание прибора',
+        createTitleComponent: 'Создание компонента',
     };
 
     // =======================================================================
@@ -44,26 +36,25 @@ document.addEventListener('DOMContentLoaded', function () {
         addCompBtn:      document.getElementById('addCompPassportBtn'),
     };
 
-    const RELATION_SCHEMA_KEYS = new Set(['device_relations', 'component_relations']);
+    const RELATION_SCHEMA_KEYS = window.editorCommon.RELATION_SCHEMA_KEYS;
 
     // =======================================================================
     // 2. Состояние и локальный кеш (общий каркас — main/js/editor-common.js)
     // =======================================================================
     const store = window.editorCommon.createEditorStore();
-    const { pageData, bucket, getEntry, cloneTables, absorbMeta, resetRelationsCache } = store;
+    const { pageData, bucket, cloneTables, resetRelationsCache } = store;
 
     const openAttachment = window.editorCommon.createOpenAttachment({
         urls,
         strings: {
             fileNotFoundTitle:   UI_STRINGS.fileNotFoundTitle,
-            // У несохранённого паспорта вложение ещё не в базе — не открываем
             saveFirstAttachment: UI_STRINGS.saveFirstAttachment,
             warningTitle:        UI_STRINGS.warningTitle,
         },
     });
     // Обработчики кликов по ссылкам файлов (ссылаются по имени из schema.ui.fileClickHandler)
     const fileClickHandlers = {
-        openAttachment: (row) => openAttachment(row),
+        openAttachment: (row, ui) => openAttachment(row, ui),
     };
 
     const devicesTree   = JSON.parse(document.getElementById('devices-tree').textContent);
@@ -73,17 +64,14 @@ document.addEventListener('DOMContentLoaded', function () {
         devices_tree:   devicesTree,
         component_tree: componentTree,
     });
-    nodes.treePanel.querySelectorAll('details').forEach((d) => {
-        if (!d.parentElement.closest('details')) {
-            d.open = true;
-        }
-    });
+    // Только после первого render: дальше openState восстанавливается сам
+    window.editorCommon.expandRootBranches(nodes.treePanel);
+
     let currentType    = null;
     let currentId      = null;
     let payload        = null;
     let baseTitle      = UI_STRINGS.initialTitle;
     let baseEntityName = '';
-    let loadSeq        = 0;
 
     // =======================================================================
     // 3. Общие контролы UI (вкладки, поиск, кнопки действий и клик по дереву)
@@ -92,19 +80,19 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const actionsCtrl = window.actionButtons.init({
         onEdit: (editMode) => {
-            nodes.form.classList.toggle('edit-mode', editMode);
-
-            if (currentId && baseEntityName) {
-                nodes.title.firstChild.textContent = editMode
-                    ? UI_STRINGS.editTitlePrefix + baseEntityName
-                    : baseTitle;
-            }
-
-            if (payload) {
-                renderMetaFields();
-                renderDynamicTables();
-                renderRelationsTable();
-            }
+            window.editorCommon.keepScroll(nodes.form.parentElement, () => {
+                nodes.form.classList.toggle('edit-mode', editMode);
+                if (currentId && baseEntityName) {
+                    nodes.title.firstChild.textContent = editMode
+                        ? UI_STRINGS.editTitlePrefix + baseEntityName
+                        : baseTitle;
+                }
+                if (payload) {
+                    renderMetaFields();
+                    renderDynamicTables();
+                    renderRelationsTable();
+                }
+            });
         },
         onSave:   handleSave,
         onDelete: handleDelete,
@@ -123,14 +111,8 @@ document.addEventListener('DOMContentLoaded', function () {
         payload        = null;
         baseEntityName = '';
         baseTitle      = UI_STRINGS.initialTitle;
-
-        nodes.title.firstChild.textContent = baseTitle;
-        nodes.form.style.display           = 'none';
-        nodes.welcome.style.display        = 'flex';
-        nodes.treePanel.querySelectorAll('.tree-leaf')
-            .forEach(d => d.classList.remove('active'));
-
-        actionsCtrl.setSelection(false);
+        // homeUrl: после удаления в адресной строке не остаётся URL удалённого шаблона
+        window.editorCommon.showWelcome({ nodes, actionsCtrl, homeUrl: '/passports/' });
     }
 
     const highlightTreeNode = window.editorCommon.highlightTreeNode;
@@ -138,76 +120,26 @@ document.addEventListener('DOMContentLoaded', function () {
     // =======================================================================
     // 4. Загрузка и выбор элемента
     // =======================================================================
-    async function ensureLoaded(type, id) {
-        if (getEntry(type, id) && pageData.relations_loaded[type]) return true;
-
-        const seq   = ++loadSeq;
-        const param = type === 'device'
-            ? `device_template_id=${id}`
-            : `component_template_id=${id}`;
-
-        const data = await window.apiHelper.get(`${urls.get_template}?${param}`);
-        if (!data || seq !== loadSeq) return false;
-
-        absorbMeta(data);
-
-        bucket(type)[id] = {
-            panel_title: data.panel_title,
-            values:      data.values    || {},
-            tables:      data.tables    || {},
-            relations:   data.relations || [],
-        };
-
-        return true;
-    }
+    const ensureLoaded = window.editorCommon.createLoader({
+        store,
+        url:       urls.get_template,
+        paramName: (t) => (t === 'device' ? 'device_template_id' : 'component_template_id'),
+    });
 
     function selectItem(type, id, options = {}) {
-        const entry = getEntry(type, id);
-        if (!entry) {
-            window.createModal.alert(UI_STRINGS.alertReadError, UI_STRINGS.alertErrorTitle);
-            return;
-        }
-
-        currentType = type;
-        currentId   = id;
-
-        // Адресная строка отражает выбранный шаблон: /passports/device/12/
-        // (replaceState — не плодим историю браузера на каждый клик по дереву)
-        const openUrlTpl = type === 'device' ? urls.open_device : urls.open_component;
-        if (openUrlTpl) {
-            history.replaceState({ type, id }, '', openUrlTpl.replace('/0/', `/${id}/`));
-        }
-
-        const relKey    = pageData.relations_schema_key[type]
-            || (type === 'device' ? 'device_relations' : 'component_relations');
-        const relSchema = pageData.table_schemas[relKey] || {};
-
-        payload = {
-            table_schemas:        pageData.table_schemas,
-            sources:              pageData.sources,
-            fields:               pageData.schemas[type],
-            relations_schema_key: relKey,
-            available_relations:  pageData.available_relations[type] || [],
-            panel_title:          entry.panel_title,
-            values:               { ...(entry.values || {}) },
-            tables:               cloneTables(entry.tables),
-            relations:            (entry.relations || []).map(r => ({ ...r })),
-        };
-
-        baseEntityName = entry.panel_title;
-        const typeStr  = type === 'device' ? UI_STRINGS.typeDevice : UI_STRINGS.typeComponent;
-        baseTitle      = UI_STRINGS.passportTitle(typeStr, baseEntityName);
-
-        if (nodes.relationsTitle) {
-            nodes.relationsTitle.textContent = relSchema.title || UI_STRINGS.relationsTitleFallback;
-        }
-
-        nodes.welcome.style.display        = 'none';
-        nodes.form.style.display           = 'block';
-        nodes.title.firstChild.textContent = baseTitle;
-
-        actionsCtrl.setSelection(true);
-        actionsCtrl.setEditMode(!!options.editMode);
+        return window.editorCommon.selectCard({
+            nodes, actionsCtrl, store, urls, type, id,
+            editMode: options.editMode,
+            formatTitle: (entry, t) => UI_STRINGS.passportTitle(
+                t === 'device' ? UI_STRINGS.typeDevice : UI_STRINGS.typeComponent,
+                entry.panel_title),
+            onSelected: (sel) => {
+                currentType = sel.type; currentId = sel.id;
+                payload = sel.payload;
+                baseEntityName = sel.entry.panel_title;
+                baseTitle = sel.title;
+            },
+        });
     }
 
     // =======================================================================
@@ -228,13 +160,11 @@ document.addEventListener('DOMContentLoaded', function () {
         payload.relations = (payload.relations || []).filter(
             r => r && r.id && r.kind
         );
-
         // Сервер — источник истины: черновые строки (skip_if_empty) он
         // отбрасывает, порядок и ID проставляет — берём его таблицы.
         if (result.tables) payload.tables = result.tables;
 
         const newTitle = result.panel_title || baseEntityName;
-
         bucket(currentType)[currentId] = {
             panel_title: newTitle,
             values:      { ...payload.values },
@@ -242,13 +172,8 @@ document.addEventListener('DOMContentLoaded', function () {
             relations:   (payload.relations || []).map(r => ({ ...r })),
         };
 
-        resetRelationsCache();
-
-        if (currentType === 'device') {
-            pageData.components = {};
-        } else {
-            pageData.devices = {};
-        }
+        // Списки связей + кеш противоположного типа (составы могли измениться)
+        window.editorCommon.invalidateCaches(store, currentType);
 
         if (result.trees) window.createTree.render(result.trees);
         highlightTreeNode(currentType, currentId);
@@ -264,7 +189,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
     async function handleDelete() {
         if (!currentId) return;
-
         const titleText = nodes.title.firstChild.textContent.trim();
         const confirmed = await window.createModal.confirm(
             UI_STRINGS.deleteMessage(titleText),
@@ -281,13 +205,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!result) return;
 
         delete bucket(currentType)[currentId];
-        resetRelationsCache();
-
-        if (currentType === 'device') {
-            pageData.components = {};
-        } else {
-            pageData.devices = {};
-        }
+        window.editorCommon.invalidateCaches(store, currentType);
 
         if (result.trees) window.createTree.render(result.trees);
         resetInterface();
@@ -320,46 +238,23 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
+    const openLinkedItem = window.editorCommon.createLinkedItemOpener({
+        ensureLoaded,
+        revealNode: async (t, id) => highlightTreeNode(t, id),
+        selectItem: (t, id) => selectItem(t, id),
+        getFallbackType: () => (currentType === 'device' ? 'component' : 'device'),
+    });
+
     function renderRelationsTable() {
-        const schemaKey = payload.relations_schema_key;
-        const schema    = payload.table_schemas[schemaKey] || {};
-        const ui        = schema.ui || {};
-
-        if (!actionsCtrl.isEditMode) {
-            payload.relations = (payload.relations || []).filter(r => r && r.id);
-        }
-        payload.relations.sort((a, b) =>
-            String(a.category_display || '').localeCompare(String(b.category_display || ''), 'ru')
-            || String(a.subcategory_display || '').localeCompare(String(b.subcategory_display || ''), 'ru')
-            || String(a.label || '').localeCompare(String(b.label || ''), 'ru')
-        );
-        // Пустую таблицу связей сворачиваем при открытии.
-        const section = nodes.relationsWrap.closest('details');
-        if (section) {
-            section.open = (payload.relations || []).length > 0 || actionsCtrl.isEditMode;
-        }
-
-        window.createRelationsTable.render({
-            ...ui,
-            container:        nodes.relationsWrap,
-            columns:          schema.columns || [],
+        payload.relations = window.editorCommon.renderRelations({
+            wrap:             nodes.relationsWrap,
+            titleEl:          nodes.relationsTitle,
+            schema:           payload.table_schemas[payload.relations_schema_key] || {},
             items:            payload.relations,
             isEditMode:       actionsCtrl.isEditMode,
-            defaultNewRow:    { kind: '', id: '', category: '', subcategory: '' },
             availableOptions: payload.available_relations || [],
-            onItemLinkClick:  async (row) => {
-                // kind приходит с бэка: 'component' | 'device'
-                const targetType = row.kind
-                    || (currentType === 'device' ? 'component' : 'device');
-                const targetId   = Number(row.id);
-                if (!targetId) return;
-
-                const ok = await ensureLoaded(targetType, targetId);
-                if (!ok) return;
-
-                highlightTreeNode(targetType, targetId);
-                selectItem(targetType, targetId);
-            },
+            defaultNewRow:    { kind: '', id: '', category: '', subcategory: '' },
+            onItemLinkClick:  openLinkedItem,
         });
     }
 
@@ -372,19 +267,15 @@ document.addEventListener('DOMContentLoaded', function () {
     // Загружает схему полей и справочники для модалки создания (кэшируется).
     async function loadCreateSchema(type) {
         const sourceKey = type === 'device' ? 'existing_devices' : 'existing_components';
-
         if (!pageData.schemas[type]?.length || !pageData.sources?.[sourceKey]) {
             const data = await window.apiHelper.get(`${urls.get_schema}?type=${type}`);
             if (!data) return null;
-
             pageData.schemas[type] = data.fields  || [];
             pageData.sources       = data.sources || pageData.sources;
         }
-
         const baseFields = (pageData.schemas[type] || []).filter(
             (f) => f.target !== 'PassportTemplate'
         );
-
         // «Скопировать из» — последним: сначала заполняем карточку, потом (по желанию) источник копии
         return [
             ...baseFields,
@@ -400,11 +291,10 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // Полный сценарий: создать объект и перейти на его карточку.
     async function openCreateModal(type) {
-        if (actionsCtrl.isEditMode) {
-            const ok = await window.createModal.confirmUnsaved(handleSave);
-            if (!ok) return;
-            if (currentId) selectItem(currentType, currentId, { editMode: false });
-        }
+        const canProceed = await window.editorCommon.guardUnsaved({
+            actionsCtrl, onSave: handleSave, currentType, currentId, selectItem,
+        });
+        if (!canProceed) return;
 
         const createFields = await loadCreateSchema(type);
         if (!createFields) return;
@@ -428,7 +318,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
         const ok = await ensureLoaded(type, result.object_id);
         if (!ok) return;
-
         highlightTreeNode(type, result.object_id);
         selectItem(type, result.object_id, { editMode: true });
     }

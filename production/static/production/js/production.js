@@ -3,28 +3,20 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // =======================================================================
     // 0. Все видимые пользователю строки страницы — править только здесь.
+    //    База (общая с паспортами) — в editor-common.js.
     // =======================================================================
     const UI_STRINGS = {
-        initialTitle:           'Начало работы',
+        ...window.editorCommon.BASE_UI_STRINGS,
         editTitlePrefix:        'Редактирование: ',
-        alertErrorTitle:        'Ошибка',
-        alertReadError:         'Ошибка чтения базы данных',
-        relationsTitleFallback: 'Связи',
+        deleteTitle:            'Удаление изделия',
+        deleteMessage: (title) => `Удалить ${title}? Это действие нельзя отменить.`,
         statusRemoved:          'Снят',
         statusInstalled:        'Установлен',
         duplicateTitle:         'Проверьте таблицу связей',
         duplicateMessage: (label, statusLabel) =>
             `Дублирование ${label} со статусом ${statusLabel}`,
-        alertSaved:             'Сохранено успешно!',
-        alertSavedTitle:        'Готово',
-        deleteTitle:            'Удаление изделия',
-        deleteBtn:              'Удалить',
-        cancelBtn:              'Отмена',
-        deleteMessage: (title) => `Удалить ${title}? Это действие нельзя отменить.`,
-        fileNotFoundTitle:      'Файл не найден',
         createTitleDevice:      'Новый прибор',
         createTitleComponent:   'Новый компонент',
-        createBtn:              'Создать',
         completionTitle:        'Подтвердить выполнение',
         completionBtn:          'Подтвердить',
         rowHint:                'Нажмите, чтобы отметить выполнение',
@@ -35,10 +27,12 @@ document.addEventListener('DOMContentLoaded', function () {
                 ? `Исп.: ${execDone}/${total} · БТК: ${btkDone}/${btkTotal}`
                 : `Исп.: ${execDone}/${total}`,
         passportOutdated:       'Версия паспорта не совпадает с актуальной, обновить?',
+        passportVersions:       (from, to) => `v${from} → v${to}`,
         passportUpdateTitle:    'Обновление паспорта',
         passportUpdateConfirm:  'Паспорт будет пересобран по актуальной версии шаблона. '
                               + 'Отметки о выполнении сохраняются у совпавших операций.',
         passportUpdateBtn:      'Обновить',
+        passportUpdateBusy:     'Обновление…',
     };
 
     // =======================================================================
@@ -57,13 +51,13 @@ document.addEventListener('DOMContentLoaded', function () {
         addCompBtn:      document.getElementById('addCompBtn'),
     };
 
-    const RELATION_SCHEMA_KEYS = new Set(['device_relations', 'component_relations']);
+    const RELATION_SCHEMA_KEYS = window.editorCommon.RELATION_SCHEMA_KEYS;
 
     // =======================================================================
     // 2. Состояние и локальный кеш (общий каркас — main/js/editor-common.js)
     // =======================================================================
     const store = window.editorCommon.createEditorStore();
-    const { pageData, bucket, getEntry, cloneTables, absorbMeta, resetRelationsCache } = store;
+    const { pageData, bucket, getEntry, cloneTables, resetRelationsCache } = store;
 
     const openAttachment = window.editorCommon.createOpenAttachment({
         urls,
@@ -83,7 +77,6 @@ document.addEventListener('DOMContentLoaded', function () {
         leavesUrl:    urls.tree_leaves,
         doneStatuses: ['stored'],
     };
-
     window.createTree.render(
         {
             devices_tree:   devicesTree,
@@ -92,18 +85,52 @@ document.addEventListener('DOMContentLoaded', function () {
         ['devices', 'components'],
         treeOpts
     );
-
-    nodes.treePanel.querySelectorAll('details').forEach((d) => {
-        if (!d.parentElement.closest('details')) {
-            d.open = true;
-        }
-    });
+    // Только после первого render: дальше openState восстанавливается сам
+    window.editorCommon.expandRootBranches(nodes.treePanel);
 
     let currentType = null;
     let currentId   = null;
     let payload     = null;
     let baseTitle   = UI_STRINGS.initialTitle;
-    let loadSeq     = 0;
+
+    // БТК требуется не каждой операции. Единственная точка правды для счётчика
+    // в заголовке и для модалки — иначе они разъезжаются. undefined/null —
+    // страховка для старых ответов (БТК обязателен), явный false/0 — не нужен.
+    function isBtkRequired(row) {
+        const v = row ? row.btk_required : undefined;
+        if (v === undefined || v === null) return true;
+        return !(v === false || v === 0 || v === 'false' || v === '0');
+    }
+
+    // Паспортные таблицы: рабочий паспорт (ui.completion) и доп. поля.
+    function passportTableKeys() {
+        if (!payload) return [];
+        const schemas = payload.table_schemas || {};
+        const keys = Object.keys(payload.tables || {}).filter((k) => {
+            const s = schemas[k] || {};
+            return s.owner === 'passport'
+                || (s.ui || {}).completion
+                || k === 'passport'
+                || k === 'extra';
+        });
+        return keys.length
+            ? keys
+            : ['passport', 'extra'].filter((k) => payload.tables[k]);
+    }
+
+    // «Дата последней операции» — локальный пересчёт по отметкам паспорта.
+    // У строк без БТК btk_date просто null — flatMap/filter это переживает.
+    function recalcLastOperationDate() {
+        if (!payload) return;
+        const schemas = payload.table_schemas || {};
+        const rows = Object.entries(payload.tables || {})
+            .filter(([k]) => ((schemas[k] || {}).ui || {}).completion || k === 'passport')
+            .flatMap(([, items]) => items || []);
+        const dates = rows
+            .flatMap(r => [r.completion?.executor_date, r.completion?.btk_date])
+            .filter(Boolean);
+        payload.values.last_operation_date = dates.length ? dates.sort().at(-1) : null;
+    }
 
     // =======================================================================
     // 3. Общие контролы UI (вкладки, поиск, кнопки действий и клик по дереву)
@@ -117,29 +144,18 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const actionsCtrl = window.actionButtons.init({
         onEdit: (editMode) => {
-            // 1. Запоминаем текущую позицию скролла до перерисовки DOM
-            const winScrollY = window.scrollY;
-            const panelBody  = nodes.form.parentElement;
-            const boxScrollY = panelBody ? panelBody.scrollTop : 0;
-
-            nodes.form.classList.toggle('edit-mode', editMode);
-
-            if (currentId) {
-                nodes.title.firstChild.textContent = editMode
-                    ? `${UI_STRINGS.editTitlePrefix}${baseTitle}`
-                    : baseTitle;
-            }
-
-            if (payload) {
-                renderMetaFields();
-                renderDynamicTables();
-                renderRelationsTable();
-            }
-
-            // 2. Возвращаем скролл на место после того, как браузер пересчитает высоту таблиц
-            requestAnimationFrame(() => {
-                window.scrollTo(0, winScrollY);
-                if (panelBody) panelBody.scrollTop = boxScrollY;
+            window.editorCommon.keepScroll(nodes.form.parentElement, () => {
+                nodes.form.classList.toggle('edit-mode', editMode);
+                if (currentId) {
+                    nodes.title.firstChild.textContent = editMode
+                        ? `${UI_STRINGS.editTitlePrefix}${baseTitle}`
+                        : baseTitle;
+                }
+                if (payload) {
+                    renderMetaFields();
+                    renderDynamicTables();
+                    renderRelationsTable();
+                }
             });
         },
         onSave:   handleSave,
@@ -158,19 +174,9 @@ document.addEventListener('DOMContentLoaded', function () {
         currentId   = null;
         payload     = null;
         baseTitle   = UI_STRINGS.initialTitle;
-
-        nodes.title.firstChild.textContent = baseTitle;
-        nodes.form.style.display           = 'none';
-        nodes.welcome.style.display        = 'flex';
-        nodes.treePanel.querySelectorAll('.tree-leaf')
-            .forEach(d => d.classList.remove('active'));
-
-        actionsCtrl.setSelection(false);
         // Адресная строка возвращается к /production/ (replaceState —
         // не плодим историю браузера на действия внутри страницы)
-        if (window.location.pathname !== '/production/') {
-            history.replaceState(null, '', '/production/');
-        }
+        window.editorCommon.showWelcome({ nodes, actionsCtrl, homeUrl: '/production/' });
     }
 
     const highlightTreeNode = window.editorCommon.highlightTreeNode;
@@ -182,19 +188,16 @@ document.addEventListener('DOMContentLoaded', function () {
         const panelId    = type === 'component' ? 'tab-components' : 'tab-devices';
         const panel      = document.getElementById(panelId);
         const templateId = getEntry(type, id)?.values?.template_id;
-
         if (!panel || !templateId || !window.createTree.loadLazy) {
             highlightTreeNode(type, id);
             return;
         }
-
         const candidates = [...panel.querySelectorAll('details.tree-lazy')].filter((d) => {
             try {
                 const p = JSON.parse(d.dataset.lazyParams || '{}');
                 return String(p.template_id) === String(templateId);
             } catch (e) { return false; }
         });
-
         // Веток года у шаблона может быть несколько — нужная та, где есть лист
         for (const lazy of candidates) {
             let parent = lazy.parentElement ? lazy.parentElement.closest('details') : null;
@@ -206,74 +209,36 @@ document.addEventListener('DOMContentLoaded', function () {
             await window.createTree.loadLazy(lazy, urls.tree_leaves);
             if (lazy.querySelector(`.tree-leaf[data-id="${String(id)}"]`)) break;
         }
-
         highlightTreeNode(type, id);
     }
 
     // =======================================================================
     // 4. Загрузка и выбор элемента
     // =======================================================================
-    async function ensureLoaded(type, id) {
-        if (getEntry(type, id) && pageData.relations_loaded[type]) return true;
-
-        const seq   = ++loadSeq;
-        const param = type === 'device' ? `device_id=${id}` : `component_id=${id}`;
-
-        const data = await window.apiHelper.get(`${urls.get_instance}?${param}`);
-        if (!data || seq !== loadSeq) return false;
-
-        absorbMeta(data);
-
-        bucket(type)[id] = {
-            panel_title:      data.panel_title,
-            values:           data.values    || {},
-            tables:           data.tables    || {},
-            relations:        data.relations || [],
-        };
-
-        return true;
-    }
+    const ensureLoaded = window.editorCommon.createLoader({
+        store,
+        url:       urls.get_instance,
+        paramName: (t) => (t === 'device' ? 'device_id' : 'component_id'),
+        normalize: (data) => {
+            const values = { ...(data.values || {}) };
+            // Страховка: флаг устаревания может приехать и корнем ответа
+            if (values.passport_outdated === undefined && data.passport_outdated !== undefined) {
+                values.passport_outdated = data.passport_outdated;
+            }
+            return values;
+        },
+    });
 
     function selectItem(type, id, options = {}) {
-        const entry = getEntry(type, id);
-        if (!entry) {
-            window.createModal.alert(UI_STRINGS.alertReadError, UI_STRINGS.alertErrorTitle);
-            return;
-        }
-
-        currentType = type;
-        currentId   = id;
-
-        // Адресная строка отражает выбранное изделие: /production/device/123/.
-        // replaceState — не плодим историю браузера на каждый клик по дереву.
-        const openUrlTpl = type === 'device' ? urls.open_device : urls.open_component;
-        if (openUrlTpl) {
-            history.replaceState({ type, id }, '', openUrlTpl.replace('/0/', `/${id}/`));
-        }
-
-        const relKey    = pageData.relations_schema_key[type]
-            || (type === 'device' ? 'device_relations' : 'component_relations');
-
-        payload = {
-            table_schemas:        pageData.table_schemas,
-            sources:              pageData.sources,
-            fields:               pageData.schemas[type],
-            relations_schema_key: relKey,
-            available_relations:  pageData.available_relations[type] || [],
-            panel_title:          entry.panel_title,
-            values:               { ...(entry.values || {}) },
-            tables:               cloneTables(entry.tables),
-            relations:            (entry.relations || []).map(r => ({ ...r })),
-        };
-
-        baseTitle = entry.panel_title;
-
-        nodes.welcome.style.display        = 'none';
-        nodes.form.style.display           = 'block';
-        nodes.title.firstChild.textContent = baseTitle;
-
-        actionsCtrl.setSelection(true);
-        actionsCtrl.setEditMode(!!options.editMode);
+        return window.editorCommon.selectCard({
+            nodes, actionsCtrl, store, urls, type, id,
+            editMode:    options.editMode,
+            formatTitle: (entry) => entry.panel_title,
+            onSelected:  (sel) => {
+                currentType = sel.type; currentId = sel.id;
+                payload = sel.payload;  baseTitle = sel.title;
+            },
+        });
     }
 
     // =======================================================================
@@ -323,7 +288,6 @@ document.addEventListener('DOMContentLoaded', function () {
         payload.relations = (payload.relations || []).filter(
             r => r && r.id && r.kind
         );
-
         if (result.tables) payload.tables = result.tables;
         if (result.values) Object.assign(payload.values, result.values);
         baseTitle = result.panel_title || baseTitle;
@@ -335,13 +299,8 @@ document.addEventListener('DOMContentLoaded', function () {
             relations:   (payload.relations || []).map(r => ({ ...r })),
         };
 
-        resetRelationsCache();
-
-        if (currentType === 'device') {
-            pageData.components = {};
-        } else {
-            pageData.devices = {};
-        }
+        // Списки связей + кеш противоположного типа (составы могли измениться)
+        window.editorCommon.invalidateCaches(store, currentType);
 
         // Дерево перерисуется с сохранением открытых веток (openState
         // в create-tree), ленивые ветки года догрузятся сами
@@ -356,7 +315,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
     async function handleDelete() {
         if (!currentId) return;
-
         const confirmed = await window.createModal.confirm(
             UI_STRINGS.deleteMessage(baseTitle),
             UI_STRINGS.deleteTitle,
@@ -372,7 +330,9 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!result) return;
 
         delete bucket(currentType)[currentId];
-        resetRelationsCache();
+        // Кеш противоположного типа тоже сбрасываем: удалённый компонент
+        // не должен остаться в чужих составах/карточках
+        window.editorCommon.invalidateCaches(store, currentType);
 
         // Без принудительного раскрытия: открытые ветки восстанавливаются
         // через openState, ленивые папки года догружают листья сами
@@ -395,7 +355,12 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
+    // Предупреждение об устаревшем паспорте показываем один раз за перерисовку —
+    // у изделия одна паспортная секция с отметками, дубль кнопки не нужен.
+    let passportNoteShown = false;
+
     function renderDynamicTables() {
+        passportNoteShown = false;
         window.editorCommon.renderDynamicTables({
             form:               nodes.form,
             tablesContainer:    nodes.tablesContainer,
@@ -425,7 +390,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 },
             }),
             afterRenderSection: (key, ui, sectionEl) => {
-                if (ui.completion && sectionEl) updatePassportNote(key, sectionEl);
+                if (ui.completion && sectionEl) updatePassportNote(key, ui, sectionEl);
             },
         });
     }
@@ -433,9 +398,8 @@ document.addEventListener('DOMContentLoaded', function () {
     // Приписка в заголовке секции: слот версии + слот счётчика.
     // Слот версии стилизуется по [data-note-slot="version"] (production.css) —
     // классы не навешиваем; пустой слот скрывает общее правило :empty.
-    function updatePassportNote(key, sectionEl) {
+    function updatePassportNote(key, ui, sectionEl) {
         if (!sectionEl || !payload) return;
-
         const versionSlot  = window.createFoldableSection.noteSlot(sectionEl, 'version');
         const progressSlot = window.createFoldableSection.noteSlot(sectionEl, 'progress');
         if (!versionSlot || !progressSlot) return;
@@ -443,21 +407,36 @@ document.addEventListener('DOMContentLoaded', function () {
         const items    = payload.tables[key] || [];
         const total    = items.length;
         const execDone = items.filter(r => r.completion && r.completion.is_ok).length;
-        // БТК считаем только по строкам, где он требуется
-        const btkRows  = items.filter(r => r.btk_required !== false);
+        // БТК считаем только по строкам, где он требуется — тем же правилом,
+        // по которому модалка решает рисовать блок БТК
+        const btkRows  = items.filter(isBtkRequired);
         const btkTotal = btkRows.length;
         const btkDone  = btkRows.filter(r => r.completion && r.completion.btk_is_ok).length;
         progressSlot.textContent = UI_STRINGS.progressText(execDone, btkDone, total, btkTotal);
 
         versionSlot.replaceChildren();
-        if (key !== 'passport' || !payload.values.passport_outdated || actionsCtrl.isEditMode) return;
+        if (passportNoteShown || !payload.values.passport_outdated || actionsCtrl.isEditMode) return;
 
         const text = document.createElement('span');
         text.textContent = UI_STRINGS.passportOutdated;
+        versionSlot.appendChild(text);
+
+        const from = payload.values.passport_version;
+        const to   = payload.values.passport_template_version;
+        if (from !== undefined && from !== null && to !== undefined && to !== null
+            && String(from) !== String(to)) {
+            const ver = document.createElement('span');
+            ver.textContent = UI_STRINGS.passportVersions(from, to);
+            versionSlot.appendChild(ver);
+        }
 
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.setAttribute('aria-label', UI_STRINGS.passportUpdateBtn);
+        btn.disabled = passportUpdating;
+        btn.setAttribute('aria-label', passportUpdating
+            ? UI_STRINGS.passportUpdateBusy
+            : UI_STRINGS.passportUpdateBtn);
+        btn.setAttribute('aria-busy', passportUpdating ? 'true' : 'false');
         const img = document.createElement('img');
         img.src = '/static/main/img/update.svg';
         img.alt = '';
@@ -467,15 +446,16 @@ document.addEventListener('DOMContentLoaded', function () {
             e.stopPropagation();
             handleUpdatePassport();
         });
-
-        versionSlot.append(text, btn);
+        versionSlot.appendChild(btn);
+        passportNoteShown = true;
     }
+
     // «Обновить»: пересборка паспорта по актуальной версии шаблона.
     // Сервер сохраняет отметки у совпавших операций (order + operation).
     let passportUpdating = false;
-    async function handleUpdatePassport() {
-        if (passportUpdating || !currentId) return;
 
+    async function handleUpdatePassport() {
+        if (passportUpdating || !currentType || !currentId || !payload) return;
         const ok = await window.createModal.confirm(
             UI_STRINGS.passportUpdateConfirm,
             UI_STRINGS.passportUpdateTitle,
@@ -485,6 +465,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!ok) return;
 
         passportUpdating = true;
+        renderDynamicTables();   // кнопка гаснет — видно, что запрос пошёл
         try {
             const result = await window.apiHelper.post(urls.update_passport, {
                 object_type: currentType,
@@ -494,15 +475,14 @@ document.addEventListener('DOMContentLoaded', function () {
 
             // Берём только паспортные таблицы: несохранённые правки других
             // таблиц и связей остаются в payload нетронутыми
-            if (result.tables?.passport) payload.tables.passport = result.tables.passport;
-            if (result.tables?.extra)    payload.tables.extra    = result.tables.extra;
+            for (const k of passportTableKeys()) {
+                if (result.tables?.[k]) payload.tables[k] = result.tables[k];
+            }
             if (result.values) Object.assign(payload.values, result.values);
-
-            // «Дата последней операции» — локальный пересчёт, как в handleCompleteRow
-            const dates = (payload.tables.passport || [])
-                .flatMap(r => [r.completion?.executor_date, r.completion?.btk_date])
-                .filter(Boolean);
-            payload.values.last_operation_date = dates.length ? dates.sort().at(-1) : null;
+            // Пересборка прошла — предупреждение обязано исчезнуть даже если
+            // сервер не вернул флаг явно
+            payload.values.passport_outdated = result.values?.passport_outdated ?? false;
+            recalcLastOperationDate();
 
             // Локальный кеш — при возврате к изделию всё на месте
             const cached = bucket(currentType)[currentId];
@@ -510,28 +490,21 @@ document.addEventListener('DOMContentLoaded', function () {
                 cached.tables = cloneTables(payload.tables);
                 cached.values = { ...payload.values };
             }
-
             renderMetaFields();
-            renderDynamicTables();   // флаг сброшен — предупреждение исчезнет само
         } finally {
             passportUpdating = false;
+            renderDynamicTables();   // флаг сброшен — предупреждение исчезнет само
         }
     }
 
     // Плавающая галочка в паспорте → модалка отметки → POST complete-operation
     async function handleCompleteRow(row) {
         if (!row || !row.id) return;
-
-        const src = payload.sources || {};
-        // Списки ФИО по ролям: sources уже содержит role_<код> на каждую роль
-        const employeesByRole = {};
-        for (const [k, v] of Object.entries(src)) {
-            if (k.startsWith('role_')) employeesByRole[k.slice(5)] = v;
-        }
-
-        // БТК требуется не для каждой операции. !== false — страховка:
-        // если бэк ещё не отдаёт поле (undefined), поведение старое — БТК обязателен
-        const btkRequired = row.btk_required !== false;
+        // Справочники + списки ФИО по ролям (role_<код> → employees_by_role) —
+        // тот же расчёт, что и для таблиц в renderDynamicTables
+        const src = window.editorCommon.buildTableSources(payload.sources);
+        const employeesByRole = src.employees_by_role;
+        const btkRequired = isBtkRequired(row);
 
         const values = await window.createModal.completion({
             title:              UI_STRINGS.completionTitle,
@@ -548,6 +521,15 @@ document.addEventListener('DOMContentLoaded', function () {
         });
         if (!values) return;
 
+        // Без БТК отметки не отправляем вовсе — иначе в базе останутся
+        // старые btk_* и строка получит двойную галочку
+        if (!btkRequired) {
+            values.btk_id     = null;
+            values.btk_date   = null;
+            values.btk_actual = '';
+            values.btk_is_ok  = false;
+        }
+
         const result = await window.apiHelper.post(urls.complete_operation, {
             row_id:     row.id,
             completion: values,
@@ -555,13 +537,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!result) return;
 
         row.completion = result.completion;
-
-        // Пересчитываем «Дата последней операции» локально, без запроса к серверу.
-        // У строк без БТК btk_date просто null — flatMap/filter это переживает.
-        const dates = (payload.tables.passport || [])
-            .flatMap(r => [r.completion?.executor_date, r.completion?.btk_date])
-            .filter(Boolean);
-        payload.values.last_operation_date = dates.length ? dates.sort().at(-1) : null;
+        recalcLastOperationDate();
 
         // Локальный кеш тоже обновляем — при возврате к изделию отметки и дата на месте
         const cached = bucket(currentType)[currentId];
@@ -569,62 +545,28 @@ document.addEventListener('DOMContentLoaded', function () {
             cached.tables = cloneTables(payload.tables);
             cached.values = { ...payload.values };
         }
-
         renderMetaFields();
         // Перерисовываем таблицы: обновятся и угловые отметки, и счётчик
         renderDynamicTables();
     }
 
-    async function openLinkedItem(row, fallbackType) {
-        // kind приходит с бэка: 'component' | 'device'
-        const targetType = row.kind || fallbackType;
-        const targetId   = Number(row.id);
-        if (!targetType || !targetId) return;
-
-        const ok = await ensureLoaded(targetType, targetId);
-        if (!ok) return;
-
-        await revealInTree(targetType, targetId);
-        selectItem(targetType, targetId);
-    }
+    const openLinkedItem = window.editorCommon.createLinkedItemOpener({
+        ensureLoaded,
+        revealNode: revealInTree,
+        selectItem: (t, id) => selectItem(t, id),
+        getFallbackType: () => (currentType === 'device' ? 'component' : 'device'),
+    });
 
     function renderRelationsTable() {
-        const schemaKey = payload.relations_schema_key;
-        const schema    = payload.table_schemas[schemaKey] || {};
-        const ui        = schema.ui || {};
-        if (nodes.relationsTitle) {
-            nodes.relationsTitle.textContent = schema.title || UI_STRINGS.relationsTitleFallback;
-        }
-        if (!actionsCtrl.isEditMode) {
-            payload.relations = (payload.relations || []).filter(r => r && r.id);
-            payload.relations.sort((a, b) =>
-                String(a.category_display || '').localeCompare(String(b.category_display || ''), 'ru')
-                || String(a.subcategory_display || '').localeCompare(String(b.subcategory_display || ''), 'ru')
-                || String(a.label || '').localeCompare(String(b.label || ''), 'ru')
-            );
-        }
-        const section  = nodes.relationsWrap.closest('details');
-        const hasItems = (payload.relations || []).length > 0;
-        if (section) {
-            if (ui.readonly && !hasItems) {
-                section.style.display = 'none';
-            } else {
-                section.style.display = '';
-                section.open = hasItems || actionsCtrl.isEditMode;
-            }
-        }
-
-        window.createRelationsTable.render({
-            ...ui,
-            container:        nodes.relationsWrap,
-            columns:          schema.columns || [],
+        payload.relations = window.editorCommon.renderRelations({
+            wrap:             nodes.relationsWrap,
+            titleEl:          nodes.relationsTitle,
+            schema:           payload.table_schemas[payload.relations_schema_key] || {},
             items:            payload.relations,
             isEditMode:       actionsCtrl.isEditMode,
-            defaultNewRow:    { kind: '', id: '', category: '', subcategory: '', status: 'installed' },
             availableOptions: payload.available_relations || [],
-            onItemLinkClick:  (row) => openLinkedItem(
-                row, currentType === 'device' ? 'component' : 'device'
-            ),
+            defaultNewRow:    { kind: '', id: '', category: '', subcategory: '', status: 'installed' },
+            onItemLinkClick:  openLinkedItem,
         });
     }
 
@@ -640,7 +582,6 @@ document.addEventListener('DOMContentLoaded', function () {
     function expandSerialNumbers(value) {
         const raw = String(value ?? '').trim();
         if (!raw || !/^[\d\s,-]+$/.test(raw)) return null;
-
         const result = [];
         for (const part of raw.split(',')) {
             const p = part.trim();
@@ -671,15 +612,13 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     async function openCreateModal(type) {
-        if (actionsCtrl.isEditMode) {
-            const ok = await window.createModal.confirmUnsaved(handleSave);
-            if (!ok) return;
-            if (currentId) selectItem(currentType, currentId, { editMode: false });
-        }
+        const canProceed = await window.editorCommon.guardUnsaved({
+            actionsCtrl, onSave: handleSave, currentType, currentId, selectItem,
+        });
+        if (!canProceed) return;
 
         const data = await window.apiHelper.get(`${urls.get_schema}?type=${type}`);
         if (!data) return;
-
         pageData.sources = data.sources || pageData.sources;
 
         const createFields = (data.fields || []).filter(
@@ -709,7 +648,6 @@ document.addEventListener('DOMContentLoaded', function () {
         // значениями (initialValues), а не сбрасывается на страницу
         let initialValues = { created_at: todayISODate() };
         let result = null;
-
         while (!result) {
             const values = await window.createModal.form({
                 title:         type === 'device' ? UI_STRINGS.createTitleDevice : UI_STRINGS.createTitleComponent,
@@ -723,7 +661,7 @@ document.addEventListener('DOMContentLoaded', function () {
             // Групповое создание: «100-200, 253» в поле Зав. №
             const serials = expandSerialNumbers(values.serial_number);
             if (!serials) {
-                await window.createModal.alert('Проверьте заводские номера', 'Внимание');
+                await window.createModal.alert('Проверьте заводские номера', UI_STRINGS.warningTitle);
                 initialValues = values;
                 continue;
             }
@@ -736,7 +674,7 @@ document.addEventListener('DOMContentLoaded', function () {
             if (serials.length > 1) {
                 const ok = await window.createModal.confirm(
                     `Будут созданы ${noun} ${shortName}:\n${serials.join(', ')}`,
-                    'Создание изделий', 'Создать', 'Отмена'
+                    'Создание изделий', UI_STRINGS.createBtn, UI_STRINGS.cancelBtn
                 );
                 if (!ok) {
                     initialValues = values;
@@ -753,7 +691,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 if (!rest.length) {
                     await window.createModal.alert(
                         `Заводские номера уже существуют: ${existing.join(', ')}`,
-                        'Внимание'
+                        UI_STRINGS.warningTitle
                     );
                     initialValues = values;
                     continue;
@@ -761,7 +699,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 const ok = await window.createModal.confirm(
                     `Заводские номера ${existing.join(', ')} уже существуют — `
                     + `будут созданы остальные:\n${rest.join(', ')}`,
-                    'Создание изделий', 'Создать', 'Отмена'
+                    'Создание изделий', UI_STRINGS.createBtn, UI_STRINGS.cancelBtn
                 );
                 if (!ok) {
                     initialValues = values;
@@ -772,7 +710,7 @@ document.addEventListener('DOMContentLoaded', function () {
             }
 
             if (attempt.error) {
-                await window.createModal.alert(attempt.error, 'Ошибка');
+                await window.createModal.alert(attempt.error, UI_STRINGS.alertErrorTitle);
                 initialValues = values;
                 continue;
             }
@@ -784,16 +722,13 @@ document.addEventListener('DOMContentLoaded', function () {
         }
 
         resetRelationsCache();
-
         if (result.trees) {
             window.createTree.render(result.trees, ['devices', 'components'], treeOpts);
         }
-
         const createdCount = Array.isArray(result.object_ids) ? result.object_ids.length : 1;
         if (createdCount > 1) {
-            await window.createModal.alert(`Создано изделий: ${createdCount}`, 'Готово');
+            await window.createModal.alert(`Создано изделий: ${createdCount}`, UI_STRINGS.alertSavedTitle);
         }
-
         const ok = await ensureLoaded(type, result.object_id);
         if (!ok) return;
 

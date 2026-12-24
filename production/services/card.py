@@ -13,6 +13,7 @@ from production.services.relations import (
 from production.services.sources import get_sources
 from production.table_schema import production_tables_schema
 from production.services.ui import panel_title
+from production.services.factory import passport_is_outdated
 from django.db.models import Max
 
 
@@ -83,5 +84,6 @@ def get_instance_details(device_id: Any = None, component_id: Any = None) -> Dic
         "relations": rel["relations"],
         "available_relations": rel["available_relations"],
         "relations_schema_key": relations_key,
+        "passport_outdated": passport_is_outdated(passport, obj),
         "sources": sources,
     }

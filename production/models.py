@@ -1,14 +1,14 @@
 """Модели производства: экземпляры приборов/компонентов, рабочие паспорта и путевой листок."""
-
 from django.db import models
 from django import forms
 from django.utils import timezone
+
 from staff.models import Employee
 from passport_manager.models import ModelChoiceCharField
 from production.constants import DEVICE_STATUS_CHOICES
 from passport_manager.constants import DOC_TYPE_CHOICES
 
-        
+
 def _track_status_change(obj):
     """Обновляет status_changed_at при смене статуса (и при создании)."""
     if obj.pk:
@@ -24,7 +24,6 @@ def _track_status_change(obj):
 
 
 class ComponentInstance(models.Model):
-
     template = models.ForeignKey(
         "passport_manager.ComponentTemplate",
         on_delete=models.PROTECT,
@@ -56,9 +55,23 @@ class ComponentInstance(models.Model):
         name = self.template.display_name
         return f"{name} зав. №{self.serial_number}"
 
+    @property
+    def passport_outdated(self) -> bool:
+        """Паспорт отстал от шаблона типа: версия или структура операций.
+
+        Производное поле карточки (values.passport_outdated). Считается в
+        factory.passport_is_outdated — одном месте на все ручки, чтобы журнал
+        приборов и карточка компонента показывали одно и то же.
+        """
+        from production.services.factory import passport_is_outdated
+
+        passport = self.passports.order_by("-id").first()
+        if passport is None:
+            return getattr(self.template, "passport_template", None) is not None
+        return passport_is_outdated(passport, self)
+
 
 class DeviceInstance(models.Model):
-
     template = models.ForeignKey(
         "passport_manager.DeviceTemplate",
         on_delete=models.PROTECT,
@@ -89,7 +102,6 @@ class DeviceInstance(models.Model):
         blank=True,
     )
 
-
     class Meta:
         verbose_name = "Производство: Прибор"
         verbose_name_plural = "Производство: Приборы"
@@ -102,6 +114,16 @@ class DeviceInstance(models.Model):
     def __str__(self):
         name = self.template.display_name
         return f"{name} зав. №{self.serial_number} [{self.get_status_display()}]"
+
+    @property
+    def passport_outdated(self) -> bool:
+        """Паспорт отстал от шаблона типа — см. ComponentInstance.passport_outdated."""
+        from production.services.factory import passport_is_outdated
+
+        passport = self.passports.order_by("-id").first()
+        if passport is None:
+            return getattr(self.template, "passport_template", None) is not None
+        return passport_is_outdated(passport, self)
 
 
 class Passport(models.Model):
@@ -158,7 +180,6 @@ class Passport(models.Model):
 
 
 class PassportRow(models.Model):
-
     passport = models.ForeignKey(
         Passport,
         on_delete=models.CASCADE,
@@ -185,7 +206,6 @@ class PassportRow(models.Model):
     norm = models.CharField("По документации", max_length=200, blank=True)
     actual = models.CharField("Фактическое", max_length=200, blank=True)
     is_ok = models.BooleanField("Соответствует норме", default=False)
-
     responsible_role = ModelChoiceCharField(
         source_model="staff.Employee",
         max_length=20,
@@ -232,7 +252,7 @@ class PassportRow(models.Model):
         ordering = ["order", "id"]
 
     def __str__(self):
-        return ""
+        return f"{self.order}. {self.operation}"
 
 
 class PassportExtraField(models.Model):
@@ -295,6 +315,7 @@ class RouteSheetRow(models.Model):
         status = "Выполнено" if self.is_done else "Нет"
         return f"№{self.order} {self.operation} [{status}]"
 
+
 class AssemblyHistory(models.Model):
     """Связь «прибор — элемент состава»: заполнен ровно один из FK.
 
@@ -310,13 +331,13 @@ class AssemblyHistory(models.Model):
     ]
 
     device = models.ForeignKey(
-        "DeviceInstance",
+        DeviceInstance,
         on_delete=models.CASCADE,
         related_name="component_links",
         verbose_name="Прибор",
     )
     component = models.ForeignKey(
-        "ComponentInstance",
+        ComponentInstance,
         null=True,
         blank=True,
         on_delete=models.CASCADE,
@@ -324,7 +345,7 @@ class AssemblyHistory(models.Model):
         verbose_name="Компонент",
     )
     subdevice = models.ForeignKey(
-        "DeviceInstance",
+        DeviceInstance,
         null=True,
         blank=True,
         on_delete=models.CASCADE,
@@ -366,6 +387,7 @@ class AssemblyHistory(models.Model):
     def __str__(self):
         item = self.component or self.subdevice
         return f"{self.device} ← {item} [{self.get_status_display()}]"
+
 
 class DeviceDocument(models.Model):
     """Дополнительный документ изделия (прибора ИЛИ компонента)."""

@@ -4,18 +4,31 @@
  * с той же разметкой), регистрирует себя на window.createModal —
  * поэтому подключается ПОСЛЕ create-modal.js.
  *
- *   const values = await window.createModal.completion({
- *       operationLabel: '010 — Размагничивание',
- *       norm: 'Соотв',
- *       values: {},                       // предзаполнение из row.completion
- *       roleOptions, employeeOptions, btkEmployeeOptions,
- *   }); // объект values или null при «Отмена»
+ * const values = await window.createModal.completion({
+ *   operationLabel: '010 — Размагничивание',
+ *   norm: 'Соотв',
+ *   values: {},                       // предзаполнение из row.completion
+ *   btkRequired: row.btk_required,    // false — блок БТК не рисуется вообще
+ *   roleOptions, employeeOptions, btkEmployeeOptions, employeesByRole,
+ * }); // объект values или null при «Отмена»
  *
  * Галочка не ставится без ФИО — контрол просто disabled, без алертов.
  * Все строки — три колонки равной ширины (сетка .modal--completion в CSS).
+ * Ctrl/Cmd + Enter — подтвердить, Esc — отмена.
  */
 (function (global) {
     'use strict';
+
+    // БТК не требуется — отметки не просто скрываем, а обнуляем в ответе,
+    // иначе в базе останутся старые btk_* и строка получит двойную галочку.
+    const BTK_EMPTY = { btk_id: null, btk_date: null, btk_actual: '', btk_is_ok: false };
+
+    // undefined/null — старое поведение (БТК обязателен): страховка для
+    // ответов, где флага ещё нет. Явный false/0/'false' — БТК не нужен.
+    function needsBtkFlag(value) {
+        if (value === undefined || value === null) return true;
+        return !(value === false || value === 0 || value === 'false' || value === '0');
+    }
 
     // Локальная копия shell — та же разметка, что в create-modal.js
     function createDialogShell(titleText, maxWidth = '650px') {
@@ -41,8 +54,7 @@
             if (dialog.open) dialog.close();
             dialog.remove();
         };
-
-        return { dialog, body, actions, cleanup };
+        return { dialog, body, actions, h2, cleanup };
     }
 
     function showCompletion({
@@ -50,6 +62,7 @@
         operationLabel     = '',
         norm               = '',
         values             = {},
+        btkRequired        = true,
         roleOptions        = [],
         employeeOptions    = [],
         btkEmployeeOptions = [],
@@ -58,23 +71,38 @@
         cancelText         = 'Отмена',
     }) {
         return new Promise((resolve) => {
-            const { dialog, body, actions, cleanup } = createDialogShell(title, '860px');
+            const withBtk = needsBtkFlag(btkRequired);
+            const width   = withBtk ? '860px' : '720px';
+            const { dialog, body, actions, h2, cleanup } = createDialogShell(title, width);
             dialog.classList.add('modal--completion');
-            dialog.style.width = 'min(860px, 94vw)';
+            dialog.style.width = `min(${width}, 94vw)`;
 
+            // Работаем с копией: отмена не должна ничего испортить в строке
+            const state = { ...(values || {}) };
             const today = new Date().toISOString().slice(0, 10);
-            if (!values.executor_date) values.executor_date = today;
-            if (!values.btk_date)      values.btk_date      = today;
-            if (!values.actual)        values.actual        = 'Соотв';
-            if (!values.btk_actual)    values.btk_actual    = 'Соотв';
+            if (!state.executor_date) state.executor_date = today;
+            if (!state.actual)        state.actual        = 'Соотв';
+            if (withBtk) {
+                if (!state.btk_date)   state.btk_date   = today;
+                if (!state.btk_actual) state.btk_actual = 'Соотв';
+            } else {
+                Object.assign(state, BTK_EMPTY);
+                const badge = document.createElement('span');
+                badge.textContent = '';//'БТК не требуется';
+                badge.style.cssText =
+                    'margin-left:10px;font-size:.72em;font-weight:400;opacity:.65;white-space:nowrap;';
+                h2.appendChild(badge);
+            }
 
             const tickBoxes = [];
+            let finished = false;
+
             function syncTicks() {
                 tickBoxes.forEach((box) => {
-                    box.disabled = !String(values[box._dependsKey] || '').trim();
+                    box.disabled = !String(state[box._dependsKey] || '').trim();
                     // Галочка не живёт без ФИО — снимаем молча, без алертов
-                    if (box.disabled && values[box.dataset.fieldKey]) {
-                        values[box.dataset.fieldKey] = false;
+                    if (box.disabled && state[box.dataset.fieldKey]) {
+                        state[box.dataset.fieldKey] = false;
                         box.checked = false;
                     }
                 });
@@ -100,6 +128,13 @@
                 return div;
             };
 
+            const makeDivider = () => {
+                const divider = document.createElement('div');
+                divider.className = 'form-divider';
+                body.appendChild(divider);
+                return divider;
+            };
+
             const fillSelect = (select, options, selectedValue = '') => {
                 select.innerHTML = '';
                 const empty = document.createElement('option');
@@ -119,9 +154,10 @@
                 const select = document.createElement('select');
                 select.className = 'form-control';
                 select.dataset.fieldKey = key;
-                fillSelect(select, options, values[key]);
+                select.setAttribute('aria-label', key);
+                fillSelect(select, options, state[key]);
                 select.addEventListener('change', () => {
-                    values[key] = select.value;
+                    state[key] = select.value;
                     syncTicks();
                 });
                 return select;
@@ -133,8 +169,9 @@
                 input.className = 'form-control';
                 input.dataset.fieldKey = key;
                 input.max = today;  // общее правило: дата не в будущем
-                input.value = values[key] || '';
-                input.addEventListener('input', () => { values[key] = input.value; });
+                input.value = state[key] || '';
+                input.setAttribute('aria-label', key);
+                input.addEventListener('input', () => { state[key] = input.value; });
                 return input;
             };
 
@@ -143,8 +180,9 @@
                 input.type = 'text';
                 input.className = 'form-control';
                 input.dataset.fieldKey = key;
-                input.value = values[key] || '';
-                input.addEventListener('input', () => { values[key] = input.value; });
+                input.value = state[key] || '';
+                input.setAttribute('aria-label', key);
+                input.addEventListener('input', () => { state[key] = input.value; });
                 return input;
             };
 
@@ -152,7 +190,7 @@
             const makeTick = (key, dependsKey) => {
                 const box = global.createForm.createControl(
                     { key, type: 'tick' },
-                    { allFields: [], values, sources: {}, isEditMode: true, container: body }
+                    { allFields: [], values: state, sources: {}, isEditMode: true, container: body }
                 );
                 box.title = 'Подтвердить выполнение';
                 box._dependsKey = dependsKey;
@@ -164,31 +202,25 @@
             const opDisplay = makeDisplay(operationLabel);
             opDisplay.style.gridColumn = '2 / -1';      // операция на всю ширину колонок
             makeGroup('Операция', opDisplay);
-
-            const dividerTop = document.createElement('div');
-            dividerTop.className = 'form-divider';
-            body.appendChild(dividerTop);
+            makeDivider();
 
             // ФИО исполнителя зависит от выбранной роли (каскад):
             // роль из паспорта → ФИО этой роли; роль меняем — список пересобирается
-            const roleOptionsFor = () => employeesByRole[values.responsible_role] || employeeOptions;
-
+            const roleOptionsFor = () => employeesByRole[state.responsible_role] || employeeOptions;
             const roleSelect = makeSelect('responsible_role', roleOptions);
             const execSelect = makeSelect('executor_id', roleOptionsFor());
-
             roleSelect.addEventListener('change', () => {
-                values.executor_id = '';            // каскад: смена родителя сбрасывает потомка
+                state.executor_id = '';            // каскад: смена родителя сбрасывает потомка
                 fillSelect(execSelect, roleOptionsFor(), '');
-                syncTicks();                        // галочка молча снимется без ФИО
+                syncTicks();                       // галочка молча снимется без ФИО
             });
-
             makeGroup('Исполнитель', roleSelect, execSelect, makeDate('executor_date'));
 
             // Страховка для старых данных: если сохранённый исполнитель не входит
             // в роль из паспорта — показываем всех, чтобы значение не потерялось
-            if (values.executor_id
-                && !roleOptionsFor().some(o => String(o.value) === String(values.executor_id))) {
-                fillSelect(execSelect, employeeOptions, values.executor_id);
+            if (state.executor_id
+                && !roleOptionsFor().some(o => String(o.value) === String(state.executor_id))) {
+                fillSelect(execSelect, employeeOptions, state.executor_id);
             }
 
             makeGroup('Норма / Получено',
@@ -196,20 +228,18 @@
                 makeText('actual'),
                 makeTick('is_ok', 'executor_id'));
 
-            const divider = document.createElement('div');
-            divider.className = 'form-divider';
-            body.appendChild(divider);
-
-            // --- БТК ---
-            makeGroup('БТК',
-                makeDisplay('БТК', 'form-control-display--field'),
-                makeSelect('btk_id', btkEmployeeOptions),
-                makeDate('btk_date'));
-
-            makeGroup('Норма / Получено',
-                makeDisplay(norm),
-                makeText('btk_actual'),
-                makeTick('btk_is_ok', 'btk_id'));
+            // --- БТК: только для операций, где он требуется по шаблону ---
+            if (withBtk) {
+                makeDivider();
+                makeGroup('БТК',
+                    makeDisplay('БТК', 'form-control-display--field'),
+                    makeSelect('btk_id', btkEmployeeOptions),
+                    makeDate('btk_date'));
+                makeGroup('Норма / Получено',
+                    makeDisplay(norm),
+                    makeText('btk_actual'),
+                    makeTick('btk_is_ok', 'btk_id'));
+            }
 
             syncTicks();
 
@@ -227,18 +257,32 @@
             actions.appendChild(cancelBtn);
 
             const finish = (result) => {
+                if (finished) return;
+                finished = true;
                 cleanup();
                 resolve(result);
             };
 
-            submitBtn.addEventListener('click', () => finish(values));
+            const submit = () => {
+                if (!withBtk) Object.assign(state, BTK_EMPTY);
+                finish({ ...state });
+            };
+
+            submitBtn.addEventListener('click', submit);
             cancelBtn.addEventListener('click', () => finish(null));
             dialog.addEventListener('cancel', (e) => {
                 e.preventDefault();
                 finish(null);
             });
+            dialog.addEventListener('keydown', (e) => {
+                if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                    e.preventDefault();
+                    submit();
+                }
+            });
 
             dialog.showModal();
+            (state.executor_id ? submitBtn : execSelect).focus();
         });
     }
 

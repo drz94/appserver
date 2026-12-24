@@ -78,16 +78,14 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const actionsCtrl = window.actionButtons.init({
         onEdit: (editMode) => {
-            nodes.form.classList.toggle('edit-mode', editMode);
-            if (currentId && baseEntityName) {
-                nodes.title.firstChild.textContent = editMode
-                    ? UI_STRINGS.editTitlePrefix + baseTitle
-                    : baseTitle;
-            }
-            if (payload) {
-                renderMetaFields();
-                renderDynamicTables();
-            }
+            window.editorCommon.keepScroll(nodes.form.parentElement, () => {
+                nodes.form.classList.toggle('edit-mode', editMode);
+                if (currentId && baseEntityName) {
+                    nodes.title.firstChild.textContent = editMode
+                        ? UI_STRINGS.editTitlePrefix + baseTitle : baseTitle;
+                }
+                if (payload) { renderMetaFields(); renderDynamicTables(); }
+            });
         },
         onSave:   handleSave,
         onDelete: handleDelete,
@@ -101,18 +99,10 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     function resetInterface() {
-        currentId      = null;
-        payload        = null;
-        baseEntityName = '';
-        baseTitle      = UI_STRINGS.initialTitle;
-        nodes.title.firstChild.textContent = baseTitle;
-        nodes.form.style.display           = 'none';
-        nodes.welcome.style.display        = 'flex';
-        nodes.treePanel.querySelectorAll('.tree-leaf')
-            .forEach(d => d.classList.remove('active'));
-        actionsCtrl.setSelection(false);
+        currentId = null; payload = null; baseEntityName = '';
+        baseTitle = UI_STRINGS.initialTitle;
+        window.editorCommon.showWelcome({ nodes, actionsCtrl, homeUrl: '/configs/' });
     }
-
     // =======================================================================
     // 4. Загрузка и выбор конфигурации
     // =======================================================================
@@ -244,35 +234,14 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function renderDynamicTables() {
-        const isEditMode = actionsCtrl.isEditMode;
-        if (typeof window.editorCommon.renderDynamicTables === 'function') {
-            window.editorCommon.renderDynamicTables({
-                form:               nodes.form,
-                tablesContainer:    nodes.tablesContainer,
-                payload:            payload,
-                relationSchemaKeys: RELATION_SCHEMA_KEYS,
-                isEditMode:         isEditMode,
-                urls:               urls,
-                fileClickHandlers:  {},
-            });
-            return;
-        }
-        // Совместимость со старым editor-common: секции собираем сами.
-        Object.entries(payload.table_schemas || {}).forEach(([key, schema]) => {
-            const wrap = window.editorCommon.resolveSection(
-                nodes.form, nodes.tablesContainer, key, schema.title
-            );
-            if (!wrap) return;
-            if (!Array.isArray(payload.tables[key])) payload.tables[key] = [];
-            window.createTable.render({
-                ...(schema.ui || {}),
-                container:  wrap,
-                columns:    schema.columns || [],
-                items:      payload.tables[key],
-                isEditMode: isEditMode,
-            });
-            const section = wrap.closest('details');
-            if (section) section.open = payload.tables[key].length > 0 || isEditMode;
+        window.editorCommon.renderDynamicTables({
+            form:               nodes.form,
+            tablesContainer:    nodes.tablesContainer,
+            payload:            payload,
+            relationSchemaKeys: RELATION_SCHEMA_KEYS,   // пустой Set
+            isEditMode:         actionsCtrl.isEditMode,
+            urls:               urls,
+            fileClickHandlers:  {},
         });
     }
 
@@ -289,6 +258,10 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     nodes.addBtn.addEventListener('click', async () => {
+        const canProceed = await window.editorCommon.guardUnsaved({
+            actionsCtrl, onSave: handleSave, currentType: OBJ_TYPE, currentId, selectItem,
+        });
+        if (!canProceed) return;
         if (actionsCtrl.isEditMode) {
             const ok = await window.createModal.confirmUnsaved(handleSave);
             if (!ok) return;

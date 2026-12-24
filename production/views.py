@@ -5,7 +5,7 @@ from django.views.decorators.http import require_GET, require_POST
 from core_editor.http import handle_errors, json_body
 from core_editor import network
 from production.models import DeviceDocument
-from production.services import completion, crud, passport_sync
+from production.services import completion, crud
 from production.services.fields import get_schema_for_type
 from production.services.card import get_instance_details
 from production.services.tree import (

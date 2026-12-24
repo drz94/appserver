@@ -10,7 +10,13 @@ from core_editor.utils import as_int
 from passport_manager.models import ComponentTemplate, DeviceTemplate
 from production.models import ComponentInstance, DeviceInstance
 from production.services import errors_messages as MSG
-from production.services.factory import get_or_create_passport, sync_passport_header
+from production.services.factory import (
+    get_or_create_passport,
+    passport_table_keys,
+    passport_values,
+    rebuild_passport_from_template,
+    sync_passport_header,
+)
 from production.services.fields import SCHEMA_BUILDERS, enrich_fields
 from production.services.helpers import expand_serial_numbers
 from production.services.tables import extract_instance_tables
@@ -22,10 +28,11 @@ from production.services.sources import get_sources, invalidate_sources_cache
 from production.services.tree import get_trees_data
 from production.services.ui import panel_title
 from production.table_schema import production_tables_schema
+
+
 # ---------------------------------------------------------------------------
 # Формирование заголовков
 # ---------------------------------------------------------------------------
-
 def _get_models(obj_type: str):
     if obj_type == "device":
         return DeviceInstance, DeviceTemplate
@@ -34,10 +41,18 @@ def _get_models(obj_type: str):
     raise ValidationError(MSG.BAD_OBJECT_TYPE)
 
 
+def _instance_values(obj: Any, passport, obj_type: str) -> Dict[str, Any]:
+    """Производные поля карточки: статусные даты + состояние паспорта."""
+    return {
+        "status_changed_at": obj.status_changed_at.strftime("%Y-%m-%d") if obj.status_changed_at else None,
+        "updated_at":        obj.updated_at.strftime("%Y-%m-%d") if obj.updated_at else None,
+        **passport_values(passport, obj, obj_type),
+    }
+
+
 # ---------------------------------------------------------------------------
 # CRUD
 # ---------------------------------------------------------------------------
-
 def create_instance(body: Dict[str, Any]) -> Dict[str, Any]:
     obj_type = body.get("object_type")
     values = body.get("values")
@@ -69,7 +84,10 @@ def create_instance(body: Dict[str, Any]) -> Dict[str, Any]:
                 .values_list("serial_number", flat=True)
             )
             if existing:
-                raise ConflictError(MSG.serials_exist(existing), payload={"existing_serials": existing})
+                raise ConflictError(
+                    MSG.serials_exist(existing),
+                    payload={"existing_serials": existing},
+                )
 
             model_fields = [f for f in editable_fields if f.get("target") == "self"]
             created_ids = []
@@ -77,11 +95,9 @@ def create_instance(body: Dict[str, Any]) -> Dict[str, Any]:
                 obj = inst_cls()
                 apply_fields(obj, {**values, "serial_number": serial}, model_fields)
                 obj.save()
-
                 if values.get("created_at"):
                     obj.created_at = values["created_at"]
                     obj.save(update_fields=["created_at"])
-
                 created_ids.append(obj.id)
                 # Рабочий паспорт создаётся сигналом post_save (production/signals.py)
 
@@ -129,7 +145,6 @@ def save_instance(body: Dict[str, Any]) -> Dict[str, Any]:
 
             if values.get("created_at") == "":
                 values["created_at"] = None
-
             apply_fields(obj, values, fields)
             obj.save()
 
@@ -157,7 +172,6 @@ def save_instance(body: Dict[str, Any]) -> Dict[str, Any]:
                 save_component_membership(obj, body.get("relations"))
 
             updated_tables = extract_instance_tables(obj, passport, tables_spec)
-
     except IntegrityError as exc:
         raise ConflictError(MSG.INTEGRITY_CONFLICT) from exc
 
@@ -165,11 +179,52 @@ def save_instance(body: Dict[str, Any]) -> Dict[str, Any]:
         "panel_title": panel_title(obj, obj_type),
         "trees":       get_trees_data(),
         "tables":      updated_tables,
-        "values": {
-            "status_changed_at": obj.status_changed_at.strftime("%Y-%m-%d") if obj.status_changed_at else None,
-            "updated_at":        obj.updated_at.strftime("%Y-%m-%d") if obj.updated_at else None,
-        },
+        "values":      _instance_values(obj, passport, obj_type),
     }
+
+
+def update_passport(body: Dict[str, Any]) -> Dict[str, Any]:
+    """Пересборка рабочего паспорта по актуальной версии шаблона.
+
+    Отметки о выполнении сохраняются у совпавших операций (№ п/п + название).
+    Остальные таблицы и связи не трогаем: несохранённые правки в карточке
+    остаются на клиенте, поэтому в ответе только паспортные таблицы.
+    """
+    obj_type = body.get("object_type")
+    obj_id   = body.get("object_id")
+
+    if obj_type not in SCHEMA_BUILDERS or not obj_id:
+        raise ValidationError(MSG.BAD_REQUEST)
+
+    inst_cls, _ = _get_models(obj_type)
+
+    try:
+        with transaction.atomic():
+            try:
+                obj = (
+                    inst_cls.objects
+                    .select_related("template__passport_template")
+                    .get(id=obj_id)
+                )
+            except inst_cls.DoesNotExist:
+                raise NotFoundError(MSG.instance_not_found(obj_id))
+
+            passport = get_or_create_passport(obj, obj_type)
+            passport = rebuild_passport_from_template(passport, obj, obj_type)
+
+            tables_spec = production_tables_schema(obj_type)
+            keys = passport_table_keys(tables_spec)
+            tables = extract_instance_tables(obj, passport, tables_spec)
+            passport_tables = {k: tables[k] for k in keys if k in tables}
+    except IntegrityError as exc:
+        raise ConflictError(MSG.INTEGRITY_CONFLICT) from exc
+
+    return {
+        "panel_title": panel_title(obj, obj_type),
+        "tables":      passport_tables,
+        "values":      _instance_values(obj, passport, obj_type),
+    }
+
 
 def delete_instance(body: Dict[str, Any]) -> Dict[str, Any]:
     obj_type = body.get("object_type")
@@ -179,13 +234,11 @@ def delete_instance(body: Dict[str, Any]) -> Dict[str, Any]:
         raise ValidationError(MSG.NO_OBJECT)
 
     inst_cls, _ = _get_models(obj_type)
-
     with transaction.atomic():
         try:
             obj = inst_cls.objects.get(id=obj_id)
         except inst_cls.DoesNotExist:
             raise NotFoundError(MSG.instance_not_found(obj_id))
-
         obj.passports.all().delete()
         obj.delete()
 

@@ -3,6 +3,7 @@ from typing import Any, Dict, List
 
 from core_editor.tables import extract_tables
 from production.services.completion import attach_completion
+from production.services.factory import stamp_passport_tables
 from core_editor.utils import order_key
 
 
@@ -23,4 +24,6 @@ def extract_instance_tables(obj, passport, tables_spec) -> Dict[str, List[Dict[s
         elif spec["key"] == "passport" and rows:
             rows.sort(key=lambda r: (order_key(r.get("order")), r.get("id") or 0))
         result[spec["key"]] = rows
-    return result
+    # Последним шагом: btk_required — не колонка схемы, extract_tables его
+    # не отдаёт, а без него фронт считает БТК обязательным у каждой строки
+    return stamp_passport_tables(result, passport, tables_spec)

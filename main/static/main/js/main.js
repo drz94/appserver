@@ -9,17 +9,7 @@ document.addEventListener("DOMContentLoaded", function () {
         yearUnknown:       "Год не указан",
         allStatuses:       "Все",
         totalTitle:        'Всего',
-        cardProgress:      (p) => `<b>Выполнено операций:</b> ${p}`,
-        cardLastOp:        (op) => `<b>Последняя операция:</b> ${op}`,
-        cardExecutor:      (name) => `<b>Исполнитель:</b> ${name}`,
-        cardNextOp:        (op) => `<b>Следующая операция:</b> ${op}`,
-        cardCreated:       (date, days) => `<b>Создан:</b> ${date} · ${days} д.`,
-        cardDaysOp:        (days) => `<b>C последней операции:</b> ${days} д.`,
-        cardDaysStatus:    (days) => `<b>C изменения статуса:</b> ${days} д.`,
-        statusChangedAt:   (date) => `<b>Статус изменён:</b> ${date}`,
-        cardNoOps:         'Ни одной выполненной операции',
         cardDaysProdTitle:       (days) => `Дней на производстве: ${days}`,
-        cardDaysProdStoredTitle: (days) => `Дней на производстве (до «Сдан»): ${days}`,
         panelTitle: (typeTitle, year, s, choices) => {
             const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({
                 '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -65,9 +55,9 @@ document.addEventListener("DOMContentLoaded", function () {
         items: [
             { value: "serial", label: "По зав.№" },
             { value: "date", label: "По дате изменения статуса" },
-            { value: "progress", label: "По количеству выполненных шагов" },
-            { value: "days_production", label: "По дням на производстве" },
-            { value: "days_operation", label: "По дням с последней операции" },
+            { value: "progress", label: "По кол-ву выполненных шагов" },
+            { value: "days_production", label: "По кол-ву дней на производстве" },
+            { value: "days_operation", label: "По кол-ву дней с последней операции" },
         ],
         onChange: (value) => {
             currentSort = value;
@@ -199,7 +189,7 @@ document.addEventListener("DOMContentLoaded", function () {
         }
 
         nodes.welcome.style.display   = "none";
-        nodes.cardsWrap.innerHTML     = renderCards(data);
+        nodes.cardsWrap.replaceChildren(renderCards(data));
         nodes.cardsWrap.style.display = "block";
 
         // Наполняем и показываем селектор статусов
@@ -240,41 +230,110 @@ document.addEventListener("DOMContentLoaded", function () {
             } catch (err) { }
         }
     });
+    //сколько дней прошло от сегодня
+    const MS_PER_DAY = 86400000;
+    const parseIso = (iso) => {
+        const [y, m, d] = iso.split("-").map(Number);
+        return new Date(y, m - 1, d);
+    };
+    const todayLocal = () => {
+        const n = new Date();
+        return new Date(n.getFullYear(), n.getMonth(), n.getDate());
+    };
+    const daysSince = (iso) =>
+        iso ? Math.max(Math.round((todayLocal() - parseIso(iso)) / MS_PER_DAY), 0) : null;
+    const daysBetween = (fromIso, toIso) =>
+        (fromIso && toIso)
+            ? Math.max(Math.round((parseIso(toIso) - parseIso(fromIso)) / MS_PER_DAY), 0)
+            : null;
+    const fmtDateRu = (iso) => {
+        if (!iso) return "";
+        const [y, m, d] = iso.split("-");
+        return `${d}.${m}.${y}`;
+    };
+    const cardTpl = document.getElementById('instance-card-tpl');
+
+function renderCard(c, typeTitle) {
+    const card = cardTpl.content.firstElementChild.cloneNode(true);
+    const isStored = c.status === 'stored';
+
+    // Для «Сдан» дни на производстве — до даты сдачи, остальные — до сегодня
+    const daysProd   = (isStored ? daysBetween(c.created_at, c.status_changed_at) : null)
+                       ?? daysSince(c.created_at);
+    const daysOp     = daysSince(c.last_operation_at);
+    const daysStatus = daysSince(c.status_changed_at);
+    const noOps      = daysOp == null;
+
+    card.href = c.url;
+    card.classList.add(`status-${c.status}`);
+    card.dataset.status   = c.status;
+    card.dataset.progress = c.progress_ratio || 0;
+
+    const show = {
+        progress:       !!c.progress,
+        next:           !!c.next_operation,
+        days_op:        !isStored && !noOps,
+        days_status:    !isStored,
+        status_changed: !!c.status_changed_at,
+        broken:         c.status === 'broken' && !!c.broken_description,
+        ops:            !isStored && !!c.last_operation,
+        executor:       !isStored && !!c.executor_name,
+    };
+
+    const fields = {
+        type_title:           typeTitle,
+        serial_number:        c.serial_number,
+        progress:             c.progress,
+        next_operation:       c.next_operation,
+        created_at:           fmtDateRu(c.created_at),
+        days_in_production:   daysProd,
+        days_since_operation: daysOp,
+        days_since_status:    daysStatus,
+        status_changed_at:    fmtDateRu(c.status_changed_at),
+        last_operation_at:    fmtDateRu(c.last_operation_at),
+        status_display:       c.status_display,
+        broken_description:   c.broken_description,
+        last_operation:       c.last_operation,
+        executor_name:        c.executor_name,
+    };
+
+    const titles = {
+        type:           typeTitle,
+        serial:         c.serial_number,
+        status:         c.status_display,
+        next:           c.next_operation,
+        days_in_prod:   UI_STRINGS.cardDaysProdTitle(daysProd),
+        status_changed: fmtDateRu(c.status_changed_at),
+        broken:         c.broken_description,
+        ops:            c.last_operation,
+        executor:       c.executor_name,
+    };
+
+    card.querySelectorAll('[data-row]').forEach((el) => {
+        if (!show[el.dataset.row]) el.remove();
+    });
+    card.querySelectorAll('[data-field]').forEach((el) => {
+        el.textContent = fields[el.dataset.field] ?? '';
+    });
+    card.querySelectorAll('[data-title]').forEach((el) => {
+        const t = titles[el.dataset.title];
+        if (t) el.title = t;
+    });
+
+    return card;
+}
 
     function renderCards(data) {
-        const esc = window.createTree.escapeHtml;
         if (!data.cards.length) {
-            return `<div class="welcome-message">${esc(UI_STRINGS.emptyCards)}</div>`;
+            const empty = document.createElement('div');
+            empty.className = 'welcome-message';
+            empty.textContent = UI_STRINGS.emptyCards;
+            return empty;
         }
-        return `<div class="instance-cards">` + data.cards.map((c) => {
-            // Сданный прибор: простой и последняя операция неактуальны —
-            // скрываем cardDaysOp, cardDaysStatus и cardLastOp
-            const isStored = c.status === 'stored';
-            const daysProdTitle = isStored
-                ? UI_STRINGS.cardDaysProdStoredTitle(c.days_in_production)
-                : UI_STRINGS.cardDaysProdTitle(c.days_in_production);
-            return `
-            <a class="instance-card status-${esc(c.status)}" href="${esc(c.url)}"
-               data-status="${esc(c.status)}" data-progress="${c.progress_ratio || 0}">
-                <div class="card-left">
-                    <div class="card-type" title="${esc(data.type_title)}">${esc(data.type_title)}</div>
-                    <div class="card-serial" title="${esc(c.serial_number)}">${esc(c.serial_number)}</div>
-                    ${c.progress ? `<div class="card-progress">${UI_STRINGS.cardProgress(esc(c.progress))}</div>` : ""}
-                    ${c.next_operation ? `<div class="card-next" title="${esc(c.next_operation)}">${UI_STRINGS.cardNextOp(esc(c.next_operation))}</div>` : ""}
-                </div>
-                <div class="card-center">
-                    <div class="card-days" title="${esc(daysProdTitle)}">${UI_STRINGS.cardCreated(esc(c.created_at), c.days_in_production)}</div>
-                    ${!isStored ? `<div class="card-days">${c.days_since_operation != null ? UI_STRINGS.cardDaysOp(c.days_since_operation) : esc(UI_STRINGS.cardNoOps)}</div>` : ""}
-                    ${!isStored ? `<div class="card-days">${UI_STRINGS.cardDaysStatus(c.days_since_status)}</div>` : ""}
-                    ${c.status_changed_at ? `<div class="card-days" title="${esc(c.status_changed_at)}">${UI_STRINGS.statusChangedAt(esc(c.status_changed_at))}</div>` : ""}
-                </div>
-                <div class="card-right">
-                    <div class="card-status">${esc(c.status_display)}</div>
-                    ${!isStored && c.last_operation ? `<div class="card-ops" title="${esc(c.last_operation)}">${UI_STRINGS.cardLastOp(esc(c.last_operation))}</div>` : ""}
-                    ${!isStored && c.executor_name ? `<div class="card-executor" title="${esc(c.executor_name)}">${UI_STRINGS.cardExecutor(esc(c.executor_name))}</div>` : ""}
-                </div>
-            </a>`;
-        }).join("") + `</div>`;
+        const wrap = document.createElement('div');
+        wrap.className = 'instance-cards';
+        for (const c of data.cards) wrap.appendChild(renderCard(c, data.type_title));
+        return wrap;
     }
 
     // =======================================================================

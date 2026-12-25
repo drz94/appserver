@@ -1,0 +1,26 @@
+
+<template id="instance-card-tpl">
+    <a class="instance-card">
+        <div class="card-left">
+            <div data-field="type_title"></div>
+            <div class="card-row-lg" data-field="serial_number"></div>
+            <div class="card-row-gap" title = "Количество дней на производстве"> <b>Создан:</b> <span data-field="created_at"></span> • <span data-field="days_in_production"></span> д. назад</div>
+        </div>
+        <div class="card-center">
+            <div data-row="progress"><b>Выполнено операций:</b> <span data-field="progress"></span></div>
+            <div class=card-row-gap data-row="ops"><b>Последняя выполненная операция:</b></div>
+            <div class="card-row-wrap" data-row="ops" data-title="ops"><span data-field="last_operation"></span></div>
+            <div class=card-row-gap data-row="executor" data-title="executor"><b>Исполнитель:</b> <span data-field="executor_name"></span></div>
+            <div data-row="days_op" title="Прошло дней с выполнения последней операции"><b>Выполнено: </b><span data-field="last_operation_at"></span> • <span data-field="days_since_operation"></span> д. назад</div>
+        </div>
+        <div class="card-right">
+            <div class="card-row-lg" title="Прошло дней с изменения статуса">
+                <span data-field="status_display"></span><span data-row="status_changed"> • <span data-field="status_changed_at"></span></span><span data-row="days_status"> • <span data-field="days_since_status"></span> д.</span>
+            </div>
+            <div class="card-row-wrap" data-row="broken" data-field="broken_description" data-title="broken"></div>
+            <div class="card-row-gap" data-row="next"><b>Следующая операция:</b></div>
+            <div class="card-row-wrap" data-row="next" data-title="next"><span data-field="next_operation"></span></div>
+
+        </div>
+    </a>
+</template>

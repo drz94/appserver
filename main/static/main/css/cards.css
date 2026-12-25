@@ -11,7 +11,7 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
     align-items: center;
     gap: 16px;
-    padding: 10px 14px;
+    padding: 10px 10px;
     border: 2px solid #fff;
     border-left: 6px solid #ffff;
     border-radius: var(--btn-radius);
@@ -22,49 +22,34 @@
     box-shadow: 0 5px 10px var(--accent-color);
 }
 
-/* Все три колонки: одинаковая ширина, содержимое по левому краю.
-   min-width: 0 обязателен — иначе Grid не обрежет длинный текст. */
-.instance-card .card-left,
-.instance-card .card-center,
-.instance-card .card-right {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    min-width: 0;
-    align-items: flex-start;
-    text-align: left;
-}
-
-/* Единое правило обрезки многоточием для любой строки внутри карточки */
-.instance-card .card-type,
-.instance-card .card-serial,
-.instance-card .card-progress,
-.instance-card .card-status,
-.instance-card .card-date,
-.instance-card .card-ops,
-.instance-card .card-executor,
-.instance-card .card-next,
-.instance-card .card-days {
+/* Базовый текст: применяется ко всем строкам внутри колонок по умолчанию */
+.instance-card .card-left > div,
+.instance-card .card-center > div,
+.instance-card .card-right > div {
     max-width: 100%;
+    font-size: var(--font-size-common);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
 
-.instance-card .card-type {
-    font-size: var(--font-size-common);
+/* 1. Текст с отступом сверху (как «Выполнено операций») */
+.instance-card .card-row-gap {
+    margin-top: 15px;
 }
-.instance-card .card-serial {
+
+/* 2. Большой текст (серийный номер, статус) */
+.instance-card div.card-row-lg {
     font-size: 18px;
     font-weight: bold;
 }
-.instance-card .card-status {
-    font-size: 18px;
-    font-weight: bold;
-    margin-bottom: 4px;
-}
-.instance-card .card-progress {
-    margin-top: 4px;
+
+/* 3. Сворачиваемый текст (для длинных операций / описания поломки) */
+.instance-card .card-row-wrap {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2; /* максимум 2 строки, лишнее обрежется многоточием */
+    -webkit-box-orient: vertical;
 }
 
 /* Цвет карточки по статусу (production/constants.py DEVICE_STATUS_CHOICES) */

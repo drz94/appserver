@@ -143,9 +143,8 @@ select.form-control:disabled,
     margin: 0;
     padding: 0;
     flex: 0 0 auto;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
+    display: inline-grid;
+    place-items: center;
     background-color: var(--input-active);
     border: 1px solid var(--color-table-border);
     border-radius: var(--small-btn-radius, 4px);
@@ -179,7 +178,6 @@ select.form-control:disabled,
 .data-table input[type="checkbox"],
 .data-table .checkbox-control {
     display: grid;          /* блочный контейнер → margin:auto центрирует по горизонтали */
-    place-items: center;    /* галочка (::after) по центру самого квадрата */
     margin: 0 auto;
 }
 /* ==========================================================================
@@ -248,10 +246,3 @@ select.form-control:disabled,
 /* календарь */
 .data-table input[type="date"]::-webkit-calendar-picker-indicator { display: none; -webkit-appearance: none; }
 .data-table input[type="date"] { cursor: pointer; }
-/* без анимаций */
-.form-control,
-.int-stepper,
-.checkbox-control,
-.data-table input,
-.data-table textarea,
-.data-table select { transition: none; }

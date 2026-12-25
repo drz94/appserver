@@ -180,58 +180,6 @@ body {
 }
 
 /* ==========================================================================
-   4. ЭЛЕМЕНТЫ СПИСКА (ЛЕВАЯ ПАНЕЛЬ)
-   ========================================================================== */
-.list-item {
-    height: var(--item-height);
-    background-color: var(--primary-color);
-    border: var(--common-border);
-    border-radius: var(--item-radius);
-    box-shadow: var(--common-shadow);
-    margin-bottom: 10px;
-    padding: 0 15px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    overflow: hidden;
-    cursor: pointer;
-}
-
-.list-item:hover {
-    outline: 1px solid #fff;
-}
-
-.list-item.active {
-    background-color: var(--accent-color);
-    color: var(--primary-color);
-}
-
-.list-item-title {
-    letter-spacing: 0.5px;
-    color: #fff;
-    font-size: var(--font-size-common);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.list-item.active .list-item-title {
-    color: var(--primary-color);
-}
-
-.list-item-actions {
-    display: flex;
-    visibility: hidden;
-    gap: 6px;
-    align-items: center;
-}
-
-.list-item:hover .list-item-actions,
-.list-item.active .list-item-actions {
-    visibility: visible;
-}
-
-/* ==========================================================================
    5. ПОЛЯ ФОРМ
    ========================================================================== */
 .field-group {
@@ -283,7 +231,6 @@ body {
     margin-right: 8px;
     opacity: 0.7;
     pointer-events: none;
-    flex-shrink: 0;
 }
 .btn.header-search:focus-within {
     box-shadow: 0 5px 15px var(--accent-color);

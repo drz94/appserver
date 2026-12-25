@@ -69,7 +69,7 @@ def complete_operation_api(request):
 @handle_errors
 @require_POST
 def update_passport_api(request):
-    result = passport_sync.update_passport(json_body(request))
+    result = crud.update_passport(json_body(request))
     return JsonResponse({"success": True, **result})
 
 

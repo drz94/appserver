@@ -96,11 +96,7 @@ class DeviceInstance(models.Model):
         verbose_name="Установленные компоненты",
         blank=True,
     )
-    actual_calibrations = models.JSONField(
-        "Расчёты",
-        default=dict,
-        blank=True,
-    )
+    broken_description = models.TextField("Описание неисправности", blank=True, default="")
 
     class Meta:
         verbose_name = "Производство: Прибор"

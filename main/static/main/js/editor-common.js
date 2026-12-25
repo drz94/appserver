@@ -328,15 +328,15 @@ window.editorCommon = (function () {
     }
 
     // Сброс страницы к приветствию. resetUrl — только production ('/production/').
-    function showWelcome({ nodes, actionsCtrl, title, resetUrl }) {
+    function showWelcome({ nodes, actionsCtrl, title = BASE_UI_STRINGS.initialTitle, homeUrl  }) {
         nodes.title.firstChild.textContent = title;
         nodes.form.style.display           = 'none';
         nodes.welcome.style.display        = 'flex';
         nodes.treePanel.querySelectorAll('.tree-leaf')
             .forEach(d => d.classList.remove('active'));
         actionsCtrl.setSelection(false);
-        if (resetUrl && window.location.pathname !== resetUrl) {
-            history.replaceState(null, '', resetUrl);
+        if (homeUrl  && window.location.pathname !== homeUrl ) {
+            history.replaceState(null, '', homeUrl );
         }
     }
 

@@ -131,7 +131,33 @@ document.addEventListener('DOMContentLoaded', function () {
             .filter(Boolean);
         payload.values.last_operation_date = dates.length ? dates.sort().at(-1) : null;
     }
+    // =======================================================================
+    // 4. Загрузка и выбор элемента
+    // =======================================================================
+    const ensureLoaded = window.editorCommon.createLoader({
+        store,
+        url:       urls.get_instance,
+        paramName: (t) => (t === 'device' ? 'device_id' : 'component_id'),
+        normalize: (data) => {
+            const values = { ...(data.values || {}) };
+            if (values.passport_outdated === undefined && data.passport_outdated !== undefined) {
+                values.passport_outdated = data.passport_outdated;
+            }
+            return values;
+        },
+    });
 
+    function selectItem(type, id, options = {}) {
+        return window.editorCommon.selectCard({
+            nodes, actionsCtrl, store, urls, type, id,
+            editMode:    options.editMode,
+            formatTitle: (entry) => entry.panel_title,
+            onSelected:  (sel) => {
+                currentType = sel.type; currentId = sel.id;
+                payload = sel.payload;  baseTitle = sel.title;
+            },
+        });
+    }
     // =======================================================================
     // 3. Общие контролы UI (вкладки, поиск, кнопки действий и клик по дереву)
     // =======================================================================
@@ -212,34 +238,7 @@ document.addEventListener('DOMContentLoaded', function () {
         highlightTreeNode(type, id);
     }
 
-    // =======================================================================
-    // 4. Загрузка и выбор элемента
-    // =======================================================================
-    const ensureLoaded = window.editorCommon.createLoader({
-        store,
-        url:       urls.get_instance,
-        paramName: (t) => (t === 'device' ? 'device_id' : 'component_id'),
-        normalize: (data) => {
-            const values = { ...(data.values || {}) };
-            // Страховка: флаг устаревания может приехать и корнем ответа
-            if (values.passport_outdated === undefined && data.passport_outdated !== undefined) {
-                values.passport_outdated = data.passport_outdated;
-            }
-            return values;
-        },
-    });
 
-    function selectItem(type, id, options = {}) {
-        return window.editorCommon.selectCard({
-            nodes, actionsCtrl, store, urls, type, id,
-            editMode:    options.editMode,
-            formatTitle: (entry) => entry.panel_title,
-            onSelected:  (sel) => {
-                currentType = sel.type; currentId = sel.id;
-                payload = sel.payload;  baseTitle = sel.title;
-            },
-        });
-    }
 
     // =======================================================================
     // 5. Сохранение и удаление

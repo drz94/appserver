@@ -40,7 +40,7 @@ def config_meta_fields():
             "type": "dynamic_array",
             "valueType": "number",
             "controlled_by": "gyro_axes_cnt",
-            "itemPlaceholder": "1E-4",
+            "placeholder": "1E-4",
         },
         {
             "key": "AccScale",
@@ -48,7 +48,7 @@ def config_meta_fields():
             "type": "dynamic_array",
             "valueType": "number",
             "controlled_by": "acc_axes_cnt",
-            "itemPlaceholder": "1E-4",
+            "placeholder": "1E-4",
         },
         {
             "key": "Description",

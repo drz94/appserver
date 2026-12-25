@@ -34,8 +34,8 @@ def device_instance_fields() -> List[Dict[str, Any]]:
             "required": True,
             "create_only": True,
         },
-        {"key": "designation", "title": "Децимальный номер", "type": "text", "target": "template", "readonly": True},
-        {"key": "serial_number", "title": "Зав. №", "type": "text", "target": "self", "required": True,
+        {"key": "designation", "title": "Децимальный номер", "type": "string", "target": "template", "readonly": True},
+        {"key": "serial_number", "title": "Зав. №", "type": "string", "target": "self", "required": True,
          "placeholder": "26001-26020, 260030"},
         {"key": "status", "title": "Статус", "type": "enum", "target": "self", "source": "DEVICE_STATUS_CHOICES"},
         {"key": "created_at", "title": "Прибор создан", "type": "date", "target": "self", "readonly": True},
@@ -43,6 +43,14 @@ def device_instance_fields() -> List[Dict[str, Any]]:
          "readonly": True},
         {"key": "last_operation_date", "title": "Дата последней операции", "type": "date", "target": None,
          "readonly": True},
+        {
+            "key": "broken_description",
+            "title": "Описание неисправности",
+            "type": "string",
+            "target": "self",
+            "placeholder": "-",
+            "visible_when": {"field": "status", "equals": "broken"},
+        },
     ]
 
 
@@ -77,8 +85,8 @@ def component_instance_fields() -> List[Dict[str, Any]]:
             "required": True,
             "create_only": True,
         },
-        {"key": "designation", "title": "Децимальный номер", "type": "text", "target": "template", "readonly": True},
-        {"key": "serial_number", "title": "Зав. №", "type": "text", "target": "self", "required": True,
+        {"key": "designation", "title": "Децимальный номер", "type": "string", "target": "template", "readonly": True},
+        {"key": "serial_number", "title": "Зав. №", "type": "string", "target": "self", "required": True,
          "placeholder": "26001-26020, 260030"},
         {"key": "status", "title": "Статус", "type": "enum", "target": "self", "source": "DEVICE_STATUS_CHOICES"},
         {"key": "created_at", "title": "Компонент создан", "type": "date", "target": "self", "readonly": True},

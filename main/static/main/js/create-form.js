@@ -6,7 +6,8 @@
  */
 (function (global) {
     'use strict';
-
+    const visibilityState  = new WeakMap();
+    const visibilityBound  = new WeakSet();
     function renderArrayItems(arrayContainer, field, values, isEditMode) {
         const group = arrayContainer.closest('.field-group');
         const arr = Array.isArray(values[field.key]) ? values[field.key] : [];
@@ -24,7 +25,7 @@
             const input = document.createElement('input');
             input.type = 'text';
             input.className = 'form-control axis-dependent-input';
-            input.placeholder = `${field.itemPlaceholder || 'Ось'} ${idx + 1}`;
+            input.placeholder = `${field.placeholder || idx + 1}`;
             input.disabled = !isEditMode || Boolean(field.readonly);
             input.value = itemVal ?? '';
 
@@ -169,8 +170,10 @@
                     values[field.key] = parsed;
 
                     // Если этим radio управляется dynamic_array — меняем его размер
-                    if (field.id && container) {
-                        const depField = allFields.find(f => f.controlled_by === field.id);
+                        if (container) {
+                            const depField = allFields.find(
+                                f => f.controlled_by === field.key || (field.id && f.controlled_by === field.id)
+                            );
                         const depBox = depField && container.querySelector(
                             `.dynamic-array-container[data-field-key="${depField.key}"]`
                         );
@@ -335,7 +338,18 @@
 
         return input;
     }
+    function updateDependentVisibility(container, fields, values) {
+        if (!container) return;
+        fields.forEach((f) => {
+            if (!f.visible_when) return;
+            const group = container.querySelector(`.field-group[data-field-key="${f.key}"]`);
+            if (!group) return;
 
+            const { field: parentKey, equals } = f.visible_when;
+            const isVisible = String(values[parentKey] ?? '') === String(equals ?? '');
+            group.classList.toggle('hidden', !isVisible);
+        });
+    }
     /**
      * Отрисовывает поля формы внутри container.
      *
@@ -380,7 +394,7 @@
 
             const group = document.createElement('div');
             group.className = 'field-group';
-
+            group.dataset.fieldKey = field.key;
             const label = document.createElement('label');
             label.textContent = field.required
                 ? `${field.title} *:`
@@ -414,6 +428,18 @@
 
             container.appendChild(group);
         });
+    visibilityState.set(container, { fields, values });
+    if (!visibilityBound.has(container)) {
+        visibilityBound.add(container);
+        const sync = () => {
+            const state = visibilityState.get(container);
+            if (state) updateDependentVisibility(container, state.fields, state.values);
+        };
+        container.addEventListener('change', sync);
+        container.addEventListener('input',  sync);
+    }
+    updateDependentVisibility(container, fields, values);
+
     }
 
     global.createForm = {

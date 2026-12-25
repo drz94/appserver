@@ -67,9 +67,7 @@ document.addEventListener('DOMContentLoaded', function () {
         ]);
     }
     renderTree(readJson('tree-root'));
-    nodes.treePanel.querySelectorAll('details').forEach((d) => {
-        if (!d.parentElement.closest('details')) d.open = true;
-    });
+    window.editorCommon.expandRootBranches(nodes.treePanel);
 
     // =======================================================================
     // 3. Общие контролы UI (кнопки действий и клик по дереву)
@@ -262,11 +260,6 @@ document.addEventListener('DOMContentLoaded', function () {
             actionsCtrl, onSave: handleSave, currentType: OBJ_TYPE, currentId, selectItem,
         });
         if (!canProceed) return;
-        if (actionsCtrl.isEditMode) {
-            const ok = await window.createModal.confirmUnsaved(handleSave);
-            if (!ok) return;
-            if (currentId) selectItem(OBJ_TYPE, currentId, { editMode: false });
-        }
         const createFields = await loadCreateSchema();
         if (!createFields) return;
         if (!(pageData.sources.available_devices || []).length) {

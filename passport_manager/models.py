@@ -133,7 +133,7 @@ class PassportTemplateRow(models.Model):
     order = models.CharField("№ оп.", max_length=10, blank=True, default="")
     operation = models.CharField("Наименование операции", max_length=200)
     content   = models.CharField("Содержание операции", max_length=500, blank=True)
-    norm      = models.CharField("Значение по документации", max_length=200, blank=True, default='Соотв')
+    norm      = models.CharField("Фактич. значение", max_length=200, blank=True, default='Соотв')
     responsible_role = ModelChoiceCharField(
         source_model="staff.Employee",
         max_length=20,

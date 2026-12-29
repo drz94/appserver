@@ -55,30 +55,182 @@
 .data-table tbody td.cell-disabled { background-color: var(--input-disabled); color: var(--color-disabled-row-text); }
 
 /* ==========================================================================
-   ПОДСВЕТКА ГРАНЕЙ СТРОКИ (hover / focus-within)
+   ПОДСВЕТКА ЯЧЕЕК (hover / focus) — РЕЖИМ РЕДАКТИРОВАНИЯ
    ========================================================================== */
-.data-table tbody tr:hover        { --row-edge-color: #ffffff; }
-.data-table tbody tr:focus-within { --row-edge-color: var(--primary-color); }
-.data-table tbody tr:not(:has(td[rowspan])):hover td:first-child,
-.data-table tbody tr:not(:has(td[rowspan])):focus-within td:first-child { --edge-l: 4px; --edge-r: 4px; }
-.data-table tbody tr:has(td[rowspan]):hover td:not([rowspan]),
-.data-table tbody tr:has(td[rowspan]):focus-within td:not([rowspan]) { --edge-l: 4px; --edge-r: 4px; }
-.data-table tbody tr:has(td[rowspan]):hover td:not([rowspan]) ~ td,
-.data-table tbody tr:has(td[rowspan]):focus-within td:not([rowspan]) ~ td { --edge-l: 0px; --edge-r: 0px; }
-.data-table tbody tr:hover td::after,
-.data-table tbody tr:focus-within td::after {
+
+/* 1. Базовые переменные для границ (чтобы не дублировать код) */
+.data-table tbody td {
+    --cell-edge-outer: transparent;
+    --cell-edge-inner: transparent;
+}
+
+/* 2. Hover на ячейку (только в режиме редактирования) */
+.data-table--edit tbody td:hover {
+    --cell-edge-outer: var(--accent-color);
+    --cell-edge-inner: var(--input-active);
+}
+
+/* 3. Focus внутри ячейки (работает всегда, когда внутри есть активный input) */
+.data-table tbody td:focus-within {
+    --cell-edge-outer: var(--primary-color); /* Или var(--accent-color), если хотите единообразия */
+    --cell-edge-inner: var(--input-active);
+    z-index: 11; /* Чтобы рамка фокуса была выше соседних ячеек */
+    position: relative; /* Важно для z-index */
+}
+
+/* ==========================================================================
+   ПОДСВЕТКА ЯЧЕЕК (Hover/Focus) — ПРИОРИТЕТНЫЙ РЕЖИМ
+   ========================================================================== */
+
+/* Базовые переменные для границ ячейки */
+.data-table tbody td {
+    --cell-edge-outer: transparent;
+    --cell-edge-inner: transparent;
+    position: relative; /* Обязательно для ::after */
+}
+
+/* 1. HOVER в режиме редактирования: красим конкретную ячейку accent-color */
+.data-table--edit tbody td:hover {
+    --cell-edge-outer: var(--accent-color);
+    --cell-edge-inner: var(--input-active);
+    z-index: 10; /* Чтобы рамка была выше соседних */
+}
+
+/* 2. FOCUS внутри ячейки: красим ячейку primary-color (или accent, если хотите) */
+.data-table tbody td:focus-within {
+    --cell-edge-outer: var(--primary-color); 
+    --cell-edge-inner: var(--input-active);
+    z-index: 11; /* Фокус важнее ховера */
+}
+
+/* 3. Отрисовка рамки для ячейки */
+.data-table--edit tbody td:hover::after,
+.data-table tbody td:focus-within::after {
     content: "";
     position: absolute;
     inset: 0;
     border-radius: inherit;
     pointer-events: none;
-    z-index: 9;
     box-shadow:
-        inset var(--edge-l, 0px) 0 0 var(--row-edge-color),
-        inset calc(0px - var(--edge-r, 0px)) 0 0 var(--row-edge-color),
-        inset 0 calc(0px - var(--edge-b, 0px)) 0 var(--row-edge-color);
+        /* Левая грань */
+        inset 1px 0 0 var(--cell-edge-outer),
+        inset 2px 0 0 var(--cell-edge-inner),
+        /* Правая грань */
+        inset -1px 0 0 var(--cell-edge-outer),
+        inset -2px 0 0 var(--cell-edge-inner),
+        /* Верхняя грань */
+        inset 0 1px 0 var(--cell-edge-outer),
+        inset 0 2px 0 var(--cell-edge-inner),
+        /* Нижняя грань (исправлено: outer снизу, inner выше) */
+        inset 0 -1px 0 var(--cell-edge-outer),
+        inset 0 -2px 0 var(--cell-edge-inner);
 }
 
+/* ==========================================================================
+   ПОДСВЕТКА СТРОКИ (Hover) — ТОЛЬКО ДЛЯ РЕЖИМА ПРОСМОТРА
+   ========================================================================== */
+/* В режиме редактирования мы используем подсветку ячеек выше, 
+   поэтому здесь исключаем .data-table--edit */
+
+.data-table:not(.data-table--edit) tbody tr:hover {
+    --row-edge-outer: var(--accent-color);
+    --row-edge-inner: var(--input-active);
+}
+
+/* Для режима просмотра оставляем старую логику, но добавляем хак для rowspan:
+   Мы не можем легко починить rowspan в чистом CSS для всей строки, 
+   но мы можем хотя бы убрать "ступеньку" визуально, сделав рамки полупрозрачными 
+   или приняв то, что в режиме просмотра rowspan подсвечивается частично.
+   
+   Однако, лучший способ для режима просмотра с rowspan — это JS, который у вас уже есть
+   (syncRowHighlight), но он требует доработки CSS. 
+   
+   Если "ступенька" в режиме просмотра критична, используйте этот CSS ниже.
+   Он использует переменные --row-h и --row-left из вашего JS.
+*/
+
+.data-table:not(.data-table--edit) tbody tr:hover td::after {
+    content: "";
+    position: absolute;
+    /* Используем инсет 0, но если есть --row-h (для rowspan), растягиваем */
+    top: 0;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    
+    /* Если это верхняя строка группы rowspan, JS ставит --row-h.
+       Растягиваем псевдоэлемент на всю высоту группы */
+    height: var(--row-h, auto); 
+    
+    /* Если это нижняя строка группы, JS ставит --row-left.
+       Сдвигаем псевдоэлемент влево, чтобы закрыть дыру от отсутствующей первой ячейки */
+    transform: translateX(var(--row-left, 0));
+    width: calc(100% - var(--row-left, 0)); /* Компенсируем ширину */
+
+    pointer-events: none;
+    z-index: 9;
+    box-shadow:
+        inset var(--edge-l, 0px) 0 0 var(--row-edge-outer),
+        inset var(--edge-l-in, 0px) 0 0 var(--row-edge-inner),
+        inset calc(0px - var(--edge-r-in, 0px)) 0 0 var(--row-edge-inner),
+        inset calc(0px - var(--edge-r, 0px)) 0 0 var(--row-edge-outer),
+        inset 0 1px 0 var(--row-edge-outer),
+        inset 0 2px 0 var(--row-edge-inner),
+        inset 0 -1px 0 var(--row-edge-outer),
+        inset 0 -2px 0 var(--row-edge-inner);
+}
+
+    /* ==========================================================================
+       ПОДСВЕТКА ГРУППЫ СТРОК (Режим просмотра)
+       ========================================================================== */
+    .data-table:not(.data-table--edit) tbody tr.is-row-hovered td {
+        --outer: var(--accent-color);
+        --inner: var(--input-active);
+        --t: 0px;
+        --b: 0px;
+        --l: 0px;
+        --r: 0px;
+        position: relative;
+        z-index: 10;
+    }
+
+    /* Верхняя граница — у первой строки группы (включая ячейки с rowspan) */
+    .data-table:not(.data-table--edit) tbody tr.is-group-first td {
+        --t: 1px;
+    }
+
+    /* Нижняя граница — у последней строки группы И у ячеек с rowspan (они доходят до низа) */
+    .data-table:not(.data-table--edit) tbody tr.is-group-last td,
+    .data-table:not(.data-table--edit) tbody tr.is-row-hovered td[rowspan] {
+        --b: 1px;
+    }
+
+    /* Левая граница — только у самой первой ячейки первой строки */
+    .data-table:not(.data-table--edit) tbody tr.is-group-first td:first-child {
+        --l: 1px;
+    }
+
+    /* Правая граница — у последней ячейки каждой строки в группе */
+    .data-table:not(.data-table--edit) tbody tr.is-row-hovered td:last-child {
+        --r: 1px;
+    }
+
+    .data-table:not(.data-table--edit) tbody tr.is-row-hovered td::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        z-index: 9;
+        box-shadow:
+            inset var(--l) 0 0 var(--outer),
+            inset calc(var(--l) * 2) 0 0 var(--inner),
+            inset calc(var(--r) * -1) 0 0 var(--outer),
+            inset calc(var(--r) * -2) 0 0 var(--inner),
+            inset 0 var(--t) 0 var(--outer),
+            inset 0 calc(var(--t) * 2) 0 var(--inner),
+            inset 0 calc(var(--b) * -1) 0 var(--outer),
+            inset 0 calc(var(--b) * -2) 0 var(--inner);
+    }
 /* ==========================================================================
    КНОПКИ ДЕЙСТВИЙ И СТАТУС СТРОКИ (угол ячейки)
    ========================================================================== */

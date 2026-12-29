@@ -277,31 +277,50 @@
         // 3. Тело таблицы
         const tbody = document.createElement('tbody');
         const spanMap = buildSpanMap(items, effectiveEditMode, mergeByKey, mergeColumns);
-		const syncRowHighlight = (e) => {
-			const tr = e.target.closest('tr');
-			const firstTd = tr?.firstElementChild;
-			if (!firstTd) return;
+        const clearRowHighlight = () => {
+            tbody.querySelectorAll('.is-row-hovered, .is-group-first, .is-group-last').forEach((r) => {
+                r.classList.remove('is-row-hovered', 'is-group-first', 'is-group-last');
+            });
+        };
 
-			// Верхняя строка группы rowSpan: ограничиваем высоту полосы высотой самой строки
-			if (firstTd.rowSpan > 1) {
-				tr.style.setProperty('--row-h', `${tr.offsetHeight}px`);
-			} else {
-				tr.style.removeProperty('--row-h');
-			}
+        const syncRowHighlight = (e) => {
+            if (effectiveEditMode) return; // В режиме редактирования подсвечиваем только ячейки
 
-			// Нижние строки группы rowSpan: сдвигаем полосу влево до края таблицы
-			if (firstTd.offsetLeft > 0) {
-				tr.style.setProperty('--row-left', `${-firstTd.offsetLeft}px`);
-			} else {
-				tr.style.removeProperty('--row-left');
-			}
-		};
-		tbody.addEventListener('mouseover', syncRowHighlight);
-		tbody.addEventListener('focusin', syncRowHighlight);
+            const tr = e.target.closest('tr');
+            if (!tr || !tbody.contains(tr)) return;
+
+            const groupId = tr.dataset.groupId;
+            if (!groupId || tr.classList.contains('is-group-first') || tr.classList.contains('is-row-hovered')) {
+                // Если уже подсвечена эта же группа — ничего не перерисовываем
+                if (tbody.querySelector(`tr.is-row-hovered[data-group-id="${groupId}"]`)) return;
+            }
+
+            clearRowHighlight();
+
+            const groupRows = Array.from(tbody.querySelectorAll(`tr[data-group-id="${groupId}"]`));
+            if (!groupRows.length) return;
+
+            groupRows.forEach((r) => r.classList.add('is-row-hovered'));
+            groupRows[0].classList.add('is-group-first');
+            groupRows[groupRows.length - 1].classList.add('is-group-last');
+        };
+
+        tbody.addEventListener('mouseover', syncRowHighlight);
+        tbody.addEventListener('mouseleave', clearRowHighlight);
         items.forEach((item, idx) => {
             const tr = document.createElement('tr');
             tr.tabIndex = 0;
-
+            let masterIdx = idx;
+            if (spanMap[idx] === 0) {
+                // Ищем вверху, где spanMap > 0
+                for (let k = idx - 1; k >= 0; k--) {
+                    if (spanMap[k] > 0) {
+                        masterIdx = k;
+                        break;
+                    }
+                }
+            }
+            tr.dataset.groupId = `group-${masterIdx}`;
             if (canModifyRows) {
                 tr.addEventListener('focusin', () => {
                     activeUndoContext = { container, items, rerender };

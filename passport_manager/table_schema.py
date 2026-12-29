@@ -15,7 +15,7 @@ def _role_options():
 
 
 def passport_tables_schema():
-    w = [6, 15, 44, 15, 13, 7]
+    w = [6, 15, 44, 12, 16, 7]
     return [
         {
             "key": "passport",
@@ -25,7 +25,7 @@ def passport_tables_schema():
             "order_by": ("id",),
             "require_keys": ("operation", "content"),
             "ui": {
-                "emptyText": "В паспорте нет операций",
+                "emptyText": "Паспорт пуст",
                 "mergeByKey": "order",
                 "mergeColumns": ["order", "operation"],
             },

@@ -72,9 +72,32 @@ document.addEventListener('DOMContentLoaded', function () {
     let payload        = null;
     let baseTitle      = UI_STRINGS.initialTitle;
     let baseEntityName = '';
-
     // =======================================================================
-    // 3. Общие контролы UI (вкладки, поиск, кнопки действий и клик по дереву)
+    // 3. Загрузка и выбор элемента
+    // =======================================================================
+    const ensureLoaded = window.editorCommon.createLoader({
+        store,
+        url:       urls.get_template,
+        paramName: (t) => (t === 'device' ? 'device_template_id' : 'component_template_id'),
+    });
+
+    function selectItem(type, id, options = {}) {
+        return window.editorCommon.selectCard({
+            nodes, actionsCtrl, store, urls, type, id,
+            editMode: options.editMode,
+            formatTitle: (entry, t) => UI_STRINGS.passportTitle(
+                t === 'device' ? UI_STRINGS.typeDevice : UI_STRINGS.typeComponent,
+                entry.panel_title),
+            onSelected: (sel) => {
+                currentType = sel.type; currentId = sel.id;
+                payload = sel.payload;
+                baseEntityName = sel.entry.panel_title;
+                baseTitle = sel.title;
+            },
+        });
+    }
+    // =======================================================================
+    // 4. Общие контролы UI (вкладки, поиск, кнопки действий и клик по дереву)
     // =======================================================================
     window.createTree.initAll();
 
@@ -117,30 +140,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const highlightTreeNode = window.editorCommon.highlightTreeNode;
 
-    // =======================================================================
-    // 4. Загрузка и выбор элемента
-    // =======================================================================
-    const ensureLoaded = window.editorCommon.createLoader({
-        store,
-        url:       urls.get_template,
-        paramName: (t) => (t === 'device' ? 'device_template_id' : 'component_template_id'),
-    });
 
-    function selectItem(type, id, options = {}) {
-        return window.editorCommon.selectCard({
-            nodes, actionsCtrl, store, urls, type, id,
-            editMode: options.editMode,
-            formatTitle: (entry, t) => UI_STRINGS.passportTitle(
-                t === 'device' ? UI_STRINGS.typeDevice : UI_STRINGS.typeComponent,
-                entry.panel_title),
-            onSelected: (sel) => {
-                currentType = sel.type; currentId = sel.id;
-                payload = sel.payload;
-                baseEntityName = sel.entry.panel_title;
-                baseTitle = sel.title;
-            },
-        });
-    }
 
     // =======================================================================
     // 5. Сохранение и удаление

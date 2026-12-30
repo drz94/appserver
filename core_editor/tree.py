@@ -17,6 +17,7 @@ def build_tree(
     id_fn: Optional[Callable[[Any], Any]] = None,
     empty_label: str = EMPTY_LABEL,
     empty_message: str = DEFAULT_EMPTY_MESSAGE,
+    extra_fn: Optional[Callable[[Any], Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
     """Собирает дерево из итерируемого объекта."""
     if id_fn is None:
@@ -54,12 +55,13 @@ def build_tree(
                 index[path] = node
             parent = node
 
-        # Лист кладём в самую глубокую ветку (subcategory)
         leaf = {
             "type": "leaf",
             "id": id_fn(item),
             "title": title_fn(item),
         }
+        if extra_fn:
+            leaf.update(extra_fn(item) or {})
         parent["children"].append(leaf)
 
     return root

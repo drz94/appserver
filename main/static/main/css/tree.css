@@ -153,7 +153,6 @@
     font-style: italic;
 }
 
-/* «Загрузка...» — мягкая волна accent по строке + живое многоточие */
 .tree-status--loading {
     background: linear-gradient(100deg,
         transparent 25%,

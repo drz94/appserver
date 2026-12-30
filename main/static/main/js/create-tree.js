@@ -1,6 +1,10 @@
 (function (global) {
     "use strict";
 
+    // Индикатор «Загрузка» показываем только если запрос длится дольше
+    // этого порога — быстрые ответы (<150 мс) не мигают строкой.
+    const LOADING_DELAY_MS = 150;
+
     function escapeHtml(str) {
         if (str == null) return "";
         return String(str)
@@ -46,6 +50,15 @@
         `;
     }
 
+    // Бейдж статуса справа от зав. № (стили — tree-label.css).
+    // Сервер присылает status (код) и status_label (текст);
+    // нет статуса (паспорта, дашборд) — лист рисуется как раньше.
+    function leafBadgeHtml(node) {
+        if (!node || !node.status) return "";
+        const label = node.status_label || node.status;
+        return `<span class="tree-label tree-label--${escapeHtml(node.status)}">${escapeHtml(label)}</span>`;
+    }
+
     function renderLeavesHtml(leaves, objType) {
         if (!leaves || !leaves.length) {
             return statusRowHtml("empty", "Пусто");
@@ -58,6 +71,7 @@
                  data-id="${escapeHtml(item.id)}"
                  tabindex="0">
                 <span class="tree-leaf-title">${escapeHtml(item.title)}</span>
+                ${leafBadgeHtml(item)}
             </div>
         `,
             )
@@ -75,6 +89,7 @@
                          data-id="${escapeHtml(node.id)}"
                          tabindex="0">
                         <span class="tree-leaf-title">${escapeHtml(node.title)}</span>
+                        ${leafBadgeHtml(node)}
                     </div>
                 `;
                 }
@@ -84,6 +99,7 @@
                         JSON.stringify(node.lazy_params || {}),
                     );
                     const fullPath = `${parentPath}::${node.title}`;
+                    // Открытость переживает перерисовку (как у обычных веток)
                     const lazyOpen = isSubcatOpen(fullPath) ? " open" : "";
                     // Прогресс по статусам: «2026 (0/1)», если сервер прислал
                     // by_status/total, а приложение передало doneStatuses
@@ -99,15 +115,15 @@
                         );
                         title = `${node.title} (${done}/${node.total})`;
                     }
+                    // Контейнер пуст: индикатор ставит loadLazyBranch
+                    // с задержкой LOADING_DELAY_MS (без мигания на быстрых ответах)
                     return `
                     <details class="tree-subcat tree-lazy"${lazyOpen}
                              data-path="${escapeHtml(fullPath)}"
                              data-lazy-params="${params}"
                              data-loaded="false">
                         <summary>${escapeHtml(title)}</summary>
-                        <div class="tree-lazy-container">
-                            ${statusRowHtml("loading")}
-                        </div>
+                        <div class="tree-lazy-container"></div>
                     </details>
                 `;
                 }
@@ -184,6 +200,7 @@
                                          data-id="${escapeHtml(item.id)}"
                                          tabindex="0">
                                         <span class="tree-leaf-title">${escapeHtml(item.title)}</span>
+                                        ${leafBadgeHtml(item)}
                                     </div>
                                 `,
                                     )
@@ -208,7 +225,10 @@
         const container = details.querySelector(".tree-lazy-container");
         if (!container) return;
         details.dataset.loading = "true";
-        container.innerHTML = statusRowHtml("loading");
+        // Отложенный индикатор: быстрые ответы не мигают «Загрузкой»
+        const showTimer = setTimeout(() => {
+            container.innerHTML = statusRowHtml("loading");
+        }, LOADING_DELAY_MS);
         try {
             const paramsObj = JSON.parse(details.dataset.lazyParams || "{}");
             const qs = new URLSearchParams(paramsObj).toString();
@@ -226,6 +246,7 @@
         } catch (err) {
             container.innerHTML = statusRowHtml("error", "Ошибка сети");
         } finally {
+            clearTimeout(showTimer);
             details.dataset.loading = "false";
         }
     }
@@ -340,8 +361,7 @@
             container.innerHTML = buildHtml(treeData, objType, opts);
             bindToggleHandlers(container, opts.leavesUrl);
             // Ленивые ветки, восстановленные открытыми (openState),
-            // приходят с «Загрузка...» — догружаем листья сами:
-            // toggle-событие при вставке innerHTML не срабатывает
+            // догружаем сами: toggle-событие при вставке innerHTML не срабатывает
             container
                 .querySelectorAll("details.tree-lazy[open]")
                 .forEach((d) => loadLazyBranch(d, container.__leavesUrl));

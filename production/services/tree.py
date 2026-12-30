@@ -128,7 +128,12 @@ def get_tree_leaves(obj_type: str, template_id: int, year: str) -> List[Dict[str
     items.sort(key=lambda x: (x.serial_number or "").lower())
 
     return [
-        {"id": item.id, "title": f"{item.serial_number} [{item.get_status_display()}]"}
+        {
+            "id":           item.id,
+            "title":        item.serial_number,
+            "status":       item.status,
+            "status_label": item.get_status_display(),
+        }
         for item in items
     ]
 
@@ -170,8 +175,12 @@ def search_production_trees(query: str, limit: int = 100) -> Dict[str, Any]:
                 obj.template.short_name or obj.template.designation,
                 str(obj.created_at.year) if obj.created_at else "Год не указан",
             ),
-            title_fn=lambda obj: f"{obj.serial_number} [{obj.get_status_display()}]",
+            title_fn=lambda obj: obj.serial_number,
             empty_message=empty_msg,
+            extra_fn=lambda obj: {
+                "status":       obj.status,
+                "status_label": obj.get_status_display(),
+            },
         )
 
     return {

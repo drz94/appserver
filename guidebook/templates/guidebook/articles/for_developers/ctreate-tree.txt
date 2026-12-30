@@ -1,0 +1,112 @@
+Функция
+	
+Принимает
+	
+Отдаёт
+	
+Зачем
+escapeHtml(str)
+	
+любую строку
+	
+безопасную HTML-строку
+	
+экранирует <>&"', чтобы названия изделий не ломали разметку
+isCatOpen(name) / isSubcatOpen(path)
+	
+имя категории / путь Кат::Подкат
+	
+true/false
+	
+читают openState — память открытых веток, переживает перерисовку
+statusRowHtml(kind, text)
+	
+"loading" / "empty" / "error" + текст
+	
+HTML служебной строки
+	
+«Загрузка…», «Пусто», «Ошибка ?» в геометрии листа
+renderLeavesHtml(leaves, objType)
+	
+массив {id, title} из API + тип
+	
+HTML листьев
+	
+превращает ответ сервера в кликабельные .tree-leaf
+renderBranchChildren(...)
+	
+узлы дерева, глубину, путь
+	
+HTML рекурсивно
+	
+depth 0 > категории, глубже > подкатегории, lazy_branch > details с data-lazy-params
+buildHtml(treeData, objType, opts)
+	
+всё дерево (новый или старый формат)
+	
+HTML целиком
+	
+точка сборки; пустое дерево > заглушка «Изделия не созданы»
+render(trees, targets, opts)
+	
+данные деревьев + контейнеры
+	
+ничего (эффект)
+	
+главный вход: innerHTML + обработчики + догрузка открытых lazy-веток
+loadLazyBranch(details, leavesUrl)
+	
+DOM details.tree-lazy + URL
+	
+Promise
+	
+fetch листьев, вставка в контейнер; флаги loaded/loading от дублей. Поэтому revealInTree его await-ит
+bindToggleHandlers(container, leavesUrl)
+	
+контейнер
+	
+ничего
+	
+один раз вешает: toggle (запомнить открытость + запустить ленивую загрузку), клик/Enter по ошибке (повтор)
+filter(query, panelSelector)
+	
+строку поиска
+	
+ничего
+	
+клиентский фильтр для passport_manager: прячет несовпавшее, пустая строка > восстановление openState
+highlight(type, id, opts)
+	
+тип + id изделия
+	
+ничего
+	
+находит лист, раскрывает родителей, ставит .active, центрирует прокрутку панели
+bindTabs({...})
+	
+селекторы
+	
+ничего
+	
+переключение вкладок Приборы/Компоненты
+bindTreeSearch({...})
+	
+id полей, searchUrl…
+	
+ничего
+	
+поиск с debounce 300 мс: серверный или клиентский; Escape/крестик — сброс
+initAll(options)
+	
+настройки
+	
+ничего
+	
+шорткат: bindTabs + bindTreeSearch (search: false — пропустить поиск)
+bindSelection({canLeave, onSelect})
+	
+колбэки
+	
+ничего
+	
+клик по листу: guard несохранённых > загрузка карточки > подсветка

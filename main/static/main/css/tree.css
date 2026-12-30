@@ -126,7 +126,92 @@
     background-color: var(--input-active);
     color: var(--primary-color);
 }
+/* ==========================================================================
+   4b. СЛУЖЕБНЫЕ СТРОКИ ВЕТКИ (загрузка / пусто / ошибка) — в геометрии листа
+   ========================================================================== */
+.tree-status {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 5px 8px;
+    margin-left: 23px;
+    margin-bottom: 2px;
+    border-radius: var(--item-radius);
+    color: var(--text-color);
+    position: relative;
+    z-index: 1;
+    cursor: default;
+    user-select: none;
+    outline: 2px solid transparent;
+    outline-offset: -2px;
+}
 
+/* «Пусто» — приглушённый лист */
+.tree-status--muted {
+    opacity: .55;
+    font-style: italic;
+}
+
+/* «Загрузка...» — мягкая волна accent по строке + живое многоточие */
+.tree-status--loading {
+    background: linear-gradient(100deg,
+        transparent 25%,
+        rgba(255, 255, 255, .07) 50%,
+        transparent 75%);
+    background-size: 220% 100%;
+    animation: tree-status-sweep 1.5s linear infinite;
+}
+@supports (background: color-mix(in srgb, red 10%, transparent)) {
+    .tree-status--loading {
+        background: linear-gradient(100deg,
+            transparent 25%,
+            color-mix(in srgb, var(--accent-color) 16%, transparent) 50%,
+            transparent 75%);
+        background-size: 220% 100%;
+    }
+}
+@keyframes tree-status-sweep {
+    from { background-position: 140% 0; }
+    to   { background-position: -140% 0; }
+}
+.tree-dots span {
+    opacity: 0;
+    animation: tree-dot 1.2s infinite;
+}
+.tree-dots span:nth-child(2) { animation-delay: .2s; }
+.tree-dots span:nth-child(3) { animation-delay: .4s; }
+@keyframes tree-dot {
+    0%, 55%, 100% { opacity: 0; }
+    25%, 40%      { opacity: 1; }
+}
+
+/* Ошибка — кликабельная строка: повтор запроса */
+.tree-status--error {
+    cursor: pointer;
+    color: var(--danger-color, #ff8a80);
+}
+.tree-status--error:hover,
+.tree-status--error:focus-visible {
+    outline-color: currentColor;
+    background: rgba(255, 138, 128, .08);
+}
+.tree-retry {
+    flex-shrink: 0;
+    font-size: 14px;
+    line-height: 1;
+    transition: transform .25s ease;
+}
+.tree-status--error:hover .tree-retry,
+.tree-status--error:focus-visible .tree-retry {
+    transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .tree-status--loading { animation: none; }
+    .tree-dots span { animation: none; opacity: 1; }
+    .tree-retry { transition: none; }
+}
 /* ==========================================================================
    Вкладки (табы) для переключения режимов дерева
    ========================================================================== */

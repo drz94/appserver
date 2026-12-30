@@ -16,13 +16,39 @@
     function isCatOpen(name) {
         return openState.cats.has(name);
     }
+
     function isSubcatOpen(path) {
         return openState.subcats.has(path);
     }
 
+    // Служебные строки ветки (загрузка / пусто / ошибка) — в геометрии листа.
+    function statusRowHtml(kind, text) {
+        if (kind === "loading") {
+            return `
+                <div class="tree-status tree-status--loading" aria-busy="true">
+                    <span class="tree-leaf-title">Загрузка<span class="tree-dots"><span>.</span><span>.</span><span>.</span></span></span>
+                </div>
+            `;
+        }
+        if (kind === "error") {
+            return `
+                <div class="tree-status tree-status--error"
+                     role="button" tabindex="0" title="Повторить загрузку">
+                    <span class="tree-leaf-title">${escapeHtml(text)}</span>
+                    <span class="tree-retry" aria-hidden="true">↻</span>
+                </div>
+            `;
+        }
+        return `
+            <div class="tree-status tree-status--muted tree-empty-branch">
+                <span class="tree-leaf-title">${escapeHtml(text)}</span>
+            </div>
+        `;
+    }
+
     function renderLeavesHtml(leaves, objType) {
         if (!leaves || !leaves.length) {
-            return '<div class="tree-empty-branch" style="padding:4px 12px;color:#888;font-size:12px;">Пусто</div>';
+            return statusRowHtml("empty", "Пусто");
         }
         return leaves
             .map(
@@ -52,14 +78,12 @@
                     </div>
                 `;
                 }
-
                 // Ленивая ветка (папка Год в production)
                 if (node.type === "lazy_branch") {
                     const params = escapeHtml(
                         JSON.stringify(node.lazy_params || {}),
                     );
                     const fullPath = `${parentPath}::${node.title}`;
-                    // Открытость переживает перерисовку (как у обычных веток)
                     const lazyOpen = isSubcatOpen(fullPath) ? " open" : "";
                     // Прогресс по статусам: «2026 (0/1)», если сервер прислал
                     // by_status/total, а приложение передало doneStatuses
@@ -82,12 +106,11 @@
                              data-loaded="false">
                         <summary>${escapeHtml(title)}</summary>
                         <div class="tree-lazy-container">
-                            <div class="tree-loading" style="padding:4px 12px;color:#888;font-size:12px;">Загрузка...</div>
+                            ${statusRowHtml("loading")}
                         </div>
                     </details>
                 `;
                 }
-
                 if (depth === 0) {
                     const catName = node.title;
                     const catOpen = isCatOpen(catName) ? " open" : "";
@@ -98,7 +121,6 @@
                     </details>
                 `;
                 }
-
                 const subcatName = node.title;
                 const fullPath = `${parentPath}::${subcatName}`;
                 const subOpen = isSubcatOpen(fullPath) ? " open" : "";
@@ -120,7 +142,6 @@
             { emptyText: "Изделия не созданы" },
             opts || {},
         );
-
         if (
             treeData &&
             treeData.type === "branch" &&
@@ -132,13 +153,11 @@
             }
             return renderBranchChildren(treeData.children, objType, 0, "", options);
         }
-
         // Старый формат (для совместимости)
         const entries = Object.entries(treeData || {});
         if (!entries.length) {
             return `<div class="welcome-message">${escapeHtml(options.emptyText)}</div>`;
         }
-
         return entries
             .map(([catName, subcats]) => {
                 const catOpen = isCatOpen(catName) ? " open" : "";
@@ -186,16 +205,15 @@
         )
             return;
         if (!leavesUrl) return;
-
-        details.dataset.loading = "true";
         const container = details.querySelector(".tree-lazy-container");
-
+        if (!container) return;
+        details.dataset.loading = "true";
+        container.innerHTML = statusRowHtml("loading");
         try {
             const paramsObj = JSON.parse(details.dataset.lazyParams || "{}");
             const qs = new URLSearchParams(paramsObj).toString();
             const resp = await fetch(`${leavesUrl}?${qs}`);
             const data = await resp.json();
-
             if (data.success) {
                 container.innerHTML = renderLeavesHtml(
                     data.leaves,
@@ -203,10 +221,10 @@
                 );
                 details.dataset.loaded = "true";
             } else {
-                container.innerHTML = `<div style="padding:4px 12px;color:#c00;font-size:12px;">Ошибка загрузки</div>`;
+                container.innerHTML = statusRowHtml("error", "Ошибка загрузки");
             }
         } catch (err) {
-            container.innerHTML = `<div style="padding:4px 12px;color:#c00;font-size:12px;">Ошибка сети</div>`;
+            container.innerHTML = statusRowHtml("error", "Ошибка сети");
         } finally {
             details.dataset.loading = "false";
         }
@@ -217,18 +235,31 @@
         if (container.__treeToggleBound) return;
         container.__treeToggleBound = true;
 
+        // Повтор загрузки по клику / Enter / пробелу на строке ошибки
+        const retry = (target) => {
+            const row = target.closest?.(".tree-status--error");
+            if (!row || !container.contains(row)) return;
+            const details = row.closest("details.tree-lazy");
+            if (details) loadLazyBranch(details, container.__leavesUrl);
+        };
+        container.addEventListener("click", (e) => retry(e.target));
+        container.addEventListener("keydown", (e) => {
+            if (e.key !== "Enter" && e.key !== " ") return;
+            if (!e.target.closest?.(".tree-status--error")) return;
+            e.preventDefault();
+            retry(e.target);
+        });
+
         container.addEventListener(
             "toggle",
             (e) => {
                 const details = e.target;
                 if (!details.matches("details.tree-cat, details.tree-subcat"))
                     return;
-
                 const isOpen = details.open;
                 const cat = details.dataset.cat;
                 const path =
                     details.dataset.path || `${cat}::${details.dataset.subcat}`;
-
                 if (details.classList.contains("tree-cat")) {
                     if (isOpen) openState.cats.add(cat);
                     else openState.cats.delete(cat);
@@ -236,7 +267,6 @@
                     if (isOpen) openState.subcats.add(path);
                     else openState.subcats.delete(path);
                 }
-
                 // Если это ленивая папка и ее открыли — грузим листья
                 if (isOpen && details.classList.contains("tree-lazy")) {
                     loadLazyBranch(details, container.__leavesUrl);
@@ -250,9 +280,7 @@
     function filter(query, panelSelector = ".sidebar-panel") {
         const panel = document.querySelector(panelSelector);
         if (!panel) return;
-
         const q = (query || "").trim().toLowerCase();
-
         if (!q) {
             panel
                 .querySelectorAll(".tree-leaf, .tree-subcat, .tree-cat")
@@ -270,12 +298,10 @@
             });
             return;
         }
-
         panel.querySelectorAll(".tree-leaf").forEach((leaf) => {
             const text = leaf.textContent.toLowerCase();
             leaf.style.display = text.includes(q) ? "" : "none";
         });
-
         panel.querySelectorAll("details.tree-subcat").forEach((sub) => {
             const hasVisible = Array.from(
                 sub.querySelectorAll(".tree-leaf"),
@@ -283,7 +309,6 @@
             sub.style.display = hasVisible ? "" : "none";
             if (hasVisible) sub.open = true;
         });
-
         panel.querySelectorAll("details.tree-cat").forEach((cat) => {
             const hasVisible = Array.from(
                 cat.querySelectorAll(".tree-leaf"),
@@ -292,6 +317,7 @@
             if (hasVisible) cat.open = true;
         });
     }
+
     function render(trees, targets, opts = {}) {
         if (!trees) return;
         const list = targets || ["devices", "components"];
@@ -321,6 +347,7 @@
                 .forEach((d) => loadLazyBranch(d, container.__leavesUrl));
         });
     }
+
     function highlight(type, id, opts) {
         const options = Object.assign(
             {
@@ -365,6 +392,7 @@
             }
         }
     }
+
     function bindTabs({
         tabSelector = ".tree-tab",
         panelSelector = ".tree-panel",
@@ -384,6 +412,7 @@
             });
         });
     }
+
     function bindTreeSearch({
         inputId = "treeSearchInput",
         clearId = "treeSearchClear",
@@ -440,12 +469,14 @@
             });
         }
     }
+
     function initAll(options = {}) {
         bindTabs(options.tabs);
         // search: false — поиск на этой странице обрабатывает само приложение
         // (например, главная фильтрует карточки, не трогая дерево)
         if (options.search !== false) bindTreeSearch(options.search);
     }
+
     function bindSelection({
         panelSelector = ".sidebar-panel",
         canLeave = async () => true,
@@ -470,6 +501,7 @@
             }
         });
     }
+
     global.createTree = {
         escapeHtml,
         buildHtml,

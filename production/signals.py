@@ -14,6 +14,8 @@ from production.models import ComponentInstance, DeviceInstance, PassportRow
 
 @receiver(post_save, sender=ComponentInstance)
 def create_passport_for_component(sender, instance, created, **kwargs):
+    if kwargs.get("raw"):
+        return 
     if not created:
         return
     from production.services.factory import init_passport_from_template
@@ -22,6 +24,8 @@ def create_passport_for_component(sender, instance, created, **kwargs):
 
 @receiver(post_save, sender=DeviceInstance)
 def create_passport_for_device(sender, instance, created, **kwargs):
+    if kwargs.get("raw"):
+        return 
     if not created:
         return
     from production.services.factory import init_passport_from_template
@@ -33,3 +37,4 @@ def passport_updated_at(sender, instance, **kwargs):
     """Обновляет updated_at паспорта при изменении любой строки."""
     if instance.passport_id:
         instance.passport.save(update_fields=["updated_at"])
+

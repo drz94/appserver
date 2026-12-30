@@ -1,0 +1,1 @@
+python manage.py dumpdata --natural-foreign --natural-primary -e contenttypes -e auth.Permission -e admin.logentry -e sessions -o data.json Выгрузить данные

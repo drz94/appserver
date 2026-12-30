@@ -196,23 +196,23 @@
 
     /* Верхняя граница — у первой строки группы (включая ячейки с rowspan) */
     .data-table:not(.data-table--edit) tbody tr.is-group-first td {
-        --t: 1px;
+        --t: 4px;
     }
 
     /* Нижняя граница — у последней строки группы И у ячеек с rowspan (они доходят до низа) */
     .data-table:not(.data-table--edit) tbody tr.is-group-last td,
     .data-table:not(.data-table--edit) tbody tr.is-row-hovered td[rowspan] {
-        --b: 1px;
+        --b: 4px;
     }
 
     /* Левая граница — только у самой первой ячейки первой строки */
     .data-table:not(.data-table--edit) tbody tr.is-group-first td:first-child {
-        --l: 1px;
+        --l: 4px;
     }
 
     /* Правая граница — у последней ячейки каждой строки в группе */
     .data-table:not(.data-table--edit) tbody tr.is-row-hovered td:last-child {
-        --r: 1px;
+        --r: 4px;
     }
 
     .data-table:not(.data-table--edit) tbody tr.is-row-hovered td::after {

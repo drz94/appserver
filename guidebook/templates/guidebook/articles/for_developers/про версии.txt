@@ -1,0 +1,2 @@
+django version 4.2.27
+pip install psycopg[binary]

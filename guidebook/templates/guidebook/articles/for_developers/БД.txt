@@ -1,0 +1,57 @@
+pip django, psycopg[binary], waitress, whitenoise
+pip freeze > requirements.txt
+переход на postgre
+pgadmin4 https://www.postgresql.org/ftp/pgadmin/pgadmin4/v9.20/windows/
+сам postgre https://www.postgresql.org/download/
+
+в папке bin вызываем psql -U postgres
+пароль admin
+CREATE USER appserver WITH PASSWORD 'admin';
+CREATE DATABASE appserver OWNER appserver;
+стереть буфер - \r
+
+postgres=# SHOW data_directory;
+D:/soft/psql/data
+
+python manage.py migrate
+python manage.py loaddata data.json
+
+
+pip install "psycopg[binary]"
+
+выгрузить данные
+python -X utf8 manage.py dumpdata --natural-foreign --natural-primary -e contenttypes -e auth.Permission -e admin.logentry -e sessions -o data.json
+
+python manage.py loaddata data.json
+
+поменять кодировку
+python -c "open('data_utf8.json','w',encoding='utf-8').write(open('data.json',encoding='cp1251').read())"
+
+в settings.py
+
+DATABASES = {
+    'default': {
+        'ENGINE': 'django.db.backends.postgresql',
+        'NAME':   'appserver',
+        'USER':   'appserver',
+        'PASSWORD': '...',
+        'HOST':   'localhost',
+        'PORT':   '5432',
+    }
+}
+
+где эта база?
+pgAdmin/psql:
+SHOW data_directory;
+
+переезды
+PostgreSQL\17\bin
+pg_dump -U appserver -h localhost -Fc appserver -f appserver.dump
+
+на новой машине ставим postgre, копируем проект 
+pg_restore -U appserver -h localhost -d appserver --no-owner appserver.dump
+
+для нормальной работы лучше на runserver, а
+pip install waitress
+waitress-serve --listen=0.0.0.0:8000 имя_проекта.wsgi:application
+
